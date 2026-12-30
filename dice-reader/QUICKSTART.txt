@@ -1,0 +1,116 @@
+DICE READER    /    Studio preview for Windows x64
+
+Extract the whole ZIP before opening DiceReader.exe. Keep the ONNX files,
+RollLab and sample folders alongside it. Windows ML runs on the CPU. No account,
+downloads, Python, Blender or internet connection are needed during use.
+Tested on one development PC. This preview can be wrong even when locked.
+
+Try it first
+
+The opening picture is a render with one of each die. The app reads the
+image again at startup. Expect a total of 40. Click any box for a close-up.
+Change Expected dice to 5 and the total should disappear. Under Demos try
+Mixed dice with a difficult mark. One result should be withheld. A question
+mark blocks the total. The Numbered d6 demo is a separate five-cube roll.
+
+Try your own mix without a camera
+
+Open Roll lab. One of each die appears. Use + and - to change the counts or
+choose Random mix. Roll up to 12 dice, with repeats. The reader sees the
+empty tray, the roll image and the count. Compare Rolled with Reader. A wrong
+type matters even when the total is right.
+
+Click a die or row to inspect it. Set face picks a specific value. Show marks
+outlines the scoring print. Retry values changes positions and angles while
+keeping the numbers. Try Half size or change Camera from Clean to Soft focus
+or Light shift to check the same dice under simulated camera conditions.
+
+Test 20 rolls your selection twenty times. Browse the results with the arrows
+and Next issue. End test keeps the selected roll. Back to reader returns to
+your previous input. The lab uses a fixed library of Blender renders. These
+trials are practice and cannot measure physical webcam accuracy.
+
+Choose a reading mode
+
+Mixed dice uses pretrained models for numbered d4, d6, d8, d10, d12 and d20.
+Use d4s with the score repeated at the raised tip. For a d10 marked 0 to 9,
+zero scores ten. Use clearly marked 6s and 9s. Pips, base-reading d4s,
+percentile dice and custom symbols are outside the mixed model's training.
+Physical testing so far is limited to still photos of numbered d6s.
+
+Numbered d6 assumes every object is a numbered cube. It has no type check.
+My dice compares against examples you teach. See below.
+
+Use a camera
+
+1. Fix the camera nearly overhead. Use an uncluttered matte tray and even
+   lighting. Choose your camera, click Start camera and allow desktop video
+   access. The app does not request audio.
+2. Open Camera settings. Select resolution, format and frame rate. For manual
+   exposure clear Auto next to Exposure, adjust it, then Apply changes.
+   Verify the dimensions shown under Receiving. Select Done.
+3. Optional for a wide camera: click Tray area and drag around the whole
+   tray, leaving a margin for the dice. This keeps the original pixels and
+   excludes everything outside the rectangle from reading and saved frames.
+   Full frame restores the entire view. The area resets after format or
+   settings changes and when the camera is stopped.
+4. Clear the tray. Let the image settle. Click Set empty tray. Repeat after
+   changing lighting, camera settings, position or tray area.
+5. Choose the mode and enter the expected count (1 to 12). Place or throw
+   separated dice within the tray. Keep hands, tokens, keycaps and other
+   printed objects out. They can be mistaken for dice. Check both the
+   boxes and numbers. Overlapping dice, glare, small print and textured or
+   low-contrast backgrounds make mistakes more likely.
+6. Lock on read freezes a confirmed result and stops analysis. The camera
+   stays connected. Click New roll BEFORE throwing again. The reader waits
+   for movement. Read again retries the current scene. Uncheck Lock on read
+   to follow movement automatically. If the reader cannot decide, it holds
+   a retry message. Reposition the dice or improve the lighting.
+7. Freeze inspects one frame. Resume returns to live reading. Stop camera
+   releases the camera.
+
+Camera tips
+
+The app favors the largest advertised resolution up to 3840 x 2160 that
+provides a usable video rate. You can explicitly choose slower modes. The
+listed fps is the stream rate. Recognition samples frames separately. Preview
+and Record refer to camera streams. Neither saves a recording. Check LIVE
+for the delivered resolution. If 4K is missing, check the device, available
+formats, frame rates and USB connection. Try 1080p if processing is slow.
+
+Only supported controls appear. Exposure in ms is shutter time. A plain
+Exposure slider uses the driver's units. Reduce exposure if light paint
+washes out. Try locking focus and white balance. The driver can reject
+a mode or retain adjustments after closing the reader. The app remembers
+a chosen format per camera in camera-formats.json.
+
+Use pictures
+
+Choose Open empty tray and then Open roll with the same fixed view and
+dimensions. Or choose Open photo, set the expected count and drag a tight
+box around each die. Right-click a box to remove it. For an existing single
+numbered cube crop, Numbered d6 can read the entire photo. Files and frozen
+views use a single reading.
+
+Optional local records
+
+Save raw frame + result writes a clean frame, predictions and the reference
+when available, then offers optional human labels. Use New roll to separate
+throws. Draw each actual die, choose its type, enter the score and click
+Add die. Tick Printed 0 for a d10 showing zero and enter 10. Use Unreadable
+for illegible marks. A second rectangle can identify the result markings.
+Save labels records your review separately and does not retrain the model.
+
+Files stay in %LOCALAPPDATA%\DiceReader. Captures contain images of the
+selected camera view. Camera images are saved only on request.
+
+My dice
+
+Freeze one die over a captured empty reference. Choose the type and actual
+result, then Teach face. Repeat for every result of every included type.
+Teach additional views if needed. Keep a single d4 convention. For d10
+zero, enter 10 and tick the printed zero box. Undo last removes the latest
+example. Templates and labels live in set.json, with a backup when available.
+This experimental matcher may confuse similar faces and unfamiliar objects.
+
+Always verify the reading before using it in play.

@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dice Reader • Roll review</title>
+<style>
+:root{color-scheme:dark;--ink:#0e141c;--panel:#192430;--line:#344457;--pale:#a9bdd2;--mint:#78edc8;--orange:#ffc47d;--bad:#ff917e}
+*{box-sizing:border-box}
+body{margin:0;background:var(--ink);color:#f5f7fa;font:15px/1.45 "Segoe UI",system-ui,sans-serif}
+main{max-width:1460px;margin:auto;padding:24px 3vw 30px}
+h1,h2,p{margin:0}h1{font-size:26px;letter-spacing:-.6px}h2{font-size:22px;line-height:1.23}
+header,.row,.actions,.toolbar,nav{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+header{padding-bottom:19px;border-bottom:1px solid var(--line)}
+small,label{font-size:13px;color:var(--pale)}
+.sub,.detail{color:var(--pale);line-height:1.55}
+.sub{max-width:82ch;font-size:14px}
+select,button,a{font:inherit;color:inherit;cursor:pointer}
+select,button{background:#223041;border:1px solid var(--line);border-radius:6px;padding:8px 12px}
+select{max-width:100%}
+button:hover,button.on{color:var(--mint);border-color:var(--mint);background:#142d2e}
+button:disabled{opacity:.4;cursor:default}
+a{color:var(--mint);text-underline-offset:3px}
+.toolbar{margin:17px 0 16px;justify-content:flex-start}
+.toolbar label{margin-left:auto}
+.stats{display:flex;gap:7px;flex-wrap:wrap}
+.stats span{display:block;color:var(--pale);font-size:13px}
+.stats button{display:flex;gap:8px;align-items:center;padding:8px 13px}
+.stats b{font-size:18px;font-weight:650;font-variant-numeric:tabular-nums}
+.stats .on span{color:inherit}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(310px,29%);gap:20px;align-items:start;margin-top:15px}
+.panel{background:var(--panel);border:1px solid #293849;border-radius:12px;overflow:hidden}
+.panel header{padding:12px 16px}
+.panel header button{padding:5px 10px;font-size:14px}
+canvas{display:block;background:#070b10;margin:auto;max-width:100%;max-height:calc(100vh - 325px);min-height:0;height:auto;width:auto}
+.stage{background:#070b10;overflow:hidden;display:grid;place-items:center;min-height:290px}
+nav{padding:12px 15px}
+nav div{display:flex;align-items:center;gap:12px;font-variant-numeric:tabular-nums}
+.result{padding:17px 19px}
+.kicker{text-transform:uppercase;letter-spacing:1.1px;font-weight:650;font-size:12px;color:var(--pale)}
+#headline{margin:6px 0}
+#reason{font-size:14px;margin-bottom:14px}
+#lines{display:grid;gap:4px}
+.item{background:#121b25;display:grid;grid-template-columns:.75fr 1fr 1fr;gap:8px;align-items:center;text-align:left;padding:9px 10px;border:1px solid transparent}
+.item small{display:block;font-size:12px}
+.item.focus{border-color:var(--mint)}
+.item .n{font-weight:650}
+.ok{color:var(--mint)}.wrong{color:var(--bad)}.review,.miss{color:var(--orange)}
+#explain{font-size:14px;margin-top:12px}
+#zoom{margin:16px 0 0;max-width:160px;width:45%;height:auto}
+footer{margin-top:17px;border-top:1px solid var(--line);padding-top:12px;font-size:13px;color:var(--pale)}
+#none{padding:60px;text-align:center}
+[hidden]{display:none!important}
+@media(max-width:870px){.grid{grid-template-columns:1fr}.toolbar label{margin:0}.stage{min-height:140px}canvas{max-height:65vh}.stats button{padding:6px 9px}main{padding:15px}.result{padding:15px}header{gap:14px}.panel header{padding:10px}}
+</style>
+<main>
+<header>
+  <div><p class="kicker">Dice Reader &nbsp; / &nbsp; Local evaluation</p><h1>Review the readings</h1></div>
+  <select id="batch" aria-label="Image collection">
+    <option value="test">Main test • 120 synthetic rolls</option>
+    <option value="analogue">Textured styles • 48 synthetic rolls</option>
+    <option value="photos">Physical d6 • 240 supplied boxes</option>
+    <option value="standard">Layout study • Standard</option>
+    <option value="reflected">Layout study • Reflected</option>
+    <option value="scrambled">Layout study • Scrambled</option>
+  </select>
+</header>
+<div class="toolbar">
+  <div class="stats" id="filters"></div>
+  <label>Contains&nbsp; <select id="sides"><option value="">All types</option><option>d4</option><option>d6</option><option>d8</option><option>d10</option><option>d12</option><option>d20</option></select></label>
+</div>
+<p class="sub" id="description"></p>
+<div class="grid" id="review">
+<div class="panel">
+<header><span id="name" class="kicker"></span><div class="actions" id="views"></div></header>
+<div class="stage"><canvas id="frame" width="960" height="640" aria-label="Selected image with adjustable overlays"></canvas></div>
+<nav><a id="raw" target="_blank" rel="noopener">Original image</a><div><button id="previous" aria-label="Previous image">←</button><span id="page"></span><button id="next" aria-label="Next image">→</button></div></nav>
+</div>
+<div class="panel result">
+<div class="kicker" id="state"></div><h2 id="headline"></h2>
+<p id="reason" class="detail"></p>
+<div id="lines"></div>
+<canvas width="240" height="240" id="zoom"></canvas>
+<p id="explain" class="detail"></p>
+</div>
+</div>
+<div id="none" hidden>No matching images. Choose a different outcome or die type.</div>
+<footer>Choose a row for a close-up. Use the arrow keys to change images. The reader view marks the estimated center with a cross. The reference view outlines the scoring ink. The filtered counts include every roll containing the selected type and describe the whole roll. <a href="../dice-reader/POLYHEDRAL.md">Method and limitations</a></footer>
+</main>
+<script>
+const data=/*DATA*/{};
+const $=id=>document.getElementById(id);
+const color={ok:'#78edc8',review:'#ffc47d',miss:'#ffc47d',wrong:'#ff917e'};
+const options={all:'All',ok:'Exact',review:'Withheld',wrong:'Wrong'};
+const views={reader:'Reader',truth:'Reference',original:'Plain',empty:'Empty'};
+let results=[],pos=0,kind='all',view='reader',focus=0,serial=0;
+let selected=()=>results[pos];
+function button(text,handler,active=false){
+ const b=document.createElement('button');b.textContent=text;b.onclick=handler;
+ b.setAttribute('aria-pressed',active);b.classList.toggle('on',active);return b
+}
+function rebuild(){
+ const key=$('batch').value,photos=key==='photos',side=$('sides').value;
+ const group=data[key].filter(row=>!side||row.items.some(d=>d.actual?.dice_type===side));
+ $('description').textContent=photos?'Each physical photo had a hand-drawn die box. The model excluded the pictured appearance group from photo training. These are development results.':
+ key==='test'?'The Windows executable received the empty tray and expected count. Exact requires the correct type and value at every position, with no extras.':
+ key==='analogue'?'These are renders using finishes inspired by the real d6 photos. Compare errors under reflections and textured paint.':
+ 'The three layout studies use the same 18 six-die scenes with changed neighboring numbers. Compare the same image number across layouts.';
+ $('filters').replaceChildren();
+ for(const [k,label] of Object.entries(options)){
+  const n=group.filter(r=>k==='all'||r.state===k).length;
+  const b=button('',()=>{kind=k;pos=0;rebuild()},kind===k);
+  const value=document.createElement('b'),title=document.createElement('span');
+  value.className=k;value.textContent=n;title.textContent=label;
+  b.append(value,title);$('filters').append(b)
+ }
+ results=group.filter(r=>kind==='all'||r.state===kind);
+ $('review').hidden=!results.length;$('none').hidden=!!results.length;
+ if(photos&&view==='empty')view='reader';
+ if(pos>=results.length)pos=0;
+ if(results.length)show()
+}
+function choose(delta){if(!results.length)return;pos=(pos+delta+results.length)%results.length;show()}
+function show(){
+ const r=selected();focus=Math.max(0,r.items.findIndex(d=>d.kind!=='ok'));
+ $('page').textContent=(pos+1)+' / '+results.length;
+ $('name').textContent=r.label;$('raw').href=r.image;
+ $('state').textContent=(r.empty?'Roll':'Photo')+'   /   '+options[r.state];
+ $('headline').textContent=r.state==='ok'?'Correct  ·  '+r.score:r.state==='wrong'?'Read '+r.pred+'  ·  Actual '+r.score:'No result  ·  Actual '+r.score;
+ $('headline').className=r.state;
+ $('reason').textContent=r.state==='ok'?(r.empty?'All positions and values matched.':'Both type and value matched.'):
+  r.state==='wrong'?'The reader accepted a wrong result.':r.note;
+ $('lines').replaceChildren();
+ r.items.forEach((d,i)=>{
+  const b=button('',()=>{focus=i;draw()});b.className='item';b.removeAttribute('aria-pressed');
+  const a=d.actual,g=d.result;
+  for(const [label,text,style] of [['Die '+(i+1),a?.style||'extra',''],['Actual',a?a.dice_type+' · '+a.value:'—',''],['Reader',!g?'Missed':g.accepted?g.dice_type+' · '+g.value:'?',d.kind]]){
+   const col=document.createElement('div'),name=document.createElement('small'),v=document.createElement('span');
+   name.textContent=label;v.className='n '+style;v.textContent=text;col.append(name,v);b.append(col)
+  }
+  $('lines').append(b)
+ });
+ draw()
+}
+function draw(){
+ const r=selected(),d=r.items[focus],seq=++serial;
+ $('views').replaceChildren();
+ for(const [k,label] of Object.entries(views))if(k!=='empty'||r.empty)$('views').append(button(label,()=>{view=k;draw()},view===k));
+ Array.from($('lines').children).forEach((b,i)=>b.classList.toggle('focus',i===focus));
+ const a=d.actual,g=d.result;
+ $('explain').textContent=!g?'No detection overlapped this reference enough to match.':
+ !a?'Extra detection. '+(g.reason||'The model accepted this region.'):
+ !g.accepted?g.reason:g.text==='0'?'A printed zero scores ten on this d10.':
+ d.kind==='wrong'?'This accepted die differs from the reference.':'This die matched the reference.';
+ const pic=new Image();
+ pic.onload=()=>{
+  if(seq!==serial)return;
+  const f=$('frame'),c=f.getContext('2d');f.width=pic.width;f.height=pic.height;
+  c.drawImage(pic,0,0);
+  if(view==='reader'||view==='truth')r.items.forEach((entry,i)=>{
+   const obj=view==='reader'?entry.result:entry.actual;
+   if(!obj)return;
+   const [x,y,w,h]=obj.die_xywh,col=view==='reader'?color[entry.kind]:'#93cfff';
+   const s=Math.max(1,pic.width/1000);
+   c.strokeStyle=col;c.lineWidth=(i===focus?3:1.6)*s;c.strokeRect(x,y,w,h);
+   c.font='600 '+Math.round(s*16)+'px Segoe UI, sans-serif';
+   const label=(i+1)+'   '+(obj.dice_type?obj.dice_type+' · '+obj.value:'?');
+   const tw=c.measureText(label).width+14*s,tx=Math.min(x,pic.width-tw),ty=y>27*s?y-26*s:y;
+   c.fillStyle=col;c.fillRect(tx,ty,tw,26*s);c.fillStyle='#101923';c.fillText(label,tx+7*s,ty+19*s);
+   c.lineWidth=1.8*s;
+   if(obj.mark_xywh)c.strokeRect(...obj.mark_xywh);
+   if(obj.mark_center){const [u,v]=obj.mark_center;c.beginPath();c.moveTo(u-6*s,v);c.lineTo(u+6*s,v);c.moveTo(u,v-6*s);c.lineTo(u,v+6*s);c.stroke()}
+  });
+  const z=$('zoom'),ctx=z.getContext('2d'),[x,y,w,h]=(a||g).die_xywh,span=1.15*Math.max(w,h);
+  ctx.clearRect(0,0,z.width,z.height);ctx.drawImage(pic,x+(w-span)/2,y+(h-span)/2,span,span,0,0,z.width,z.height)
+ };
+ pic.onerror=()=>{if(seq===serial)$('reason').textContent='Image unavailable. Keep this page in the render-review folder.'};
+ pic.src=view==='empty'?r.empty:r.image
+}
+$('batch').onchange=()=>{const paired=['standard','reflected','scrambled'];if(!paired.includes($('batch').value)||kind!=='all')pos=0;kind='all';$('sides').value='';rebuild()};
+$('sides').onchange=()=>{pos=0;kind='all';rebuild()};
+$('previous').onclick=()=>choose(-1);$('next').onclick=()=>choose(1);
+document.addEventListener('keydown',ev=>{if(ev.target.tagName==='SELECT')return;if(ev.key==='ArrowLeft')choose(-1);if(ev.key==='ArrowRight')choose(1)});
+const start=new URLSearchParams(location.hash.slice(1));
+if(Object.hasOwn(data,start.get('batch')))$('batch').value=start.get('batch');
+if(Object.hasOwn(options,start.get('show')))kind=start.get('show');
+rebuild();
+if(start.has('file')){
+ const i=results.findIndex(r=>r.image.split('/').pop()===start.get('file'));
+ if(i>=0){
+  pos=i;show();
+  const j=Number(start.get('die'))-1;
+  if(Number.isInteger(j)&&j>=0&&j<selected().items.length){focus=j;draw()}
+ }
+}
+</script>
+</html>

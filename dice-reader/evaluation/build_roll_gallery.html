@@ -1,0 +1,524 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file:; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Studio comparison · Dice Reader</title>
+<style>
+:root{color-scheme:dark;--base:#10151a;--field:#202830;--panel:#192027;--edge:#33404a;--text:#f5f7f9;
+  --soft:#b6c2cb;--accent:#a7d8ff;--good:#8ae5bc;--hold:#ffca7b;--bad:#ff938c}
+*{box-sizing:border-box} [hidden]{display:none!important}
+body{margin:0;color:var(--text);background:var(--base);font:15px/1.45 "Segoe UI Variable", "Segoe UI",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1520px;margin:auto;padding:16px clamp(12px,3vw,48px) 24px}
+h1,h2,p,figure{margin:0}h1{font-size:23px;font-weight:630;letter-spacing:-.55px;line-height:1.2}
+h2{font-size:20px;letter-spacing:-.3px}
+header,.row,nav,.filters,.bar,.tools,footer{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+header,.filters,.bar,nav,footer{justify-content:space-between}
+header{padding-bottom:14px;border-bottom:1px solid var(--edge)}
+.logo{width:42px;color:var(--accent)}
+small,.muted,label,footer{color:var(--soft);font-size:13px}
+label{display:grid;gap:4px;font-weight:550}
+button,select,a{font:inherit;cursor:pointer;color:inherit;text-decoration:none}
+button,select{background:var(--field);border:1px solid #3c4853;border-radius:7px;padding:7px 11px;min-height:36px;font-size:14px;line-height:1.25}
+select{max-width:100%;padding-right:4px;color:var(--text);font-weight:450}
+button:disabled{opacity:.44;cursor:default}
+button:not(:disabled):hover,select:hover,a:hover{border-color:var(--accent);color:var(--accent)}
+a{color:var(--accent);font-size:14px}
+a:hover{text-decoration:underline;text-underline-offset:3px}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.ghost{background:none;border:1px solid transparent;color:var(--soft)}
+#fixture{background:#4b381f;color:var(--hold);border-radius:5px;padding:5px 9px;font-size:13px;font-weight:600}
+.filters{margin:12px 0 16px}
+.tools{align-items:end;gap:9px}
+#issue{min-width:210px}
+#stats{display:flex;align-items:center;gap:18px}
+.stat{display:grid;grid-template-columns:auto auto;gap:0 8px;align-items:baseline}
+.stat b{font-size:21px;letter-spacing:-.5px}
+.stat span{color:var(--soft);font-size:14px}
+.stat small{grid-column:1/-1}
+#review{display:grid;grid-template-columns:minmax(0,1fr) clamp(370px,32%,455px);align-items:start;gap:18px}
+.card{background:var(--panel);border:1px solid var(--edge);border-radius:12px;overflow:hidden}
+nav,.bar{padding:9px 12px;gap:8px}
+nav{border-bottom:1px solid var(--edge)}nav button{font-size:18px;min-height:32px;padding:3px 10px}
+nav .row{gap:8px}
+#page{font-size:14px;min-width:64px;text-align:center}
+#jump{background:transparent;color:var(--text);border-color:transparent;min-width:120px;font-size:14px;min-height:31px}
+option{background:var(--field);color:var(--text)}
+#pair{font-size:13px;padding:5px 8px;min-height:32px;color:var(--accent)}
+.stage{position:relative;display:grid;place-items:center;background:#080b0e}
+#frame{display:block;width:100%;height:auto;max-width:calc(max(340px,100vh - 309px)*var(--ratio,1.5));touch-action:manipulation}
+#missing{position:absolute;inset:0;display:grid;place-items:center;padding:30px;text-align:center;background:#10151ae6;color:var(--hold)}
+.bar{border-top:1px solid var(--edge)}
+#views{display:flex;gap:4px;background:var(--base);border-radius:8px;padding:3px}
+#views button{border:1px solid transparent;background:none;min-height:29px;padding:5px 10px;color:var(--soft);font-weight:550;font-size:13px}
+#views [aria-pressed=true]{background:#31485a;color:#d6edff;border-color:#42617a}
+#views button:hover{color:var(--text)}
+.caption{display:flex;flex-wrap:wrap;justify-content:space-between;gap:5px 14px;margin:9px 2px 0}
+.track{display:grid;grid-template-columns:28px repeat(3,minmax(0,1fr));gap:6px;align-items:center;text-align:left}
+.totals{padding:15px 13px 14px;align-items:start;border-bottom:1px solid var(--edge)}
+.totals strong,.totals small{display:block}
+.totals strong{font-size:29px;line-height:1.17;font-weight:630;letter-spacing:-1px;margin:2px 0}
+.totals b{font-size:13px;font-weight:600}
+.totals>span{align-self:end;padding-left:4px;color:var(--soft);font-size:13px}
+#items{padding:5px 7px}
+#items button{width:100%;background:none;border:1px solid transparent;line-height:1.2;border-radius:6px;padding:7px 5px}
+#items button:hover{background:#27333e;color:var(--text)}
+#items button[aria-pressed=true]{border-color:#63809a;background:#253748}
+#items .id{display:grid;place-items:center;width:23px;height:23px;background:#313d48;color:#dddfe5;border-radius:5px;font-size:12px;font-weight:650}
+#items [aria-pressed=true] .id{color:#10202c;background:var(--accent)}
+.score{display:flex;align-items:baseline;gap:5px;white-space:nowrap}
+.score b{font-size:15px}
+.score i{font-size:12px;font-weight:620;font-style:normal;opacity:.95}
+.score i::after{content:"·";margin-left:5px}
+.score .flag{font-size:12px;margin-left:1px;font-weight:700}
+.correct,.exact,.empty{color:var(--good)}
+.held,.miss,.extra{color:var(--hold)}
+.type,.value,.wrong,.false_total{color:var(--bad)}
+#notice{border-top:1px solid var(--edge);padding:10px 14px;font-size:13px;background:#161c23;display:grid;gap:4px}
+#detail{display:grid;grid-template-columns:40% minmax(0,1fr);align-items:center;gap:15px;padding:15px;border-top:1px solid var(--edge)}
+#detail h2{font-size:17px;line-height:1.3}
+#detail p{font-size:13px;color:var(--soft);margin-top:6px}
+#detail .name{font-size:12px;color:var(--accent);letter-spacing:.2px;margin-bottom:4px}
+#enlarge{position:relative;background:#0b1016;padding:0;overflow:hidden;cursor:zoom-in}
+#enlarge span{position:absolute;right:0;bottom:0;font-size:15px;background:#10151acc;padding:1px 6px;border-top-left-radius:5px}
+#enlarge canvas,#large{display:block;width:100%;height:auto}
+#clear{color:var(--soft);padding:22px 14px;line-height:1.6}
+footer{margin-top:18px;padding-top:12px;border-top:1px solid var(--edge)}
+#none{padding:50px 15px;text-align:center}
+#none button{margin-top:12px}
+dialog{padding:22px;max-width:min(540px,94vw);border:1px solid #51606b;border-radius:12px;color:var(--text);background:var(--panel)}
+dialog::backdrop{background:#020609c9}dialog p{font-size:14px;color:var(--soft);margin:12px 0}
+dialog .row{justify-content:space-between}dialog h2{font-size:19px}
+dialog button{padding:6px 10px;min-height:30px}
+#large{margin-top:15px;border-radius:6px;width:min(440px,76vw,66vh)}
+#ids{overflow-wrap:anywhere;font:12px/1.5 Consolas,monospace}
+@media(min-width:961px) and (min-height:680px){
+ #review>section{position:sticky;top:10px}
+}
+@media(min-width:961px) and (max-height:820px){
+ main{padding-top:10px}header{padding-bottom:9px}.filters{margin:8px 0 12px}
+ nav,.bar{padding:6px 12px}#frame{max-width:calc(max(340px,100vh - 257px)*var(--ratio,1.5))}
+ .totals{padding:10px 13px}#items button{padding:5px}#detail{padding:12px 15px}
+ #review.dense #items button{min-height:29px;padding-block:2px}
+ #review.dense #detail{grid-template-columns:33% minmax(0,1fr);padding-block:10px}
+}
+@media(max-width:1080px){#review{gap:12px}.filters{gap:8px}#stats{gap:10px}.stat{gap:0 5px}.stat b{font-size:18px}#pair{font-size:12px}#views button{padding:5px 8px}}
+@media(max-width:960px){main{padding:14px}#review{grid-template-columns:1fr}#frame{max-width:calc(74vh * var(--ratio,1.5))}.track{grid-template-columns:34px repeat(3,minmax(0,1fr))}#detail{grid-template-columns:min(38%,190px) 1fr}.stat small{display:none}header{gap:10px}.tools{gap:7px}}
+@media(max-width:620px){main{padding:12px 10px}header .row{gap:9px}h1{font-size:20px}.logo{width:35px}.filters{margin:9px 0 12px}.tools{display:grid;width:100%;grid-template-columns:1fr 1fr auto}.tools label{min-width:0}.tools label:nth-child(3){grid-column:1/3}#issue{min-width:0}.tools button{grid-column:3;grid-row:2}.tools label:nth-child(2){grid-column:2/4}#stats{margin:2px 0 0}nav,.bar{padding:8px}.row{gap:7px}#pair{padding:4px}.bar{justify-content:space-between}#views{gap:1px}#views button{font-size:12px;padding:5px 6px}.track{gap:4px;grid-template-columns:26px repeat(3,minmax(0,1fr))}.score{gap:3px}#items button{padding:6px 3px}.totals{padding:12px 11px}.totals strong{font-size:24px}.totals b{font-size:12px}#detail{padding:12px;gap:12px}}
+@media(max-width:960px){#stats::before{content:attr(aria-label);font-size:13px;color:var(--soft)}}
+@media(max-width:380px){#stats{gap:6px}.stat{gap:2px}.stat b{font-size:15px}.stat span,#stats::before{font-size:12px}.score i::after{margin-left:3px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div class="row">
+    <svg class="logo" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true">
+      <path d="M24 2 44 13v22L24 46 4 35V13zM4 13l20 1 20-1-10 18-10 15-10-15zM24 2v12L14 31 4 35m40 0-10-4-10-17M14 31h20"/>
+    </svg>
+    <div><h1>Studio comparison</h1><small>Dice Reader &nbsp; / &nbsp; Synthetic rolls</small></div>
+    <span id="fixture" hidden>Test fixture · simulated decisions</span>
+  </div>
+  <div class="row">
+    <select id="batch" aria-label="Image collection"></select>
+    <button id="help">How to read this</button>
+  </div>
+</header>
+<div class="filters">
+ <div class="tools">
+  <label>Roll size<select id="size"></select></label>
+  <label>Contains<select id="type"></select></label>
+  <label>Result<select id="issue"></select></label>
+  <button id="reset" class="ghost">Reset</button>
+ </div>
+ <div id="stats" aria-live="polite"></div>
+</div>
+<div id="review">
+ <section aria-label="Tray image">
+  <figure class="card">
+   <nav aria-label="Browse rolls">
+    <div class="row">
+      <button id="back" aria-label="Previous roll" title="Previous roll (left arrow)">←</button>
+      <span id="page" aria-live="polite"></span>
+      <button id="next" aria-label="Next roll" title="Next roll (right arrow)">→</button>
+    </div>
+    <select id="jump" aria-label="Jump to a roll"></select>
+    <button id="pair" hidden></button>
+   </nav>
+   <div class="stage">
+    <canvas id="frame" width="960" height="640" aria-label="Rendered tray with selectable numbered boxes"></canvas>
+    <p id="missing" hidden>Image unavailable. Keep this page with its render folders.</p>
+   </div>
+   <div class="bar">
+    <div id="views" aria-label="Overlay"></div>
+    <a id="original" target="_blank" rel="noopener">Open PNG ↗</a>
+   </div>
+  </figure>
+  <div class="caption"><small id="legend"></small><small id="resolution"></small></div>
+ </section>
+ <aside class="card" aria-label="Readings by die">
+  <div id="totals" class="totals track"></div>
+  <div id="items"></div>
+  <div id="clear" hidden></div>
+  <div id="notice" hidden></div>
+  <section id="detail">
+    <button id="enlarge" aria-label="Enlarge this die">
+      <canvas id="zoom" width="380" height="380"></canvas><span aria-hidden="true">⤢</span>
+    </button>
+    <div><div class="name" id="name"></div><h2 id="heading"></h2>
+     <p id="before"></p><p id="after"></p><p id="cue"></p>
+    </div>
+  </section>
+ </aside>
+</div>
+<div class="card" id="none" hidden><h2>No matching rolls</h2><button id="clearFilters">Clear filters</button></div>
+<footer><span>Select a box or row to inspect a die. Use ← → for rolls and ↑ ↓ for dice.</span><span>Paired empty tray · Count supplied · Single frames</span></footer>
+</main>
+<dialog id="about" aria-labelledby="method">
+ <div class="row"><h2 id="method">How to read this</h2><button>Close</button></div>
+ <p id="provenance"></p>
+ <p><strong>Exact</strong> means every die matched by position, type and score, with no missing or extra boxes. Boxes are paired by at least 50% intersection over union. A <strong>wrong</strong> roll has a released total but fails this comparison, even when the sum is right.</p>
+ <p><strong>Withheld</strong> means no total was released. Individual accepted dice can still be right or wrong. A dashed outline shows where a die was missed. An estimated mark center is shown with a cross. Truth shows the known scoring region.</p>
+ <p>The counts at the top cover every roll of the chosen size containing the selected type. The result filter narrows the displayed list. Empty controls are separate. Both readers received an empty reference and the expected count, set to one on controls.</p>
+ <p>The camera simulation adds blur, color changes, noise and JPEG compression to the same rendered rolls. Count these pairs once when assessing scene variety. These examples cannot establish real webcam accuracy or live stability.</p>
+ <div id="ids"></div>
+</dialog>
+<dialog id="magnify" aria-labelledby="cropTitle">
+ <div class="row"><h2 id="cropTitle"></h2><button>Close</button></div>
+ <canvas id="large" width="640" height="640"></canvas>
+ <p id="cropInfo"></p>
+</dialog>
+<script>
+'use strict';
+const data=/*DATA*/{};
+
+const $=id=>document.getElementById(id);
+const node=(tag,text,cls='')=>{
+  const el=document.createElement(tag);el.textContent=text;el.className=cls;return el
+};
+const groups=new Map(data.groups.map(g=>[g.id,g]));
+const versions=['before','after'], title={actual:'Truth',before:'Before',after:'After'};
+const labels={exact:'Exact',wrong:'Wrong',held:'Withheld',empty:'No total',false_total:'False total'};
+const modes={plain:'Image',actual:'Truth',before:'Before',after:'After',empty:'Empty'};
+const colors={actual:'#a7d8ff',correct:'#8ae5bc',miss:'#ffca7b',held:'#ffca7b',type:'#ff938c',value:'#ff938c',extra:'#ff938c'};
+const filter=[
+  ['all','All results',()=>true],
+  ['exact','After · Exact',r=>r.after.state==='exact'],
+  ['wrong','After · Wrong',r=>r.after.state==='wrong'],
+  ['held','After · Withheld',r=>r.after.state==='held'],
+  ['gained','Now exact',r=>r.after.state==='exact'&&r.before.state!=='exact'],
+  ['lost','No longer exact',r=>r.after.state!=='exact'&&r.before.state==='exact'],
+  ['same','After · Right sum only',r=>r.after.state==='wrong'&&r.after.total===r.score],
+  ['type','After · Wrong type',r=>r.items.some(i=>i.after?.state==='type')],
+  ['value','After · Wrong value',r=>r.items.some(i=>i.after?.state==='value')],
+  ['miss','After · Missed',r=>r.items.some(i=>i.actual&&!i.after)],
+  ['extra','After · Extra',r=>r.items.some(i=>!i.actual&&i.after)],
+  ['oldwrong','Before · Wrong',r=>r.before.state==='wrong'],
+  ['oldheld','Before · Withheld',r=>r.before.state==='held']
+];
+const controls=[filter[0],filter.find(([key])=>key==='extra'),['false','After · False total',r=>r.after.total!==null],
+  ['oldfalse','Before · False total',r=>r.before.total!==null]];
+let group,mode,rolls=[],pos=0,focus=0;
+let mainImage=null,emptyImage=null,request=0;
+const current=()=>rolls[pos];
+const side=(item,version)=>item[version]?.state||(item.actual?'miss':'none');
+const expected=(item)=>item.actual||item.after||item.before;
+const number=(n)=>n+' '+(n===1?'die':'dice');
+const active=i=>current().items[i];
+const display=s=>s.replaceAll('_',' ').replace(/^./,c=>c.toUpperCase());
+const stamp=r=>display(r.file.replace(/\.png$/i,'').replace(/_tray_/g,' '));
+
+function options(select,choices,selected){
+  select.replaceChildren(...choices.map(([value,label])=>new Option(label,value)));
+  if(choices.some(([value])=>value===selected))select.value=selected
+}
+function configure(size='',type=''){
+  $('batch').value=group.id;
+  const sizes=[...new Set(group.rolls.map(r=>r.count))].sort((a,b)=>a-b);
+  const choices=sizes.filter(n=>n>0).map(n=>[String(n),number(n)]);
+  if(sizes.includes(0))choices.push(['0','Empty trays']);
+  if(sizes.some(n=>n>0))choices.unshift(['','All sizes']);
+  options($('size'),choices,size);
+  options($('type'),[['','All types'],...['d4','d6','d8','d10','d12','d20'].map(t=>[t,t])],type);
+  $('pair').hidden=!group.paired;
+  if(group.paired)$('pair').textContent=group.id.endsWith('cam')?'See original':'See camera view';
+  $('ids').replaceChildren(...Object.entries(group.archives).map(([k,v])=>node('p',title[k]+' ZIP SHA-256 '+v)));
+}
+function stats(rows,empty){
+  const label=empty?'False totals':'Exact rolls';
+  $('stats').setAttribute('aria-label',label);
+  const entries=versions.map(key=>{
+    const el=node('div','','stat');
+    const n=rows.filter(r=>empty?r[key].total!=null:r[key].state==='exact').length;
+    el.append(node('span',title[key]),node('b',n+' / '+rows.length),node('small',label));
+    return el
+  });
+  $('stats').replaceChildren(entries[0],node('span','→','muted'),entries[1]);
+}
+function refresh(issue='all',file='',index=-1,first=false){
+  const size=$('size').value,empty=size==='0';
+  $('type').disabled=empty;
+  if(empty)$('type').value='';
+  const type=$('type').value;
+  const rows=group.rolls.filter(r=>(size===''?r.count>0:r.count===Number(size))&&
+    (!type||r.items.some(i=>i.actual?.type===type)));
+  stats(rows,empty);
+  const choices=empty?controls:filter;
+  options($('issue'),choices.map(([id,label,test])=>[id,label+'  ('+rows.filter(test).length+')']),issue);
+  rolls=rows.filter(choices.find(([id])=>id===$('issue').value)[2]);
+  $('review').hidden=!rolls.length;$('none').hidden=!!rolls.length;
+  if(!rolls.length){request++;save();return}
+  options($('jump'),rolls.map((r,i)=>[String(i),stamp(r)]));
+  let next=file?rolls.findIndex(r=>r.file===file):-1;
+  // On first open, show the first six-die example regardless of either verdict.
+  if(first&&!file)next=rolls.findIndex(r=>r.count===6);
+  show(Math.max(0,next),index)
+}
+function save(){
+  const hash=new URLSearchParams({batch:group.id,view:mode});
+  if(rolls.length){hash.set('file',current().file);if(current().items.length)hash.set('die',focus+1)}
+  for(const key of ['size','type','issue']){
+    const value=$(key).value;
+    if(value&&value!=='all')hash.set(key,value)
+  }
+  const url='#'+hash.toString();
+  if(location.hash!==url){
+    try{history.replaceState(null,'',url)}catch(e){location.replace(url)}
+  }
+}
+function total(r,key){
+  const result=r[key],state=result?.state||'actual',part=node('div');
+  const value=result?result.total:(r.count?r.score:null);
+  part.append(node('small',title[key]),node('strong',value??'—'),
+    node('b',result?labels[state]:number(r.count),state));
+  return part
+}
+function cell(item,key){
+  const die=item[key],state=key==='actual'?'actual':side(item,key);
+  const el=node('span','','score '+state);
+  if(!die)el.textContent=key==='actual'?'Extra':item.actual?'Missed':'—';
+  else if(!die.type)el.textContent='Held';
+  else{
+    el.append(node('i',die.type),node('b',die.value));
+    if(state!=='actual')el.append(node('span',state==='correct'?'✓':'×','flag'))
+  }
+  return el
+}
+function describe(item,key){
+  const g=item[key],state=side(item,key);
+  if(!g)return item.actual?'Missed this die.':'No box here.';
+  if(state==='correct')return 'Matched.';
+  if(state==='extra')return g.type?'Accepted an extra die.':'Extra box, withheld.';
+  if(state==='held')return g.reason||'Withheld this die.';
+  if(state==='type')return 'Read '+g.type+' showing '+g.value+'.';
+  return 'Read '+g.value+' instead of '+item.actual.value+'.'
+}
+function summary(r){
+  $('review').classList.toggle('dense',r.items.length>8);
+  $('totals').replaceChildren(node('span','#'),...['actual',...versions].map(k=>total(r,k)));
+  $('notice').replaceChildren();
+  for(const key of versions){
+    const result=r[key];
+    let text='';
+    if(!r.count&&r.items.length){
+      const count=r.items.filter(i=>i[key]).length;
+      text=count+(count===1?' detection':' detections')+' on an empty tray.';
+    }
+    else if(result.state==='held')text=result.note||'Check dice';
+    else if(result.state==='wrong'&&result.total===r.score)text='Correct sum, wrong dice.';
+    if(text)$('notice').append(node('span',title[key]+' · '+text,result.state))
+  }
+  $('notice').hidden=!$('notice').childElementCount;
+  $('items').replaceChildren(...r.items.map((item,i)=>{
+    const button=node('button','','track');
+    button.append(node('span',i+1,'id'),...['actual',...versions].map(key=>cell(item,key)));
+    button.onclick=()=>selectDie(i);
+    return button
+  }));
+  $('items').hidden=$('detail').hidden=!r.items.length;
+  $('clear').hidden=!!r.items.length;
+  $('clear').textContent='Empty control. Neither reader found a die.'
+}
+function defaultDie(r){
+  const type=$('type').value;
+  const valid=i=>!type||i.actual?.type===type;
+  const issue=$('issue').value;
+  const which=issue.startsWith('old')?'before':'after';
+  const tests=[i=>side(i,which)===issue,i=>valid(i)&&!['correct','none'].includes(side(i,which)),
+    i=>valid(i)&&side(i,'before')!==side(i,'after'),valid];
+  for(const test of tests){
+    const i=r.items.findIndex(test);
+    if(i>=0)return i
+  }
+  return 0
+}
+function show(n,index=-1){
+  pos=(n+rolls.length)%rolls.length;
+  const r=current(),id=++request;
+  $('page').textContent=(pos+1)+' / '+rolls.length;
+  $('jump').value=String(pos);
+  $('next').disabled=$('back').disabled=rolls.length<2;
+  $('resolution').textContent='Source · '+r.shape.join(' × ')+' px';
+  const frame=$('frame');
+  [frame.width,frame.height]=r.shape;
+  frame.style.setProperty('--ratio',frame.width/frame.height);
+  frame.setAttribute('aria-label',r.file+' · '+number(r.count));
+  mainImage=emptyImage=null;
+  function load(url,empty){
+    const img=new Image();
+    img.onload=img.onerror=()=>{
+      if(id!==request)return;
+      if(empty)emptyImage=img;else mainImage=img;
+      draw()
+    };
+    img.src=url
+  }
+  summary(r);
+  selectDie(Number.isInteger(index)&&index>=0&&index<r.items.length?index:defaultDie(r));
+  load(r.image,false);
+  if(mode==='empty')load(r.empty,true)
+}
+function selectDie(n){
+  const r=current();
+  if(r.items.length){
+    focus=(n+r.items.length)%r.items.length;
+    const item=active(focus),a=item.actual;
+    Array.from($('items').children).forEach((btn,i)=>btn.setAttribute('aria-pressed',i===focus));
+    $('name').textContent='Box '+(focus+1)+(a?' · '+display(a.style):'');
+    $('heading').textContent=a?a.type+' showing '+(a.type==='d10'&&a.value===10?'0 (scores 10)':a.value):'Extra detection';
+    $('cropTitle').textContent=$('heading').textContent;
+    const size=expected(item).box.slice(2).map(Math.round).join(' × ');
+    $('cropInfo').textContent='Enlarged from a '+size+' px box in the '+r.shape.join(' × ')+' px roll.';
+    for(const k of versions)$(k).textContent=title[k]+' · '+describe(item,k);
+    $('cue').textContent=a?.type==='d4'?'The score repeats beside the top point.':'';
+  }else focus=0;
+  draw();save()
+}
+
+const zones=[];
+function outline(ctx,item,index) {
+  const actual=mode==='actual',die=item[mode]||item.actual;
+  if(!die)return;
+  const state=actual?'actual':side(item,mode);
+  const [x,y,w,h]=die.box;
+  const color=colors[state],selected=index===focus;
+  const scale=Math.min(1.7,ctx.canvas.width/Math.max(ctx.canvas.clientWidth,1));
+  const weight=(selected?2.6:1.45)*scale;
+  ctx.save();
+  if(state==='miss')ctx.setLineDash([5*scale,4*scale]);
+  ctx.strokeStyle='#08101aad';ctx.lineWidth=weight+1.6*scale;ctx.strokeRect(x,y,w,h);
+  ctx.lineWidth=weight;ctx.strokeStyle=color;ctx.strokeRect(x,y,w,h);
+  ctx.setLineDash([]);
+  const size=21*scale;
+  const left=Math.min(Math.max(0,x-weight/2),ctx.canvas.width-size);
+  const top=y>size?y-size:y;
+  ctx.fillStyle=selected?color:'#10161cf5';ctx.fillRect(left,top,size,size);
+  ctx.lineWidth=scale;ctx.strokeRect(left,top,size,size);
+  ctx.fillStyle=selected?'#0b1720':color;ctx.font='650 '+13*scale+'px Segoe UI, sans-serif';
+  ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.fillText(index+1,left+size/2,top+size/2);
+  if(selected){
+    ctx.lineWidth=1.6*scale;
+    if(die.mark&&actual)ctx.strokeRect(...die.mark);
+    if(die.center){
+      const [a,b]=die.center,d=6*scale;
+      ctx.beginPath();ctx.moveTo(a-d,b);ctx.lineTo(a+d,b);ctx.moveTo(a,b-d);ctx.lineTo(a,b+d);
+      ctx.lineWidth=3*scale;ctx.strokeStyle='#0009';ctx.stroke();
+      ctx.lineWidth=1.5*scale;ctx.strokeStyle=color;ctx.stroke()
+    }
+  }
+  ctx.restore();
+  zones.unshift([index,...die.box],[index,left,top,size,size])
+}
+function crop(canvas){
+  const c=canvas.getContext('2d'),s=canvas.width;
+  c.fillStyle='#10151a';c.fillRect(0,0,s,s);
+  if(!mainImage?.naturalWidth||!active(focus))return;
+  const [x,y,w,h]=expected(active(focus)).box;
+  const span=Math.max(w,h)*1.17;
+  c.drawImage(mainImage,x+(w-span)/2,y+(h-span)/2,span,span,0,0,s,s)
+}
+function draw(){
+  const r=current();
+  if(!r)return;
+  const empty=mode==='empty',img=empty?emptyImage:mainImage;
+  $('original').href=empty?r.empty:r.image;
+  $('legend').textContent=empty?'Empty reference supplied to both readers.':
+    mode==='plain'?'Source image without overlays.':
+    mode==='actual'?'Selected die shows the scoring region.':
+    title[mode]+' detection boxes. Dashed means missed.';
+  for(const b of $('views').children)b.setAttribute('aria-pressed',b.dataset.mode===mode);
+  $('missing').hidden=!img||!!img.naturalWidth;
+  $('enlarge').disabled=!mainImage?.naturalWidth;
+  crop($('zoom'));
+  const f=$('frame'),ctx=f.getContext('2d');
+  zones.length=0;ctx.clearRect(0,0,f.width,f.height);
+  if(!img?.naturalWidth)return;
+  ctx.drawImage(img,0,0);
+  if(!empty&&mode!=='plain'){
+    r.items.forEach((item,i)=>{if(i!==focus)outline(ctx,item,i)});
+    if(r.items[focus])outline(ctx,r.items[focus],focus)
+  }
+}
+function hit(ev){
+  const f=$('frame'),rect=f.getBoundingClientRect();
+  const x=(ev.clientX-rect.left)*f.width/rect.width,y=(ev.clientY-rect.top)*f.height/rect.height;
+  return zones.find(([,a,b,w,h])=>x>=a&&x<a+w&&y>=b&&y<b+h)
+}
+$('frame').onclick=ev=>{const zone=hit(ev);if(zone)selectDie(zone[0])};
+$('frame').onpointermove=ev=>$('frame').style.cursor=hit(ev)?'pointer':'default';
+$('enlarge').onclick=()=>{crop($('large'));$('magnify').showModal()};
+$('help').onclick=()=>$('about').showModal();
+for(const dialog of document.querySelectorAll('dialog'))dialog.querySelector('button').onclick=()=>dialog.close();
+$('back').onclick=()=>show(pos-1);
+$('next').onclick=()=>show(pos+1);
+$('jump').onchange=()=>show(Number($('jump').value));
+$('size').onchange=$('type').onchange=()=>refresh($('issue').value);
+$('issue').onchange=()=>refresh($('issue').value);
+$('batch').onchange=()=>{group=groups.get($('batch').value);configure();refresh('all','',-1,true)};
+$('pair').onclick=()=>{
+  const file=current().file;
+  group=groups.get(group.paired);
+  configure($('size').value,$('type').value);
+  refresh('all',file,focus)
+};
+$('reset').onclick=$('clearFilters').onclick=()=>{configure();refresh()};
+for(const [key,name] of Object.entries(modes)){
+  const button=node('button',name);
+  button.dataset.mode=key;
+  button.onclick=()=>{
+    mode=key;
+    if(mode==='empty'&&!emptyImage)show(pos,focus);
+    else{draw();save()}
+  };
+  $('views').append(button)
+}
+document.addEventListener('keydown',ev=>{
+  if(!rolls.length||ev.altKey||ev.ctrlKey||ev.metaKey||ev.target.tagName==='SELECT'||document.querySelector('dialog[open]'))return;
+  const n={ArrowRight:1,ArrowLeft:-1,ArrowUp:-1,ArrowDown:1}[ev.key];
+  if(!n)return;
+  ev.preventDefault();
+  if(ev.key==='ArrowRight'||ev.key==='ArrowLeft')show(pos+n);else selectDie(focus+n)
+});
+window.addEventListener('resize',()=>requestAnimationFrame(draw));
+$('fixture').hidden=!data.fixture;
+$('provenance').textContent=data.fixture?
+  'This is a test fixture with invented decisions on development renders. It demonstrates the controls only.':
+  'Before and After are single-frame responses from two Windows reader builds. Each was given identical pixels. Truth comes from the rendered scene.';
+if(data.fixture)document.title='Test fixture · '+document.title;
+options($('batch'),data.groups.map(g=>[g.id,g.title]));
+function openLink(){
+  const query=new URLSearchParams(location.hash.slice(1));
+  group=groups.get(query.get('batch'))||data.groups[0];
+  mode=Object.hasOwn(modes,query.get('view'))?query.get('view'):'after';
+  const file=(query.get('file')||'').split('/').pop();
+  const linked=group.rolls.find(r=>r.file===file);
+  configure(query.get('size')||(linked?.count===0?'0':''),query.get('type')||'');
+  refresh(query.get('issue')||'all',file,Number(query.get('die'))-1,true)
+}
+window.addEventListener('hashchange',openLink);
+openLink();
+</script>
+</body>
+</html>

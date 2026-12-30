@@ -1,0 +1,16 @@
+* text=auto eol=lf
+*.zip binary
+*.png binary
+*.jpg binary
+*.blend binary
+*.onnx binary
+
+# The published Studio catalog verifies exact bytes, including mixed endings.
+# Preserve these sources on checkout even with core.autocrlf enabled.
+dice-reader/desktop/*.cs -text
+dice-reader/checks/*.cs -text
+dice-reader/checks/*.csv -text
+dice-reader/checks/*.sha256 -text
+dice-reader/learning/studio_weights.json -text
+dice-reader/QUICKSTART.txt -text
+dice-reader/build.ps1 -text

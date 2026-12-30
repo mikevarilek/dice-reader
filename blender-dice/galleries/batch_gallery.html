@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Polyhedral dice · Render review</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--mint:#8ce7ca;--blue:#83c5ff;--gold:#ffcf80;--muted:#a4b4bd;--line:#35434d}
+body{background:#10161a;color:#edf3f4;margin:0;font:15px/1.45 system-ui,sans-serif}
+main{max-width:1270px;margin:auto;padding:20px 24px}
+header,nav,.filters,.result,.controls,label{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header,nav,.result{justify-content:space-between}
+header{margin-bottom:16px}
+h1{font-size:23px;font-weight:620;margin:0;letter-spacing:-.4px}
+small,#details,#counter,#summary{color:var(--muted);font-size:14px;font-variant-numeric:tabular-nums}
+select,button{font:inherit;color:inherit;background:#1b262e;border:1px solid var(--line);border-radius:7px;padding:8px 12px;cursor:pointer}
+button:hover,select:hover{border-color:var(--mint)}
+button:disabled{opacity:.5;cursor:default}
+input{accent-color:var(--mint)}
+input[type=checkbox]{width:16px;height:16px;margin:0}
+label{cursor:pointer;margin:10px 0}
+article{display:grid;grid-template-columns:minmax(0,1fr) 240px;gap:22px;margin:20px 0}
+#stage{border-radius:12px;overflow:hidden;background:#060a0d;display:grid;align-items:center;justify-items:center;min-height:360px}
+#picture{display:grid;grid-template-columns:minmax(0,1fr);width:100%;isolation:isolate}
+#picture>*{grid-area:1/1;display:block;width:100%;min-width:0}
+#picture>*[hidden],[hidden]{display:none!important}
+#mask{filter:brightness(255);mix-blend-mode:screen}
+#lines{fill:none;pointer-events:none}
+aside{padding-top:5px}
+h2{font-size:11px;font-weight:680;letter-spacing:1.2px;text-transform:uppercase;color:var(--muted);margin:0 0 12px}
+p{margin:10px 0}
+hr{border:0;height:1px;background:var(--line);margin:20px 0}
+.result{padding:6px 0}
+.badge{display:inline-block;width:21px;height:21px;text-align:center;border-radius:4px;background:var(--blue);color:#10161a;font-size:14px;font-weight:700;margin-right:8px}
+.result strong{font-size:16px;font-weight:630}
+#decision{font-weight:650;font-size:18px;color:var(--gold)}
+#decision.read{color:var(--mint)}
+#details{overflow-wrap:anywhere}
+#dieOption{color:var(--blue)}
+#inkOption{color:var(--gold)}
+#quadOption,a{color:var(--mint)}
+a{text-decoration:none}
+a:hover{text-decoration:underline}
+#position{min-width:90px;max-width:320px;flex:1}
+#strip{display:grid;gap:8px;grid-template-columns:repeat(8,minmax(0,1fr));margin-top:18px}
+#strip button{min-width:0;border-radius:6px;overflow:hidden;padding:0}
+#strip img{width:100%;aspect-ratio:1.45;object-fit:contain;display:block;background:#070c0e}
+#strip .current{outline:2px solid var(--mint);outline-offset:1px}
+@media(max-width:780px){
+ main{padding:14px}article{grid-template-columns:minmax(0,1fr);gap:10px;margin:12px 0}
+ #stage{min-height:200px}aside label{display:inline-flex;margin:5px 16px 5px 0}hr{margin:12px 0}
+ #strip{grid-template-columns:repeat(4,minmax(0,1fr))}nav{gap:12px}.filters{gap:7px}select,button{padding:6px 9px}
+}
+</style>
+</head>
+<body>
+<main>
+<header><h1 id="title">Polyhedral dice</h1><span id="summary"></span></header>
+<div class="filters">
+<select id="kind" aria-label="Frame category"><option value="">All views</option></select>
+<select id="type" aria-label="Die type"><option value="">All dice</option></select>
+<select id="style" aria-label="Set"><option value="">All sets</option></select>
+<select id="rig" aria-label="Surface"><option value="">All surfaces</option></select>
+<select id="value" aria-label="Result"><option value="">All results</option></select>
+<button id="reset">Reset</button>
+</div>
+<article>
+<div id="stage">
+<div id="picture"><img id="photo" alt="Rendered tray or individual die"><img id="mask" alt="" hidden>
+<svg id="lines" aria-hidden="true"></svg></div>
+<span id="notice" hidden>No views match these filters.</span>
+</div>
+<aside>
+<h2 id="heading">Expected result</h2>
+<div id="decision"></div><p id="reason"></p><div id="answers"></div>
+<hr><h2>Inspect the image</h2>
+<label id="dieOption"><input id="bounds" type="checkbox">Die bounds</label>
+<label id="inkOption"><input id="ink" type="checkbox">Result region</label>
+<label id="quadOption"><input id="quad" type="checkbox">Individual marks</label>
+<label><input id="paint" type="checkbox">Visible paint</label>
+<label id="emptyOption"><input id="empty" type="checkbox">Empty reference</label>
+<hr><div id="details"></div>
+</aside>
+</article>
+<nav>
+<div class="controls"><button id="prev" aria-label="Previous image">←</button><span id="counter" aria-live="polite"></span><button id="next" aria-label="Next image">→</button></div>
+<input id="position" type="range" min="0" aria-label="Image position">
+<a id="original">Original PNG ↗</a>
+</nav>
+<div id="strip"></div>
+</main>
+<script>
+const all=/*FRAME_DATA*/[];
+const batch=/*BATCH*/{};
+const get=id=>document.getElementById(id);
+const challenge=all.some(r=>r.decision);
+const pretty=s=>s[0].toUpperCase()+s.slice(1);
+const dice=all.flatMap(r=>r.dice);
+let list=[], at=0;
+get("title").textContent=challenge?"False-read challenges":"Polyhedral dice";
+get("summary").textContent=all.length ? "Synthetic · "+batch.mode+" · "+all[0].split+" · "+all.length+" views" : "Generate this page with build_batch_gallery.py";
+if(challenge) get("heading").textContent="Requested count · 1";
+function options(id,items,numeric=false){
+ const values=[...new Set(items)];
+ values.sort((a,b)=>String(a).localeCompare(String(b),"en",{numeric}));
+ for(const value of values) get(id).add(new Option(id==="kind"?pretty(value):value,value));
+}
+options("kind",all.map(r=>r.kind));
+options("type",dice.map(d=>d.dice_type),true);
+options("style",dice.map(d=>d.style));
+options("rig",all.map(r=>r.rig));
+options("value",dice.map(d=>d.value),true);
+const filters=["kind","type","style","rig","value"];
+function filter(){
+ const [kind,type,style,rig,value]=filters.map(id=>get(id).value);
+ list=all.filter(r=>(!kind||kind===r.kind)&&(!rig||rig===r.rig)&&
+   ((!type&&!style&&!value)||r.dice.some(d=>(!type||type===d.dice_type)&&
+    (!style||style===d.style)&&(!value||+value===d.value))));
+ show(0);
+}
+function outline(points,color){
+ const poly=document.createElementNS("http://www.w3.org/2000/svg","polygon");
+ poly.setAttribute("points",points.map(p=>p.join(",")).join(" "));
+ poly.setAttribute("stroke",color);
+ poly.setAttribute("stroke-width","1.7");
+ poly.setAttribute("vector-effect","non-scaling-stroke");
+ get("lines").append(poly);
+}
+function box([x,y,w,h],color){
+ if(w&&h) outline([[x,y],[x+w,y],[x+w,y+h],[x,y+h]],color);
+}
+function tag([x,y],letter){
+ const node=document.createElementNS("http://www.w3.org/2000/svg","text");
+ node.setAttribute("x",x+12);
+ node.setAttribute("y",y+19);
+ node.setAttribute("text-anchor","middle");
+ node.setAttribute("fill","var(--blue)");
+ node.setAttribute("stroke","#10161a");
+ node.setAttribute("stroke-width","4");
+ node.setAttribute("paint-order","stroke");
+ node.setAttribute("font-weight","bold");
+ node.setAttribute("font-size","19");
+ node.textContent=letter;
+ get("lines").append(node);
+}
+function show(index){
+ at=list.length?(index+list.length)%list.length:0;
+ const row=list[at];
+ for(const id of ["lines","answers","strip","reason","decision","details"]) get(id).replaceChildren();
+ get("picture").hidden=get("original").hidden=!row;
+ get("notice").hidden=!!row;
+ get("prev").disabled=get("next").disabled=get("position").disabled=list.length<2;
+ get("position").max=Math.max(0,list.length-1);
+ get("position").value=at;
+ get("counter").textContent=(row?at+1:0)+" / "+list.length;
+ if(!row)return;
+ const reference=row.empty&&get("empty").checked;
+ get("emptyOption").hidden=!row.empty;
+ get("quadOption").hidden=challenge;
+ get("photo").src=get("original").href=reference?row.empty:row.file;
+ get("picture").style.maxWidth=(row.width<600?540:row.width)+"px";
+ get("lines").setAttribute("viewBox","0 0 "+row.width+" "+row.height);
+ get("mask").hidden=reference||!get("paint").checked;
+ if(!get("mask").hidden)get("mask").src=row.mask;
+ get("decision").textContent=row.decision?row.decision+" · "+pretty(row.kind):"";
+ get("decision").className=row.decision==="Read"?"read":"";
+ get("reason").textContent=row.reason||"";
+ get("details").textContent=row.width+" × "+row.height+" · "+row.rig+" · "+batch.layout+" layout · seed "+batch.seed+" · "+row.file.split("/").pop();
+ for(const [idx,d] of row.dice.entries()){
+   const line=document.createElement("div"), label=document.createElement("span"), val=document.createElement("strong");
+   line.className="result";
+   if(!reference&&get("bounds").checked&&row.dice.length>1){
+     const badge=document.createElement("span");
+     badge.className="badge";
+     badge.textContent=String.fromCharCode(65+idx);
+     tag(d.die_xywh,badge.textContent);
+     label.append(badge);
+   }
+   label.append(d.dice_type+" · "+d.style);
+   val.textContent=(d.text==="0"?"0 → ":"")+d.value;
+   line.append(label,val);get("answers").append(line);
+   if(d.visible!==null&&d.visible<1){
+     const visibility=document.createElement("small");
+     visibility.textContent="Hidden answer · "+Math.round(100*d.visible)+"% of paint visible";
+     get("answers").append(visibility);
+   }
+   if(reference) continue;
+   if(get("bounds").checked)box(d.die_xywh,"var(--blue)");
+   if(get("ink").checked)box(d.mark_xywh,"var(--gold)");
+   if(get("quad").checked)for(const p of d.quads)outline(p,"var(--mint)");
+ }
+ const start=Math.max(0,Math.min(list.length-8,at-3));
+ list.slice(start,start+8).forEach((r,j)=>{
+   const btn=document.createElement("button"), img=document.createElement("img");
+   btn.className=start+j===at?"current":"";
+   img.src=r.file;img.alt="View "+(start+j+1);
+   btn.append(img);btn.onclick=()=>show(start+j);get("strip").append(btn);
+ });
+}
+for(const id of filters)get(id).onchange=filter;
+for(const id of ["bounds","ink","quad","paint","empty"])get(id).onchange=()=>show(at);
+get("reset").onclick=()=>{
+ for(const id of filters)get(id).value="";
+ for(const input of document.querySelectorAll("input[type=checkbox]"))input.checked=false;
+ filter();
+};
+get("prev").onclick=()=>show(at-1);
+get("next").onclick=()=>show(at+1);
+get("position").oninput=e=>show(+e.target.value);
+document.addEventListener("keydown",e=>{
+ if(["SELECT","INPUT"].includes(e.target.tagName))return;
+ if(e.key==="ArrowRight")show(at+1);
+ if(e.key==="ArrowLeft")show(at-1);
+});
+filter();
+</script>
+</body>
+</html>
+

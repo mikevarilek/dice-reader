@@ -1,0 +1,13 @@
+{
+  "shape": "adapt/shape-all",
+  "refine": "refine4",
+  "guard": "guard9",
+  "token": "adapt/token-all",
+  "alternate": "digit5",
+  "face": "face5",
+  "arms": "arms5",
+  "apex": "apex5",
+  "interior": "interior",
+  "small": "small",
+  "oriented": "oriented"
+}

@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src file:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dice Studio · Visual checks</title>
+<style>
+:root{--ink:#182936;--hint:#536374;--sea:#086354;--line:#d8deda;--ice:#e6f3ee;--night:#132934;--mint:#b2efdb}
+*{box-sizing:border-box}
+body{margin:0;background:#f5f6f2;font:16px/1.48 "Segoe UI",system-ui,sans-serif;color:var(--ink)}
+button,input,a{font:inherit;cursor:pointer}
+button{border:none;color:inherit;background:none}
+a{color:var(--sea);text-underline-offset:3px}
+button:hover{background:#e7ede9}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #de9325;outline-offset:3px}
+.wrap{max-width:1220px;margin:auto;padding:0 32px}
+header{background:var(--night);color:white}
+header .wrap,nav,.brand,.toolbar,.step,.switches,.tagline{display:flex;align-items:center}
+header .wrap,.toolbar,.step{justify-content:space-between;gap:16px}
+.brand{font-weight:700;font-size:21px;gap:10px;white-space:nowrap;letter-spacing:-.4px}
+.brand svg{color:var(--mint)}
+.brand span{color:#aac1cb;font-weight:400;font-size:15px;border-left:1px solid #5e727b;padding-left:12px;letter-spacing:0}
+nav{gap:14px}
+nav a{text-decoration:none;border-bottom:3px solid transparent;padding:19px 10px 16px;color:#c8d7dc;font-size:15px;font-weight:600}
+nav a:hover,nav a[aria-current]{color:var(--mint);border-color:currentColor}
+main{padding-top:25px;padding-bottom:26px}
+.tagline{gap:8px;font-size:12px;font-weight:700;text-transform:uppercase;color:var(--sea);letter-spacing:1.6px}
+.tagline:before{content:"";height:2px;width:19px;background:var(--sea)}
+h1{font-weight:650;font-size:clamp(25px,3vw,38px);line-height:1.15;letter-spacing:-1px;margin:6px 0 17px}
+.choices{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:20px}
+.choices button,.step button{padding:6px 14px;font-size:14px;border-radius:24px;background:#fff;border:1px solid #c8d1ce;font-weight:600}
+.choices button:hover,.step button:hover{border-color:var(--sea);background:var(--ice)}
+.choices button[aria-pressed=true]{background:var(--sea);color:white;border-color:var(--sea)}
+.stage{display:grid;grid-template-columns:minmax(0,2.28fr) minmax(278px,1fr);gap:22px;align-items:start}
+.view{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.view.wide{grid-template-columns:1fr}
+figure,aside,.summary{margin:0;background:white;border:1px solid var(--line);border-radius:13px;overflow:hidden}
+figure{align-self:start}
+.art{display:block;position:relative;background:#101820}
+img{display:block;width:100%;height:100%;object-fit:contain}
+.art svg{position:absolute;inset:0;width:100%;height:100%}
+.art svg .outline{fill:none;stroke:#61f9fc;stroke-width:2px;vector-effect:non-scaling-stroke;filter:drop-shadow(0 1px 2px #000)}
+.art svg .score{stroke:#ffc444}
+.art svg text{fill:white;font-size:22px;font-weight:700;paint-order:stroke;stroke:#11242f;stroke-width:6px;stroke-linejoin:round}
+figcaption{padding:13px 15px}
+figcaption .toolbar{font-size:17px;font-weight:650}
+figcaption a{font-size:13px;font-weight:600}
+small{font-size:13px;line-height:1.4;color:var(--hint)}
+aside{padding:21px 23px}
+h2{margin:0 0 10px;font-size:23px;line-height:1.2;letter-spacing:-.55px}
+p{margin:0;color:#435568}
+.switches{margin:19px 0;padding:16px 0;gap:11px;border-block:1px solid var(--line);font-size:14px;align-items:stretch;flex-direction:column}
+label{display:flex;align-items:center;gap:10px;cursor:pointer;font-weight:600}
+label:has(:disabled){opacity:.45}
+input{width:17px;height:17px;accent-color:var(--sea);margin:0}
+label i{margin-left:auto;width:17px;height:13px;border:2px solid #119da8;border-radius:2px}
+label:nth-child(2) i{border-color:#dc9228}
+.step{font-variant-numeric:tabular-nums;color:var(--hint);font-size:14px;gap:8px}
+.step button{font-weight:600;padding-inline:12px;color:var(--ink)}
+.note{display:block;margin-top:17px}
+.summary{padding:22px 25px;margin-top:24px}
+.summary h2{font-size:21px}
+.summary p{font-size:14px;line-height:1.55;max-width:910px}
+.bars{margin:17px 0;display:grid;grid-template-columns:repeat(4,1fr);gap:34px}
+.bars strong{display:block;font-size:14px;margin-bottom:6px}
+.bar{display:grid;grid-template-columns:52px 1fr 46px;font-size:12px;gap:9px;align-items:center}
+.bar b{font-size:13px;text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
+.track{background:#ebefef;border-radius:6px;overflow:hidden;height:7px}
+.track i{display:block;height:100%;background:#44596b;border-radius:5px}
+.bar:last-child .track i{background:#2a9d81}
+footer{border-top:1px solid var(--line);padding:15px 0 24px;font-size:13px;color:var(--hint)}
+[hidden]{display:none!important}
+@media(max-width:950px){
+ .wrap{padding-inline:22px}.brand span{display:none}
+ .stage{grid-template-columns:1fr}.view{max-width:800px}aside{max-width:800px}
+ .switches{flex-direction:row;flex-wrap:wrap;gap:16px}.switches label{gap:6px}
+ .bars{grid-template-columns:1fr 1fr;gap:15px 32px}
+}
+@media(max-width:630px){
+ .wrap{padding-inline:14px}
+ header .wrap{display:block}.brand{padding-top:12px;font-size:18px}.brand span{display:block;font-size:14px}
+ nav{justify-content:space-between;gap:3px}nav a{padding:10px 2px;font-size:14px}
+ main{padding-top:17px}.choices{gap:6px;margin-bottom:12px}
+ .choices button,.step button{font-size:13px;padding:6px 10px}
+ .view{gap:8px}figure{border-radius:9px}figcaption{padding:9px}
+ figcaption .toolbar{display:block;font-size:15px}figcaption a{display:block;font-size:12px}
+ small{font-size:12px}h1{margin-bottom:12px}.stage{gap:12px}aside,.summary{padding:15px}
+ .switches{font-size:13px;margin:12px 0;padding:12px 0;gap:10px 15px}
+ h2{font-size:20px}p{font-size:15px}.bars{grid-template-columns:1fr}.summary{margin-top:15px}
+}
+</style>
+<header><div class="wrap">
+<div class="brand">
+<svg width="30" height="34" viewBox="0 0 30 34" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M15 1 29 9V25L15 33 1 25V9ZM15 1 6 22 24 22 15 1M1 9H29L15 33 1 9M6 22 1 25M24 22 29 25"/></svg>
+Dice Studio <span>Visual checks</span></div>
+<nav aria-label="Comparison group"><a href="#camera">Camera &amp; render</a><a href="#faces">Reading faces</a><a href="#rolls">Tray examples</a></nav>
+</div></header>
+<div class="wrap">
+<main>
+<div class="tagline" id="type"></div>
+<h1 id="heading"></h1>
+<div id="choices" class="choices" role="group" aria-label="Choose an example"></div>
+<div class="stage">
+<section class="view" aria-label="Reference images" id="images"></section>
+<aside>
+<div aria-live="polite" aria-atomic="true"><h2 id="title"></h2><p id="description"></p></div>
+<div class="switches">
+<label><input type="checkbox" id="body">Die bounds<i></i></label>
+<label><input type="checkbox" id="mark">Scoring paint<i></i></label>
+<label id="pair"><input type="checkbox" id="empty">Empty tray</label>
+</div>
+<div class="step"><button id="prev" type="button">← Back</button><span id="counter"></span><button id="next" type="button">Next →</button></div>
+<small class="note" id="note"></small>
+</aside>
+</div>
+<section class="summary" id="medians">
+<h2>What changed across the d6 sample?</h2>
+<p>These medians compare 213 unclipped development photos with 126 renders from the second camera pilot. The die occupied a similar share of the frame. The renders still had less surface detail and lower contrast around the number.</p>
+<div class="bars" id="bars"></div>
+<small>Size compares the longer side of the die box with the short side of the image. Paint size uses the longest sides of the paint and body boxes. Detail measures local changes in background brightness. Contrast uses the 5th to 95th percentile range around the score, on a 0–255 brightness scale. Bars use a separate scale for each measure.</small>
+</section>
+</main>
+<footer>Local reference images · The examples use known labels. Only the d6 has matching camera photos in this workspace. Reader accuracy needs a separate test.</footer>
+</div>
+<script>
+const data=/*EXAMPLES*/[];
+const ids=["camera","faces","rolls"];
+const captions=[
+ ["Camera & render","How close are the simulated d6s?","The same value appears on two different dice. The pose, lighting and distance can vary. The camera boxes were reviewed by hand."],
+ ["Synthetic examples","Which number counts?","Turn on scoring paint to trace each result in gold. On a d4 the three highlighted digits all represent one score."],
+ ["Synthetic examples","Can the whole roll be read?","Turn on scoring paint for known results. Toggle the empty tray to compare each view with its matched background."]
+];
+const el=id=>document.getElementById(id);
+let group=0,position=[0,0,0];
+for(const [name,a,b,scale,unit] of [["Die size",57.6,57.6,100,"%"],["Paint size",40.9,41.8,100,"%"],["Background detail",15.7,11.8,20,""],["Score contrast",155.6,102.5,255,""]]){
+ const item=document.createElement("div");
+ const row=(label,v)=>'<div class="bar"><span>'+label+'</span><div class="track"><i style="width:'+v*100/scale+'%"></i></div><b>'+v.toFixed(1)+unit+'</b></div>';
+ item.innerHTML='<strong>'+name+'</strong>'+row("Camera",a)+row("Render",b);
+ el("bars").append(item);
+}
+function drawing(ref){
+ let drawn="";
+ const rect=([x,y,w,h],score=false)=>'<rect class="outline'+(score?' score':'')+'" x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'"/>';
+ for(const d of ref.dice){
+  if(el("body").checked)drawn+=rect(d.body);
+  if(!el("mark").checked)continue;
+  if(group===0)drawn+=rect(d.ink,true);
+  else for(const points of d.quads||[])drawn+='<polygon class="outline score" points="'+points.map(p=>p.join(",")).join(" ")+'"/>';
+  if(group===2){
+   let [x,y,w,h]=d.body;
+   const cx=Math.min(Math.max(x+w/2,56),ref.w-56),cy=y<32?Math.min(y+h+24,ref.h-6):y-9;
+   drawn+='<text x="'+cx+'" y="'+cy+'" text-anchor="middle">'+d.value+'</text>';
+  }
+ }
+ return '<svg aria-hidden="true" viewBox="0 0 '+ref.w+' '+ref.h+'">'+drawn+'</svg>';
+}
+function redraw(){
+ const refList=data[group][position[group]].items, blank=group===2&&el("empty").checked;
+ el("body").disabled=el("mark").disabled=blank;
+ const images=el("images");
+ images.replaceChildren();images.classList.toggle("wide",group===2);
+ for(const ref of refList){
+  const src=blank?ref.empty:ref.src;
+  const title=blank?"Empty reference":ref.title;
+  const caption=blank?"Same camera and surface":ref.caption;
+  const fig=document.createElement("figure");
+  fig.innerHTML='<div class="art"><img alt="">'+(blank?'':drawing(ref))+'</div><figcaption><div class="toolbar"><span></span><a target="_blank" rel="noopener">Open original ↗</a></div><small></small></figcaption>';
+  const img=fig.querySelector("img");
+  img.src=src;img.alt=title+" · "+caption;img.width=ref.w;img.height=ref.h;
+  fig.querySelector(".art").style.aspectRatio=ref.w+"/"+ref.h;
+  fig.querySelector("a").href=src;
+  fig.querySelector("span").textContent=title;
+  fig.querySelector("small").textContent=caption+" · "+ref.w+" × "+ref.h;
+  images.append(fig);
+ }
+}
+function choose(i){
+ const items=data[group]; i=(i+items.length)%items.length;position[group]=i;
+ el("empty").checked=false;
+ const ex=items[i];
+ el("title").textContent=ex.title;el("description").textContent=ex.description;
+ el("counter").textContent=(i+1)+" / "+items.length;
+ Array.from(el("choices").children).forEach((n,k)=>n.setAttribute("aria-pressed",String(k===i)));
+ redraw();
+}
+function openGroup(){
+ group=Math.max(ids.indexOf(location.hash.slice(1)),0);
+ Array.from(document.querySelectorAll("nav a")).forEach((a,k)=>{
+  if(k===group)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current");
+ });
+ [el("type").textContent,el("heading").textContent,el("note").textContent]=captions[group];
+ el("medians").hidden=group!==0;el("pair").hidden=group!==2;
+ const box=el("choices");box.replaceChildren();
+ data[group].forEach((ex,k)=>{
+  const button=document.createElement("button");
+  button.textContent=ex.label;button.onclick=()=>choose(k);box.append(button);
+ });
+ choose(position[group]);
+}
+el("prev").onclick=()=>choose(position[group]-1);
+el("next").onclick=()=>choose(position[group]+1);
+for(const id of ["body","mark","empty"])el(id).onchange=redraw;
+window.addEventListener("hashchange",openGroup);
+window.addEventListener("keydown",ev=>{
+ if(ev.altKey||ev.metaKey||ev.ctrlKey||ev.shiftKey)return;
+ if(ev.key==="ArrowLeft"||ev.key==="ArrowRight"){
+  ev.preventDefault();choose(position[group]+(ev.key==="ArrowLeft"?-1:1));
+ }
+});
+openGroup();
+</script>
+</html>
+

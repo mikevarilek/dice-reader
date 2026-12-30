@@ -1,0 +1,7 @@
+# Local photo collections and simulator output
+/real-images/
+/images/
+/legacy/images/
+/legacy/worker*/
+/legacy/dataset_stats*.json
+!/legacy/dataset_stats.json

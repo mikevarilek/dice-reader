@@ -1,0 +1,5 @@
+# Desktop package, replay logs, captured frames, packed arrays and weights
+/out/
+/data/
+/dataset/
+/legacy/checkpoints/

@@ -1,0 +1,3 @@
+# Offline training, analysis and fixture tests. The desktop app uses Windows ML.
+numpy>=1.24
+Pillow>=10

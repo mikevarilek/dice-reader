@@ -1,12 +1,26 @@
 # Offline dice reader
 
+## Source checkout
+
+Start with the [developer guide](DEVELOPMENT.md) to run tests, build the app from the existing release ZIP or generate a new batch. Git contains the code, test fixtures, label tables and release checksums. The Windows build, local galleries, photos and training data below are available on the development machine. A fresh clone needs separate assets for those links.
+
+| Task | Start here |
+|---|---|
+| Build the reader | [Windows source](dice-reader/desktop/Program.cs) · [Build script](dice-reader/build.ps1) · [Release tools](dice-reader/release/) |
+| Render a roll | [Custom combinations](blender-dice/CUSTOM_ROLLS.md) · [Dataset generator](blender-dice/renderer/render_dataset.py) |
+| Verify geometry and images | [Validation tools](blender-dice/validation/) · [Gallery builders](blender-dice/galleries/) |
+| Work with camera photos | [Photo tools](dice-image-set/README.md) · [Review saved rolls](dice-reader/checks/CAPTURES.md) |
+| Train or score a model | [Training instructions](dice-reader/learning/STUDIO_TRAINING.md) · [Evaluation tools](dice-reader/evaluation/) |
+
+## Try the local build
+
 [Windows x64 Studio ZIP](dice-reader/out/DiceReader-Studio-win-x64.zip) · [Launch the local build](dice-reader/out/DiceReader/DiceReader.exe) · [Quick start](dice-reader/QUICKSTART.txt) · [Reader guide](dice-reader/README.md) · [Results](dice-reader/STUDIO.md)
 
 Extract the whole folder and run **DiceReader.exe**. Open **Roll lab** to try any mix of one to twelve numbered d4, d6, d8, d10, d12 and d20 dice. Set individual values, choose a finish, change simulated camera conditions or run **Test 20**. The reader sees the empty tray, the image and the expected count. You can compare every reading with the actual roll.
 
 To test full Blender scenes, [open Tabletop Trials](dice-reader/out/TabletopTrials/Start.html) or [extract the optional ZIP](dice-reader/out/DiceReader-Tabletop-Trials.zip). Choose one of 24 trials, load the indicated empty and occupied images in Dice Reader, then reveal the answers. The collection includes known errors. It works offline and needs no extra software.
 
-![Roll lab with six types and each die matched](dice-reader/out/rolllab-report/lab.png)
+[View the Roll lab screenshot](dice-reader/out/rolllab-report/lab.png)
 
 This Windows preview runs locally on the CPU. The twelve ONNX files include eleven used for mixed dice and one for the separate numbered cube mode. No account, inference service, LLM, Python, Blender or model download is needed to run it. Keep the extracted files together. A clean PC and live webcam remain unverified.
 
@@ -28,7 +42,7 @@ For a [webcam](dice-reader/README.md#webcam-controls), mount it nearly overhead.
 
 ## Generator and checks
 
-[Compare camera photos and renders](render-review/studio-guide/index.html) · [All 60 scoring poses](render-review/poly-checks/proof-sheet.png) · [Rotate the solids and unfold their nets](blender-dice/geometry.html) · [Mesh and artwork checks](blender-dice/STATUS.md)
+[Compare camera photos and renders](render-review/studio-guide/index.html) · [All 60 scoring poses](render-review/poly-checks/proof-sheet.png) · [Rotate the solids and unfold their nets](blender-dice/renderer/geometry.html) · [Mesh and artwork checks](blender-dice/STATUS.md)
 
 [Request an exact combination](blender-dice/CUSTOM_ROLLS.md) · [Try 720p, 1080p and 4K](render-review/studio-native.html) · [Compare different marbling](render-review/studio-marble.html) · [Check the camera angle](render-review/studio-angle.html)
 
@@ -61,7 +75,7 @@ Run from this directory. The first command uses standard Python and leaves the d
 
 ```powershell
 python dice-image-set/build_labels.py --dry-run
-python dice-reader/d6_probe.py
+python dice-reader/evaluation/probe_d6_centers.py
 ```
 
 See [reader setup](dice-reader/README.md) for the tested developer environment. The current Windows preview uses the system CPU runtime.
@@ -70,14 +84,14 @@ See [reader setup](dice-reader/README.md) for the tested developer environment. 
 
 | Directory | What is here |
 |---|---|
-| [dice-reader](dice-reader/README.md) | Windows CPU reader, ONNX training and evaluation, legacy prototype |
+| [dice-reader](dice-reader/README.md) | Windows app, C# checks, training, evaluation and packaging |
 | [dice-image-set](dice-image-set/README.md) | Real d6 photos, capture and label tools, historical simulator scripts |
 | [blender-dice](blender-dice/README.md) | Polyhedral meshes, font and material tooling, labeled synthetic capture |
-| [render-review](render-review/README.md) | Visual proof, audits, paired renders and prediction galleries |
-| [godot-dice-image-generator](godot-dice-image-generator/README.md) | Local Godot scene with a d6-specific capture loop |
+| [render-review](render-review/README.md) | Local render batches, generated galleries and study notes |
+| [assets/surfaces](assets/surfaces/README.md) | Shared 2K tabletop textures and checksums for Blender |
 
 [AGENTS.md](AGENTS.md) covers working conventions. The original documents are preserved as text in `history/` for reference. They describe other projects and older versions of this one.
 
-## Earlier Godot generator samples
+## Historical d6 renders
 
-[Original vs revised renders and real camera crops](render-review/README.md) includes a 24-image preview script, projected labels and measured transfer to the existing d6 photos. The samples stay outside the training directories.
+[Original vs revised renders and real camera crops](render-review/README.md) includes 24 preview images, projected labels and measured transfer to the existing d6 photos. The samples stay outside the training directories.

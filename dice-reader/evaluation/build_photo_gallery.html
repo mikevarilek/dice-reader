@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file:; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Numbered d6 · Camera checks</title>
+<style>
+:root{color-scheme:dark;--base:#10161d;--panel:#19232d;--edge:#334352;--soft:#b5c5d4;--bright:#f0f5fb;--good:#86eaca;--hold:#ffce84;--bad:#ff9090}
+*{box-sizing:border-box}body{background:var(--base);margin:0;color:var(--bright);font:15px/1.5 "Segoe UI",system-ui,sans-serif}
+main{max-width:1320px;margin:auto;padding:22px clamp(12px,4vw,46px) 42px}
+h1{font-size:clamp(24px,3vw,36px);letter-spacing:-.7px;margin:20px 0 6px;line-height:1.2}
+h2{font-size:20px;margin:0 0 6px}
+p{margin:6px 0;max-width:100ch;color:var(--soft)}
+a{color:var(--good);text-underline-offset:3px}
+.bar,header{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header{justify-content:space-between;padding-bottom:16px;border-bottom:1px solid var(--edge)}
+header b{font-size:12px;text-transform:uppercase;color:var(--good);letter-spacing:2px}
+nav{padding:16px 0}label{color:var(--soft);max-width:100%}
+select,button{background:#263644;border:1px solid #405567;border-radius:7px;padding:8px 11px;font:inherit;color:var(--bright);cursor:pointer;max-width:100%}
+input{accent-color:var(--good)}a:focus-visible,button:focus-visible,select:focus-visible{outline:3px solid white;outline-offset:2px}
+button:hover:enabled,select:hover{border-color:var(--good)}
+button:disabled{cursor:default;opacity:.5}
+.grid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(310px,1fr);gap:16px;align-items:start}
+section,aside{background:var(--panel);padding:18px;border:1px solid #283a4a;border-radius:12px;min-width:0}
+#frame{position:relative;max-width:min(var(--native-width),calc(520px * var(--ratio)));margin:14px auto;background:#0e1218}
+#photo{width:100%;display:block}svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#layer rect{filter:drop-shadow(0 0 1px #111)}
+#filename{overflow-wrap:anywhere;font-size:13px}
+.end{margin-left:auto}
+#cards{display:grid;gap:10px;margin:14px 0}
+#cards button{width:100%;padding:14px;background:#121b24;text-align:left;border-color:var(--edge)}
+#cards button:hover{border-color:var(--good)}
+#cards button[aria-pressed=true]{background:#213d40;box-shadow:inset 3px 0 var(--good);border-color:var(--good)}
+#cards b{font-size:17px}.score{font-size:19px;font-weight:650;margin-left:auto}
+.small{font-size:13px;color:var(--soft)}.correct{color:var(--good)}.held{color:var(--hold)}.wrong{color:var(--bad)}
+.tags{display:flex;gap:12px;font-size:13px;flex-wrap:wrap}.tags i{display:inline-block;width:11px;height:11px;margin-right:6px;border:2px solid currentColor;vertical-align:-1px}
+#legend{color:#ffbf73}
+footer{font-size:14px;color:var(--soft);margin-top:18px;border-top:1px solid var(--edge);padding-top:12px}
+[hidden]{display:none!important}
+@media(min-width:821px) and (max-height:900px){
+ main{padding-top:12px}header{padding-bottom:10px}h1{font-size:28px;margin:12px 0 4px}
+ nav{padding:10px 0}section,aside{padding:13px}#cards button{padding:10px 12px}
+ #frame{margin:10px auto;max-width:min(var(--native-width),calc(clamp(300px,100vh - 322px,520px) * var(--ratio)))}
+}
+@media(max-width:820px){.grid{grid-template-columns:1fr}#frame{max-height:none}section,aside{padding:12px}nav label{display:grid;gap:3px}.bar{gap:8px}}
+@media(max-width:620px){
+ main{padding:12px}header{padding-bottom:10px}h1{margin:12px 0 5px}
+ nav.bar{display:grid;grid-template-columns:1fr 1fr;padding:10px 0}nav label{min-width:0}
+ nav label:nth-child(3),nav button.end{grid-column:1/-1}nav button.end{margin:0;padding:5px}
+}
+</style>
+<main>
+<header><b>Dice Reader &nbsp; / &nbsp; Studio</b><div class="bar"><a href="studio-results.html">Synthetic rolls</a><a href="studio-guide/index.html">Photo vs render</a></div></header>
+<h1>What changed on real numbered cubes?</h1>
+<p>Three training runs read the same 240 photographs. Each gets the hand-drawn die box and has to find the number and identify the die. Choose a reader to see where it looked.</p>
+<nav class="bar">
+<label>Appearance <select id="group"><option value="">All groups</option></select></label>
+<label>Face <select id="face"><option value="">All values</option></select></label>
+<label>Compare <select id="compare">
+<option value="">All decisions</option>
+<option value="gained">Studio gained over first preview</option>
+<option value="lost">Studio lost vs first preview</option>
+<option value="adapt">Photo training helped</option>
+<option value="cost">Photo training hurt</option>
+<option value="held">Still withheld by Studio</option>
+<option value="wrong">Any accepted error</option>
+</select></label>
+<button class="end" id="reset">Reset filters</button>
+</nav>
+<p id="empty" role="status" hidden>No photographs match these filters. Try another selection.</p>
+<div class="grid" id="grid">
+<section>
+<div class="bar"><button id="back" aria-label="Previous photo">←</button><b id="position"></b><button id="next" aria-label="Next photo">→</button>
+<label class="end"><input type="checkbox" id="overlay" checked> Show marks</label></div>
+<div id="frame"><img id="photo" alt=""><svg id="layer" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+<rect id="body" fill="none" stroke="#9bceff" stroke-width="2" vector-effect="non-scaling-stroke"/>
+<rect id="mark" fill="none" stroke="#86eaca" stroke-width="2" stroke-dasharray="8 4" vector-effect="non-scaling-stroke"/>
+<g id="where" stroke-linecap="round" fill="none"><path d="M-14 0H14M0 -14V14" stroke="black" stroke-width="6"/><path d="M-14 0H14M0 -14V14" stroke="#ffbf73" stroke-width="3"/></g>
+</svg></div>
+<div class="tags"><span style="color:#9bceff"><i></i>Supplied box</span><span class="correct"><i style="border-style:dashed"></i>True print</span><span id="legend">✛ Estimated center</span></div>
+<p id="filename"><a id="original" target="_blank" rel="noopener"></a> <span id="dimensions"></span></p>
+</section>
+<aside>
+<h2 id="actual"></h2>
+<p id="explain"></p>
+<div id="cards"></div>
+<p id="context"></p>
+<p class="small">The counts above use the current filters. Withheld readings produce no score. The crosshair shows the estimated center from the evaluation log, rounded to about a pixel.</p>
+</aside>
+</div>
+<footer>These are development photos of one die at a time. The first preview and the adapted Studio run each excluded the entire reviewed appearance group of the displayed image from photo training. Synthetic-only used no camera images for fitting. The photos informed development. The shipped weights use all 240 photographs and were excluded from this comparison. No results here measure full-tray detection or physical mixed dice.</footer>
+</main>
+<script>
+"use strict";
+const rows=/*DATA*/[];
+const $=id=>document.getElementById(id);
+const labels=["First preview","Studio · synthetic only","Studio · adapted"];
+const notes=["Earlier models with the same appearance group excluded.","This version learned from renders only. It uses the Studio reader and decision rules.","Two Studio models also saw real d6 examples. All photos in the displayed group were excluded."];
+const filters=["group","face","compare"];
+let items=[],row=0,model=2;
+for(const g of [...new Set(rows.map(r=>r.group))].sort())$("group").add(new Option(g,g));
+for(let i=1;i<=6;i++)$("face").add(new Option(i,i));
+function matches(r){
+ const [a,s,b]=r.results.map(m=>m.state==="correct");
+ const comparisons={gained:b&&!a,lost:!b&&a,adapt:b&&!s,cost:!b&&s,held:r.results[2].state==="held",wrong:r.results.some(m=>m.state==="wrong")};
+ return (!$("group").value||r.group===$("group").value)&&(!$("face").value||String(r.value)===$("face").value)&&(!$("compare").value||comparisons[$("compare").value]);
+}
+function box(id,a){["x","y","width","height"].forEach((k,i)=>$(id).setAttribute(k,a[i]))}
+function show(){
+ const r=items[row],p=new URLSearchParams();
+ for(const key of filters)if($(key).value)p.set(key,$(key).value);
+ $("grid").hidden=!r;$("empty").hidden=!!r;
+ if(!r){history.replaceState(null,"","#"+p);return}
+ p.set("file",r.name);p.set("model",model);history.replaceState(null,"","#"+p);
+ $("position").textContent=(row+1)+" of "+items.length;
+ $("back").disabled=$("next").disabled=items.length===1;
+ $("actual").textContent="d6 showing "+r.value+" · "+r.group+" group";
+ $("photo").alt="Physical "+r.group+" die showing "+r.value;
+ $("photo").src="../dice-image-set/real-images/d6/"+r.name;
+ $("frame").style.setProperty("--native-width",r.width+"px");
+ $("frame").style.setProperty("--ratio",r.width/r.height);
+ $("frame").style.aspectRatio=r.width+"/"+r.height;
+ $("original").textContent=r.name+" ↗";$("original").href=$("photo").src;
+ $("dimensions").textContent=" · "+r.width+" × "+r.height+" px";
+ $("layer").setAttribute("viewBox","0 0 "+r.width+" "+r.height);
+ box("body",r.box);box("mark",r.mark);
+ const result=r.results[model];
+ $("where").setAttribute("transform","translate("+result.center.join(" ")+") scale("+Math.max(1,r.width/620)+")");
+ $("explain").textContent=labels[model]+" selected. "+notes[model];
+ $("context").textContent=result.note?"Why this reader withheld the result — "+result.note+".":"The reader accepted this result.";
+ $("cards").replaceChildren();
+ r.results.forEach((m,i)=>{
+  const b=document.createElement("button");
+  b.setAttribute("aria-pressed",model===i);
+  const top=document.createElement("div");top.className="bar";
+  const name=document.createElement("b");name.textContent=labels[i];
+  const score=document.createElement("span");score.className="score "+m.state;score.textContent=m.text;
+  const summary=document.createElement("div");summary.className="small";
+  const count=k=>items.filter(v=>v.results[i].state===k).length;
+  summary.textContent=count("correct")+" correct · "+count("held")+" withheld · "+count("wrong")+" wrong";
+  top.append(name,score);b.append(top,summary);b.onclick=()=>{model=i;show();$("cards").children[i].focus({preventScroll:true})};
+  $("cards").append(b);
+ });
+}
+function apply(name){items=rows.filter(matches);row=Math.max(0,items.findIndex(r=>r.name===name));show()}
+function load(){
+ const p=new URLSearchParams(location.hash.slice(1));
+ for(const key of filters)$(key).value=p.get(key)||"";
+ model=["0","1","2"].includes(p.get("model"))?Number(p.get("model")):2;
+ apply(p.get("file"));
+}
+function step(s){if(items.length){row=(row+s+items.length)%items.length;show()}}
+for(const key of filters)$(key).onchange=()=>apply();
+$("back").onclick=()=>step(-1);$("next").onclick=()=>step(1);
+$("overlay").onchange=()=>$("layer").toggleAttribute("hidden",!$("overlay").checked);
+$("reset").onclick=()=>{for(const k of filters)$(k).value="";apply()};
+$("photo").onerror=()=>{$("dimensions").textContent="Cannot load photo. Keep the local dice-image-set directory alongside render-review."};
+window.addEventListener("hashchange",load);
+document.addEventListener("keydown",e=>{if(e.target.tagName!=="SELECT"&&!e.altKey&&!e.ctrlKey&&!e.metaKey&&["ArrowRight","ArrowLeft"].includes(e.key)){e.preventDefault();step(e.key==="ArrowRight"?1:-1)}});
+load();
+</script>
+</html>

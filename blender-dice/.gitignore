@@ -1,0 +1,6 @@
+# Render batches created in the authoring project by mistake
+/output/
+/renders/
+/**/masks/
+/**/crops/
+/**/trays/

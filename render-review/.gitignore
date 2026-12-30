@@ -1,0 +1,7 @@
+# This is an output directory. Only the hand-written guides belong in Git.
+/*
+!/.gitignore
+!/README.md
+!/STATUS.md
+!/CYCLES.md
+!/POLY_AUDIT.md
