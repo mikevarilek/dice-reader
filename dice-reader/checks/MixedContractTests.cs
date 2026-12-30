@@ -123,7 +123,7 @@ namespace Dice {
             }
             Expect(Reject(full,8,3,false) && Reject(ink,6,7,false) && Reject(ink,6,6,true) &&
                    Reject(ink,10,null,true) && Reject(ink,5,2,false),"reject impossible annotation");
-            string path=Path.Combine("out","recovery-"+Guid.NewGuid().ToString("N")+".json");
+            string path=Path.Combine(fixtureRoot,"recovery-"+Guid.NewGuid().ToString("N")+".json");
             File.WriteAllText(path,"{");
             var personal=Personal.Recover(path,out string notice);
             Expect(personal.Count==0 && notice.Length>0 && File.ReadAllText(path)=="{","damaged profile does not block startup");
@@ -131,7 +131,7 @@ namespace Dice {
             personal=Personal.Recover(path,out notice);
             Expect(notice.Contains("backup"),"recover from an intact backup");
             personal.Save(path);
-            Expect(File.ReadAllText(path+".bak")=="[]" && Directory.GetFiles("out",Path.GetFileName(path)+".*.invalid").Length==1,
+            Expect(File.ReadAllText(path+".bak")=="[]" && Directory.GetFiles(fixtureRoot,Path.GetFileName(path)+".*.invalid").Length==1,
                 "a new example preserves both the damaged file and its backup");
             var b=new Burst();
             var a=new Roll{Dice={new Read{Box=box,Sides=8,Guess=5,Accepted=true}}};

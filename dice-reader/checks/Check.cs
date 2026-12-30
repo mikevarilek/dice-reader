@@ -37,12 +37,12 @@ namespace Dice {
 
         static void Photos(string kind) {
             var groups=File.ReadLines("d6_centers.csv").Skip(1).Select(l=>l.Split(',')).GroupBy(a=>a[1]);
-            using(var csv=new StreamWriter("out/"+kind+".csv")) {
+            using(var csv=new StreamWriter("out/evaluations/desktop/"+kind+".csv")) {
                 csv.WriteLine("file,appearance,value,guess,accepted,score,x,y,manual_guess,manual_accepted,ms");
                 var assisted=new List<Tuple<Read,int>>();
                 Reset();
                 foreach(var group in groups) {
-                    string path="out/"+kind+(kind=="synthetic"?"":"-"+group.Key)+".onnx";
+                    string path="out/checkpoints/d6/"+kind+(kind=="synthetic"?"":"-"+group.Key)+".onnx";
                     using(var net=Open(path)) {
                         var reader=new Numerals(net);
                         foreach(var row in group) {
@@ -62,14 +62,27 @@ namespace Dice {
                 Console.WriteLine("Supplied center "+assisted.Count(x=>x.Item1.Guess==x.Item2)+"/"+assisted.Count);
             }
         }
+        static string fixtureRoot;
+        static void RunIsolated(Action test) {
+            string path=Path.GetFullPath(Path.Combine("out","test-"+Guid.NewGuid().ToString("N")));
+            if(Directory.Exists(path)) throw new IOException("Test directory already exists");
+            fixtureRoot=Directory.CreateDirectory(path).FullName;
+            try { test(); }
+            finally {
+                fixtureRoot=null;
+                if(Directory.Exists(path)) Directory.Delete(path,true);
+            }
+        }
+
         [STAThread]
         public static int Main(string[] args) {
             CultureInfo.CurrentCulture=CultureInfo.InvariantCulture;
             try {
+                Directory.CreateDirectory("out/evaluations/desktop");
                 if(args.Length==1 && args[0]=="labimages") {LabImages();return 0;}
-                if(args.Length==1 && args[0]=="rolllab") {RollLabChecks();return 0;}
+                if(args.Length==1 && args[0]=="rolllab") {RunIsolated(()=>RollLabChecks());return 0;}
                 if(args.Length==1 && args[0]=="sequence") {SequenceReplay();return 0;}
-                if(args.Length==1 && args[0]=="live") {LiveReplay();return 0;}
+                if(args.Length==1 && args[0]=="live") {RunIsolated(LiveReplay);return 0;}
                 if(args.Length==1 && args[0]=="perf") {Benchmark();return 0;}
                 if(args.Length==3 && args[0]=="hard") {ExportNegatives(args[1],args[2]);return 0;}
                 if(args.Length==2 && args[0]=="detect") {DetectionScenes(args[1]);return 0;}
@@ -78,7 +91,7 @@ namespace Dice {
                     if(arg.EndsWith(".onnx")) Open(arg).Dispose();
                     else if(arg=="trays") Scenes("../render-review/numbered-d6");
                     else if(arg=="fresh") Scenes("out/replay");
-                    else if(arg=="test") Regression();
+                    else if(arg=="test") RunIsolated(Regression);
                     else Photos(arg);
                 }
                 return 0;

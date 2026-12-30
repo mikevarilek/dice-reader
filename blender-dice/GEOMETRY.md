@@ -39,24 +39,7 @@ To write a project copy and CPU preview, choose a **new** destination directory.
 
 Omit `--preview` to save only `dice.blend`. The default style is ivory. The linked six-shape PNG and all-values project above came from the two default ivory layouts in Blender 5.0.0. A separate background reload of the 60-pose scene found 60 render-visible dice, six shared meshes, maximum absolute rotation component error below 0.00000028 and maximum distance from the lowest vertex to the table below 0.00000012 in model units. The default scene in the original factory startup remains separate.
 
-## What changed
-
-The old [legacy/dice_generator.py](legacy/dice_generator.py) numbers faces by Blender mesh iteration order. Geometry creation and cleanup determine that order, so the intended opposite pairs and neighbors are lost. Its d10 is a pentagonal bipyramid. When one triangle rests on the table there is no parallel face on top. A camera looking for one level scoring face gets a physically different task.
-
-These are measured results from [legacy/probe_original_geometry.py](legacy/probe_original_geometry.py) in Blender 5.0.0 on Windows. The probe uses the original class defaults, size 1, built-in font, digit size 0.6 and depth 0.05. It records shell polygons before engraving, actual cutter vertices before each boolean and the finished mesh. It imports the class without running the script's registration fallback.
-
-| Die | Old shell | Old opposite printed pairs | Pairs meeting the chosen convention |
-| --- | --- | --- | --- |
-| d4 | 4 triangles | Apex labels | 12 cutters |
-| d6 | 6 squares | 1–3, 2–4, 5–6 | 0 of 3 |
-| d8 | 8 triangles | 1–7, 2–8, 3–5, 4–6 | 0 of 4 |
-| d10 | 10 triangles | No parallel pairs | 0 of 5 |
-| d12 | 12 pentagons | 1–7, 2–3, 4–12, 5–8, 6–9, 10–11 | 1 of 6 |
-| d20 | 20 triangles | 1–19, 2–18, 3–20, 4–16, 5–17, 6–13, 7–14, 8–15, 9–11, 10–12 | 1 of 10 |
-
-All original shell normals pointed outward in this run. No projected cutter was mirrored or crossed a face boundary with the default font. The finished old d6 had four nonmanifold edges. The other five meshes had none. The old add-on draws plain digits without a separate 6/9 cue. These observations apply to these settings and Blender version. The separate numbered-d6 [renderer/render_d6.py](renderer/render_d6.py) already uses defined face rotations and has its own engraving workflow.
-
-## The new convention
+## Face geometry and numbering
 
 [renderer/polyhedra.py](renderer/polyhedra.py) defines each die independently of Blender. Five shapes are [regular Platonic solids](https://mathworld.wolfram.com/PlatonicSolid.html). The d10 is a [pentagonal trapezohedron](https://mathworld.wolfram.com/PentagonalTrapezohedron.html) with ten congruent planar kites, twelve vertices and twenty edges.
 
@@ -99,7 +82,6 @@ With Python and NumPy, run the first two commands. They cover topology, exact di
 ```powershell
 python blender-dice/validation/test_polyhedra.py -v
 python blender-dice/renderer/build_geometry_viewer.py
-& $blender --background --factory-startup --python-exit-code 1 --python blender-dice/legacy/probe_original_geometry.py
 ```
 
 An offline headless browser check also exercised all 60 poses, checked glyph transform handedness, the number of visible faces from above and below, d4 mark selection, narrow-screen layout and one-page net printing. Geometry checks establish shape and labeling consistency. Real-camera recognition still requires separately labeled photographs and roll tests.

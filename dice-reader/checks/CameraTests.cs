@@ -89,7 +89,7 @@ namespace Dice {
                 ui.Text="Camera settings    /    Simulated controls and synthetic preview";
                 using(var bmp=new Bitmap(ui.Width,ui.Height)) {
                     ui.DrawToBitmap(bmp,new Rectangle(Point.Empty,bmp.Size));
-                    bmp.Save("out/camera-settings.png",ImageFormat.Png);
+                    bmp.Save("out/evaluations/desktop/camera-settings.png",ImageFormat.Png);
                 }
                 panel.Controls.OfType<CheckBox>().First().Checked=true;
                 ui.ApplyChanges().GetAwaiter().GetResult();

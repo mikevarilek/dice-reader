@@ -427,7 +427,7 @@ namespace Dice {
         static void RollLabChecks(string folder="out/DiceReader/RollLab",string reports="out/rolllab-report") {
             Application.EnableVisualStyles();
             string output=Directory.CreateDirectory(reports).FullName;
-            using(var ui=new ReaderForm("out/DiceReader/marks.onnx",Path.Combine(output,"scratch-"+Guid.NewGuid().ToString("N")))) {
+            using(var ui=new ReaderForm("out/DiceReader/marks.onnx",Path.Combine(fixtureRoot,"rolllab"))) {
                 ui.ExerciseLabDialog(folder,output);
                 ui.Close();
             }

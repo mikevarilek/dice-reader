@@ -12,7 +12,7 @@ import sys
 import numpy as np
 
 ROOT=Path(__file__).resolve().parents[1]
-PACK=ROOT/"out/poly"
+PACK=ROOT/"out/cache/poly"
 sys.path.insert(0,str(ROOT/"learning"))
 from poly_data import Dice
 
@@ -47,7 +47,7 @@ def inventory():
     split_counts=Counter()
     for split,batches in SETS.items():
         for batch in batches:
-            base=ROOT.parent/"render-review"/("poly-"+batch)
+            base=ROOT.parent/"render-review"/("datasets" if split=="train" else "")/("poly-"+batch)
             ids=set()
             regions=[]
             singles=[]
@@ -104,7 +104,7 @@ def inventory():
     print("No exact nonempty file or roll/family IDs cross synthetic splits")
 
 
-def photos(adaptation=ROOT/"out/studio/adapt",deployed=ROOT/"out/DiceReader"):
+def photos(adaptation=ROOT/"out/checkpoints/studio/adapt",deployed=ROOT/"out/DiceReader"):
     if not (adaptation/"release").is_dir():
         raise FileNotFoundError("Run the group-excluded release replay for "+str(adaptation))
     with (ROOT/"checks/d6_boxes.csv").open(encoding="utf-8-sig") as f:
@@ -160,7 +160,7 @@ if __name__=="__main__":
     parser.add_argument("--photos-only",action="store_true")
     args=parser.parse_args()
     if args.first_preview:
-        photos(PACK/"adapt3",ROOT/"out/studio/baseline")
+        photos(ROOT/"out/checkpoints/poly/adapt3",ROOT/"out/evaluations/studio/baseline")
     else:
         photos()
     if not args.photos_only:

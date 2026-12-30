@@ -147,8 +147,8 @@ namespace Dice {
                 throw new InvalidDataException("Expected the poly-dev replay");
             SequenceStats[] results;
             using(var reader=new PolyReader("out/DiceReader"))
-            using(var summary=new StreamWriter("out/sequence.csv"))
-            using(var details=new StreamWriter("out/sequence-frames.csv")) {
+            using(var summary=new StreamWriter("out/evaluations/desktop/sequence.csv"))
+            using(var details=new StreamWriter("out/evaluations/desktop/sequence-frames.csv")) {
                 summary.WriteLine("roll_id,rig,n,expected,truth,first_tick,first,first_found,first_matched,first_type,first_joint,first_accepted,first_bad,first_status,first_guesses,decision_tick,live,live_found,live_matched,live_type,live_joint,live_accepted,live_bad,live_status,live_guesses,analyses_to_lock,polls_after_lock,reanalyses,lost_polls,decision_at_end,successor,release_probe,any_detection,empty_false_total");
                 details.WriteLine("roll_id,tick,ms,phase,file,ready,moved,analyzed,raw,status,guesses,has_decision,first_decision_held,decision_status,processing_ms");
                 results=rows.Select(r=>ReplaySequence(folder,r,reader,summary,details)).ToArray();

@@ -65,7 +65,7 @@ Choose separate evaluation sessions and physical sets before preparing data. A s
 $session = 'training-session-id'
 $held = 'reserved-set-id'
 python dice-reader/learning/prepare_captures.py --train-session $session --exclude-set $held
-python dice-reader/learning/prepare_captures.py --train-session $session --exclude-set $held --out dice-reader/out/local-training
+python dice-reader/learning/prepare_captures.py --train-session $session --exclude-set $held --out dice-reader/out/cache/local-training
 ```
 
 The first command reports eligibility only. The second creates new local pixel patches, labels, a source manifest and an index. Repeat either selector for more sessions or excluded sets. Demos, imports, suggestions, missing mark boxes, unreadable results and printed tens on d10s cannot become examples. The converter keeps one view per roll, preferring the most eligible labels. It rejects exact duplicates under different roll IDs. The camera and session tags still rely on honest labeling. A set ID typo, copied frame or repeated physical throw under a new identifier can defeat grouping.

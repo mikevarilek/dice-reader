@@ -1,6 +1,6 @@
 # First Windows preview · Reading mixed numbered dice
 
-**Historical results.** See the [Studio report](STUDIO.md) for the current reader, commands, models and release package. Files under out/DiceReader now contain Studio. The original reader remains in [the baseline archive](out/studio/baseline/DiceReader-win-x64.zip).
+**Historical results.** See the [Studio report](STUDIO.md) for the current reader, commands, models and release package. Files under out/DiceReader now contain Studio. The original reader remains in [the baseline archive](out/releases/DiceReader-win-x64.zip).
 
 [Desktop guide](README.md) · [Generator](../blender-dice/README.md) · [Independent audit](../render-review/POLY_AUDIT.md) · [60 engraved results](../render-review/poly-checks/proof-sheet.png) · [d6 photo annotations](checks/D6_BOXES.md)
 
@@ -8,7 +8,7 @@ Jump to [frozen reader results](#frozen-reader-results), [per-die results](#per-
 
 ## What changed
 
-The original training snapshot had one kind of die. A type classifier could get every example right by always answering d6. The old Blender d10 was a pentagonal bipyramid with triangular faces. It could not supply examples of a ten-sided die with kite faces. Some other meshes were regular, but the numbering did not follow the intended opposite pairs. See the [original model investigation](INVESTIGATION.md) and [legacy geometry probe](../blender-dice/GEOMETRY.md).
+The [real photos](INVESTIGATION.md) cover numbered d6s only. The [Blender geometry definitions](../blender-dice/GEOMETRY.md) supply six die types and all 60 outcomes for the synthetic training set.
 
 The new generator has explicit vertices, face loops, scores, axes for lettering and a table-resting pose for each result. It checks the finished engraved solid as well as the mathematical polyhedron. An independent check casts rays into the finished mesh and compares the resulting inscriptions with font templates. It found a d4 issue where some floor pixels were hidden behind the engraving walls. The refined mask accounts for those walls. The pilot's sidecar correction left the die and scoring rectangles unchanged. Shallow, paint-filled lettering and larger d4 numerals are available in revised styles.
 
@@ -61,13 +61,13 @@ All 240 photos have a supplied, hand-drawn body rectangle. The mixed model must 
 
 | Training procedure | Type right | Type and score right before filtering | Correct accepted | Wrong accepted | Withheld |
 |---|---:|---:|---:|---:|---:|
-| [Synthetic base](out/poly/release-render-real-crops.csv) | 221 | 193 | 125 | 0 | 115 |
-| [Synthetic control with matched extra training](out/poly/release-control-real-crops.csv) | 225 | 198 | 131 | 0 | 109 |
-| [Photo adaptation, seven held-out groups](out/poly/adapt3/release/combined-crops.csv) | 238 | 225 | 149 | 0 | 91 |
+| [Synthetic base](out/evaluations/poly/release-render-real-crops.csv) | 221 | 193 | 125 | 0 | 115 |
+| [Synthetic control with matched extra training](out/evaluations/poly/release-control-real-crops.csv) | 225 | 198 | 131 | 0 | 109 |
+| [Photo adaptation, seven held-out groups](out/checkpoints/poly/adapt3/release/combined-crops.csv) | 238 | 225 | 149 | 0 | 91 |
 
 The matched control starts from the same synthetic checkpoints. It has the same additional 640 shape and 780 numeral updates, batch sizes, seeds, learning rates, base sources and isolated glyph fraction. The photo runs replace five of 48 shape examples and eight of 64 numeral examples per update with real photos. The other images and augmentations drawn by the random generator can differ. Both conditions use the same synthetic refinement and background models. The matched comparison recovered 27 more correct raw readings and 18 more accepted ones. Of the raw gains, 15 came from pink and six from marble. Results are highly dependent on appearance. The one speckled example was still missed.
 
-I repeated the photo-adaptation stage in a separate directory, starting from the existing synthetic checkpoints. The [16 model digests](checks/adaptation.sha256) matched byte for byte across runs, including both full-data files and seven pairs of group-excluded files. Repeating the seven evaluations produced an identical [240-row report](out/poly/repeat-f3/release/combined-crops.csv). This verifies the final training stage on the same PC. It does not reproduce synthetic data generation from scratch.
+I repeated the photo-adaptation stage in a separate directory, starting from the existing synthetic checkpoints. The [16 model digests](checks/adaptation.sha256) matched byte for byte across runs, including both full-data files and seven pairs of group-excluded files. Repeating the seven evaluations produced an identical [240-row report](out/checkpoints/poly/repeat-f3/release/combined-crops.csv). This verifies the final training stage on the same PC. It does not reproduce synthetic data generation from scratch.
 
 Neither the supplied box nor the reviewed group makes this a blind real test. Camera framing, set identity and session independence are unknown. Annotations include 27 truncated bodies and 79 uncertain silhouettes. The earlier [numbered d6 study](RESULTS.md) used different localization, grouping and scoring. The figures cannot serve as a direct before/after comparison.
 
@@ -77,17 +77,17 @@ I fixed the checkpoints, confidence rules and foreground detector on development
 
 | Test | Nonempty rolls | Exact | Released wrong | Withheld | Matched dice | Extras (accepted) |
 |---|---:|---:|---:|---:|---:|---:|
-| [Main](out/poly/release-test-rolls.csv) | 120 | 100 | 1 | 19 | 419/420 | 6 (1) |
-| [Textured finishes](out/poly/release-analogue-rolls.csv) | 48 | 32 | 3 | 13 | 168/168 | 0 |
-| [Standard numbering](out/poly/release-standard-rolls.csv) | 18 | 4 | 0 | 14 | 104/108 | 16 (2) |
-| [Reflected placement](out/poly/release-reflected-rolls.csv) | 18 | 3 | 0 | 15 | 106/108 | 17 (2) |
-| [Scrambled neighbors](out/poly/release-scrambled-rolls.csv) | 18 | 6 | 0 | 12 | 106/108 | 9 (2) |
+| [Main](out/evaluations/poly/release-test-rolls.csv) | 120 | 100 | 1 | 19 | 419/420 | 6 (1) |
+| [Textured finishes](out/evaluations/poly/release-analogue-rolls.csv) | 48 | 32 | 3 | 13 | 168/168 | 0 |
+| [Standard numbering](out/evaluations/poly/release-standard-rolls.csv) | 18 | 4 | 0 | 14 | 104/108 | 16 (2) |
+| [Reflected placement](out/evaluations/poly/release-reflected-rolls.csv) | 18 | 3 | 0 | 15 | 106/108 | 17 (2) |
+| [Scrambled neighbors](out/evaluations/poly/release-scrambled-rolls.csv) | 18 | 6 | 0 | 12 | 106/108 | 9 (2) |
 
 The main and textured runs have one to six dice per roll. Their exact counts by roll size are 19, 15, 15, 16, 19 and 16 out of 20, then 8, 8, 7, 4, 1 and 4 out of eight. Both use supplied counts. All four incorrect releases had erroneous sums. The main failure was a [ruby d8 showing 7 read as 1](../render-review/poly-test/trays/hide_tray_008.png). Its roll scored 7 instead of 13. One [wood scene](../render-review/poly-test/trays/wood_tray_029.png) missed a d4. The textured mistakes were a [silver d4 showing 4](../render-review/poly-analogue/trays/black_tray_015.png) and [two](../render-review/poly-analogue/trays/grain_tray_004.png) [flecked d4s](../render-review/poly-analogue/trays/grain_tray_021.png) showing 3. All three read as 2.
 
 The last three rows use the same 18 six-die arrangements on wood. The poor results matter even though no wrong totals escaped. Reflected placement produced one wrong accepted die in a withheld roll. Extra detections were frequent and even an entirely correct set of matched predictions can be blocked by an extra candidate. The reflected and scrambled runs change neighboring inscriptions and their rendered appearance. This is a paired stress test, not 54 independent rolls or a clean measurement of the effect of numbering alone.
 
-All nine identical-image empty controls produced zero detections. The [separate challenge](out/poly/release-challenge-challenge.csv) withheld 28/28 invalid totals across four each of coins, pencils, other objects, simulated hands, clutter, clipped dice and touching dice. The four positive controls were correct. These are small synthetic checks with a supplied count. Printed objects can still fool the system.
+All nine identical-image empty controls produced zero detections. The [separate challenge](out/evaluations/poly/release-challenge-challenge.csv) withheld 28/28 invalid totals across four each of coins, pencils, other objects, simulated hands, clutter, clipped dice and touching dice. The four positive controls were correct. These are small synthetic checks with a supplied count. Printed objects can still fool the system.
 
 ### Per-die results on full trays
 
@@ -105,17 +105,17 @@ A correct read requires an accepted type **and** value at the matching location.
 | d20 | 72/74 | 0 | 2 | 24/27 | 0 | 3 |
 | All | 403/420 | 1 | 16 | 145/168 | 3 | 20 |
 
-[Main per-die data](out/poly/release-test-trays.csv) · [Textured per-die data](out/poly/release-analogue-trays.csv). Before confidence filtering the main run got 419 shapes and 416 type/value pairs correct out of 420. The textured run got 167 shapes and 154 pairs correct out of 168. Supplying the correct shape and exact scoring location to the numeral model returned 417/420 and 163/168 respectively. Centering is part of the problem. Some illuminated or tiny inscriptions remain ambiguous even in exactly positioned crops.
+[Main per-die data](out/evaluations/poly/release-test-trays.csv) · [Textured per-die data](out/evaluations/poly/release-analogue-trays.csv). Before confidence filtering the main run got 419 shapes and 416 type/value pairs correct out of 420. The textured run got 167 shapes and 154 pairs correct out of 168. Supplying the correct shape and exact scoring location to the numeral model returned 417/420 and 163/168 respectively. Centering is part of the problem. Some illuminated or tiny inscriptions remain ambiguous even in exactly positioned crops.
 
 ### Single-die renders with supplied boxes
 
 | Test | Crops | Type right | Raw pair right | Correct accepted | Wrong accepted | Withheld |
 |---|---:|---:|---:|---:|---:|---:|
-| [Main](out/poly/release-test-crops.csv) | 1,920 | 1,918 | 1,905 | 1,879 | 2 | 39 |
-| [Textured](out/poly/release-analogue-crops.csv) | 840 | 835 | 757 | 695 | 8 | 137 |
-| [Standard](out/poly/release-standard-crops.csv) | 180 | 177 | 174 | 160 | 0 | 20 |
-| [Reflected](out/poly/release-reflected-crops.csv) | 180 | 178 | 169 | 144 | 3 | 33 |
-| [Scrambled](out/poly/release-scrambled-crops.csv) | 180 | 177 | 167 | 152 | 1 | 27 |
+| [Main](out/evaluations/poly/release-test-crops.csv) | 1,920 | 1,918 | 1,905 | 1,879 | 2 | 39 |
+| [Textured](out/evaluations/poly/release-analogue-crops.csv) | 840 | 835 | 757 | 695 | 8 | 137 |
+| [Standard](out/evaluations/poly/release-standard-crops.csv) | 180 | 177 | 174 | 160 | 0 | 20 |
+| [Reflected](out/evaluations/poly/release-reflected-crops.csv) | 180 | 178 | 169 | 144 | 3 | 33 |
+| [Scrambled](out/evaluations/poly/release-scrambled-crops.csv) | 180 | 177 | 167 | 152 | 1 | 27 |
 
 The two wrongly accepted main single-die crops were both ocean d20s showing 13 read as 11, on [mat](../render-review/poly-test/crops/mat_ocean_d20_000_13.png) and [wood](../render-review/poly-test/crops/wood_ocean_d20_000_13.png). These differ from the d8 error on full trays.
 
@@ -123,10 +123,10 @@ The main split uses four styles, four rigs, two poses and 60 outcomes. Three sty
 
 ### Development comparisons and runtime
 
-- On the 72 [original development rolls](out/poly/release-dev-rolls.csv), 55 were exact, none wrong and 17 withheld. In [the sensor simulation](checks/SENSOR.md), 43 remained exact and 29 were withheld. On the 36 [calibrated development rolls](out/poly/release-cal-rolls.csv), 17 were exact, none wrong and 19 withheld. These figures helped select a design.
+- On the 72 [original development rolls](out/evaluations/poly/release-dev-rolls.csv), 55 were exact, none wrong and 17 withheld. In [the sensor simulation](checks/SENSOR.md), 43 remained exact and 29 were withheld. On the 36 [calibrated development rolls](out/evaluations/poly/release-cal-rolls.csv), 17 were exact, none wrong and 19 withheld. These figures helped select a design.
 - In [the automatic tracking replay](checks/SEQUENCE.md), 44/72 decisions were exact, 28 withheld and none released incorrectly. One withheld roll contained a wrong accepted d4. A one-pixel camera bump restarted 15 decisions in the first version. Requiring a single translation to explain both the whole view and all die patches preserved all 72 decisions with zero reanalyses. All 72 released on the first changed observation. This was development data for the motion fix.
-- On the local Ryzen 7 5800 CPU the [replay benchmark](out/poly/perf.log) reported median single-frame detection plus reading times of 104, 99 and 118 ms at 720p, 1080p and 2160p. It rescaled one six-die example, warmed up twice at each size and measured 12 repeats. All 36 returned 40. A 4K preview resize fell from 45.76 ms to 10.00 ms with byte-identical sampling. These numbers exclude camera acquisition, decoding, UI drawing, waiting for stillness and startup.
-- The packaged executable passed the extracted-folder demo and count check. The [developer test suite](out/lock-test.log) passed 191 checks. The four mixed exports differed from NumPy reference logits by at most 0.000011 on the saved test inputs. No inference requests or runtime downloads are required. A clean Windows machine and a physical webcam have not been tested.
+- On the local Ryzen 7 5800 CPU the [replay benchmark](out/evaluations/poly/perf.log) reported median single-frame detection plus reading times of 104, 99 and 118 ms at 720p, 1080p and 2160p. It rescaled one six-die example, warmed up twice at each size and measured 12 repeats. All 36 returned 40. A 4K preview resize fell from 45.76 ms to 10.00 ms with byte-identical sampling. These numbers exclude camera acquisition, decoding, UI drawing, waiting for stillness and startup.
+- The packaged executable passed the extracted-folder demo and count check. The [developer test suite](out/evaluations/desktop/lock-test.log) passed 191 checks. The four mixed exports differed from NumPy reference logits by at most 0.000011 on the saved test inputs. No inference requests or runtime downloads are required. A clean Windows machine and a physical webcam have not been tested.
 
 ### Release choices
 
@@ -151,7 +151,7 @@ python -m unittest discover -s learning -p "test_*captures.py"
 python evaluation/audit_splits.py
 ```
 
-[SHA-256 manifest](checks/release.sha256) · [ZIP replay identities](out/package%20replay/hashes.json) · [CPU timing implementation](checks/Throughput.cs). The manifest identifies this build, including its compiled binaries. A rebuild may change binary hashes. The previously frozen single-frame implementation matches the release. Only the automatic motion comparison in the same source file changed after the test run.
+[SHA-256 manifest](checks/release.sha256) · [ZIP replay identities](out/evaluations/first-preview/hashes.json) · [CPU timing implementation](checks/Throughput.cs). The manifest identifies this build, including its compiled binaries. A rebuild may change binary hashes. The previously frozen single-frame implementation matches the release. Only the automatic motion comparison in the same source file changed after the test run.
 
 ### Rebuild and evaluate
 
@@ -178,10 +178,10 @@ The original test sets are now reported. Replaying them is regression testing. R
 ```powershell
 python learning/run_baseline_pipeline.py --run render-test render-analogue render-neighbors-standard render-neighbors-reflected render-neighbors-scrambled
 python learning/run_baseline_pipeline.py --run read-test read-analogue read-standard read-reflected read-scrambled read-challenge
-python learning/summarize_predictions.py out/poly/release-test
-python release/verify_release.py --pack out/candidate.zip
-python evaluation/replay_first_preview.py out/candidate-replay --archive out/candidate.zip
-python evaluation/build_preview_gallery.py out/candidate-replay
+python learning/summarize_predictions.py out/evaluations/poly/release-test
+python release/verify_release.py --pack out/releases/candidate.zip
+python evaluation/replay_first_preview.py out/evaluations/candidate-replay --archive out/releases/candidate.zip
+python evaluation/build_preview_gallery.py out/evaluations/candidate-replay
 ```
 
 The last command regenerates [the local review page](../render-review/reader-results.html). Keep the sibling image folders in place. Use [the sequence guide](checks/SEQUENCE.md) to create the multi-frame replay separately. The [physical-roll guide](checks/CAPTURES.md) describes how to collect independent human labels.

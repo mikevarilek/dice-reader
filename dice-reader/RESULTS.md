@@ -2,7 +2,7 @@
 
 **For the current app see [mixed results and instructions](POLYHEDRAL.md).** This page records the earlier numbered-cube build. A [later review](checks/D6_BOXES.md) changed 12 appearance labels. In the old folds, 223 of 240 test photos had at least one example of their reviewed appearance in training. These counts describe those specific splits. They cannot establish accuracy on new sets. Detection and tracking have also changed.
 
-[Regression and evaluation output](out/final.log) · [Real-only predictions](out/real.csv) · [Mixed predictions](out/mixed.csv) · [Second tray replay](out/fresh.csv)
+[Regression and evaluation output](out/evaluations/desktop/final.log) · [Real-only predictions](out/evaluations/desktop/real.csv) · [Mixed predictions](out/evaluations/desktop/mixed.csv) · [Second tray replay](out/evaluations/desktop/fresh.csv)
 
 ## Real photo comparison
 
@@ -51,17 +51,17 @@ The optional My dice workflow uses whole-appearance templates. With a single syn
 
 ## Camera settings verification
 
-The [updated run](out/camera-test.log) passed 69 checks including the original 53. The new [camera tests](checks/CameraTests.cs) use simulated formats, driver responses and preview frames. They exercise format ordering and fallback candidates, auto and manual exposure, stepping, received dimensions, refusals, and missing controls. We launched the updated executable from an extracted ZIP in preview mode. Windows camera enumeration returned error 0x80070002 in this session. Physical capture, negotiation and hardware readback are unverified.
+The [updated run](out/evaluations/desktop/camera-test.log) passed 69 checks including the original 53. The new [camera tests](checks/CameraTests.cs) use simulated formats, driver responses and preview frames. They exercise format ordering and fallback candidates, auto and manual exposure, stepping, received dimensions, refusals, and missing controls. We launched the updated executable from an extracted ZIP in preview mode. Windows camera enumeration returned error 0x80070002 in this session. Physical capture, negotiation and hardware readback are unverified.
 
 The implementation uses [Windows camera controls](https://learn.microsoft.com/en-us/uwp/api/windows.media.devices.videodevicecontroller?view=winrt-26100), [timed exposure](https://learn.microsoft.com/en-us/uwp/api/windows.media.devices.exposurecontrol?view=winrt-26100) and [frame source formats](https://learn.microsoft.com/en-us/uwp/api/windows.media.capture.frames.mediaframesource.setformatasync?view=winrt-26100).
 
 ## Live decision stability
 
-[The roll lock build](out/lock-test.log) passed 97 checks. The earlier test used independent noise and missed the effect of local glare. In a new 55-frame replay we applied a one-pixel horizontal shift and a 6 × 6 patch of glare every tenth frame, starting at frame six. [The previous build](out/before-motion.log) ran 18 full tray analyses and dropped the result for 25 frames after settling. In updated automatic mode the reader ran three analyses and held 19 throughout the remaining frames. A crop with one ivory die held 5. A separate red die crop split into three detections and held a count mismatch after seven analyses. These are synthetic replay results. No change to the classifier was made.
+[The roll lock build](out/evaluations/desktop/lock-test.log) passed 97 checks. The earlier test used independent noise and missed the effect of local glare. In a new 55-frame replay we applied a one-pixel horizontal shift and a 6 × 6 patch of glare every tenth frame, starting at frame six. [The previous build](out/evaluations/desktop/before-motion.log) ran 18 full tray analyses and dropped the result for 25 frames after settling. In updated automatic mode the reader ran three analyses and held 19 throughout the remaining frames. A crop with one ivory die held 5. A separate red die crop split into three detections and held a count mismatch after seven analyses. These are synthetic replay results. No change to the classifier was made.
 
 The default interface now locks a successful frame and stops polling entirely. The desktop checks verify that the snapshot persists across elapsed time, Read again releases it, disabling the checkbox restores automatic tracking, and changing the count releases a locked roll. The following earlier results describe automatic mode.
 
-[The original stability run](out/stability-test.log) passed 87 checks, including [stationary scene and reroll tests](checks/StabilityTests.cs). The full classifier ran on a 90-frame synthetic replay of the five-die demo with added pixel noise, isolated outliers and brightness drift. Three full tray analyses were sufficient. The displayed total stayed at 19 from frame five through frame 90. Removing the dice cleared the decision on the next frame. Additional checks used scripted conflicting reads, a small changed area within a die in a 3840 × 2160 image, and the desktop Read again action. These checks cover the hold behavior. Live webcam testing is still outstanding.
+[The original stability run](out/evaluations/desktop/stability-test.log) passed 87 checks, including [stationary scene and reroll tests](checks/StabilityTests.cs). The full classifier ran on a 90-frame synthetic replay of the five-die demo with added pixel noise, isolated outliers and brightness drift. Three full tray analyses were sufficient. The displayed total stayed at 19 from frame five through frame 90. Removing the dice cleared the decision on the next frame. Additional checks used scripted conflicting reads, a small changed area within a die in a 3840 × 2160 image, and the desktop Read again action. These checks cover the hold behavior. Live webcam testing is still outstanding.
 
 The vote requires at least three matches, a strict majority of all observations, and a lead of two over conflicting complete reads combined. A match requires matching die types, values and locations. Invalid frames contribute no positive votes. After seven observations without consensus, a held retry replaces provisional results. In automatic mode, the reader compares the scene and individual regions to stationary references. Large changes trigger immediately. Local changes require three consecutive frames and sufficient coverage. Small or low-contrast motion can escape detection. Use New roll before a throw or Read again to force another vote.
 
@@ -88,5 +88,5 @@ The mask check above is expected to flag the cases described earlier. To rebuild
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File build.ps1
 .\out\Check.exe test
-python release/verify_release.py --pack out/candidate.zip
+python release/verify_release.py --pack out/releases/candidate.zip
 ```

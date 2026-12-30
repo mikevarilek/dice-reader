@@ -1,8 +1,8 @@
 # Blender dice assets
 
-[Renderer and authoring](renderer/) · [Independent checks](validation/) · [Gallery builders](galleries/) · [Legacy authoring tools](legacy/)
+[Renderer and authoring](renderer/) · [Independent checks](validation/) · [Gallery builders](galleries/)
 
-Run the commands from the repository root. [Local assets](../DEVELOPMENT.md#what-to-back-up-outside-git) include the original Blender project, fonts and surface textures. Only the scripts and viewer templates are versioned.
+Run the commands from the repository root. [Local assets](../DEVELOPMENT.md#what-to-back-up-outside-git) include fonts and surface textures. The renderer builds each die from [its geometry definition](renderer/polyhedra.py). Only the scripts and viewer templates are versioned.
 
 ## Choose your own combination
 
@@ -14,7 +14,7 @@ Start with the [local comparison guide](../render-review/studio-guide/index.html
 
 Use [Studio capture](STUDIO_CAPTURE.md) for the latest synthetic batches. The [preview gallery](../render-review/studio-pilot/index.html) shows the six solids with material reflections, carved and filled numbers, and the paired background for each tray. Studio adds translucent resin with suspended foil, plain and patterned sets, local surface scans, different lens and light configurations, matching dice, repeated results and mixed rolls. Its lab group creates the sprites and empty backgrounds for the offline Roll Lab demo. [Startup artwork](STUDIO_CAPTURE.md#startup-artwork) uses a separate full-frame render with a matched unreadable example.
 
-The [print gallery](../render-review/studio-train-print/index.html) explores unusual typefaces and low-contrast markings across all six shapes. Use [matched dice and non-dice](STUDIO_CAPTURE.md#matched-dice-and-non-dice) to compare a rendered die with a printed keycap, tile or counter under the same lighting and camera. The training and development scenes have dedicated manifests and guard checks.
+The [print gallery](../render-review/datasets/studio-train-print/index.html) explores unusual typefaces and low-contrast markings across all six shapes. Use [matched dice and non-dice](STUDIO_CAPTURE.md#matched-dice-and-non-dice) to compare a rendered die with a printed keycap, tile or counter under the same lighting and camera. The training and development scenes have dedicated manifests and guard checks.
 
 [Studio split instructions](STUDIO_CAPTURE.md#pick-a-split-before-rendering) include a reserved stress group with complete six-die and twelve-die sets. Keep the reserved throws and their derived crops out of training and selection. Use the local development galleries for visual reviews.
 
@@ -151,11 +151,3 @@ python blender-dice/galleries/build_d6_gallery.py render-review/preview01
 This small CPU check makes 12 crops, one two-die scene and one empty scene. Open the output's index.html. Use higher samples for training. Omit `--cpu` to allow GPU selection. Each pose covers all six values per style and rig. Positive `--trays` adds that many rolls and one empty frame per rig. Use `--trays 0` for crops only.
 
 [Full run, output format, prerequisites and evaluation](../render-review/CYCLES.md) | [Local gallery](../render-review/numbered-d6/index.html)
-
-## Earlier asset scripts
-
-[legacy/dice_generator.py](legacy/dice_generator.py) defines d4, d6, d8, d10, d12 and d20 geometry. [legacy/dice_material_generator.py](legacy/dice_material_generator.py) defines material presets. Both use Blender's Python environment.
-
-**Use a disposable scene.** The geometry script's registration failure handler selects and deletes scene objects before generating examples. Inspect the scripts first. In a scratch Blender session, use the Scripting workspace to open and run a script. Successful registration adds the Dice Generator or Dice Materials sidebar panel. Preserve the original .blend and its backup.
-
-These scripts support asset creation. Use the [Studio generator](STUDIO_CAPTURE.md) for new training batches.

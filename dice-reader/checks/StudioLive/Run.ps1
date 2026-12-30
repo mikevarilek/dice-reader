@@ -4,7 +4,7 @@ param([switch]$BelowNormal)
 $ErrorActionPreference = 'Stop'
 Push-Location (Join-Path $PSScriptRoot '..\..')
 try {
-    $run = Join-Path 'out\studio\live-extra' ([DateTime]::UtcNow.ToString('yyyyMMdd-HHmmss') + '-' + [guid]::NewGuid().ToString('N').Substring(0,8))
+    $run = Join-Path 'out\evaluations\studio\live-extra' ([DateTime]::UtcNow.ToString('yyyyMMdd-HHmmss') + '-' + [guid]::NewGuid().ToString('N').Substring(0,8))
     New-Item -ItemType Directory -Path $run | Out-Null
     Write-Output "Replay folder $run"
 
@@ -44,7 +44,8 @@ try {
     if ($sources.Count -ne $sourceCatalog.Count) { throw 'Desktop source inventory changed.' }
     foreach ($source in $sources) { Assert-StudioFile ('desktop/' + $source.Name) }
 
-    $package = 'out/DiceReader-Studio-win-x64.zip'
+    $package = 'out/releases/DiceReader-Studio-win-x64.zip'
+    $expected[$package] = $expected['out/DiceReader-Studio-win-x64.zip']
     Assert-StudioFile $package
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     $zip = [IO.Compression.ZipFile]::OpenRead((Resolve-Path -LiteralPath $package).Path)

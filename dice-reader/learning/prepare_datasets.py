@@ -13,7 +13,7 @@ from augment_camera import training, trays as replay
 
 ROOT=Path(__file__).resolve().parents[1]
 RENDER=ROOT.parent/"render-review"
-LAB=ROOT/"out/studio"
+LAB=ROOT/"out/cache/studio"
 BATCH={"a":"train-a","b":"train-b","c":"train-c","stone":"train-stone","tip":"train-tip","print":"train-print","dev":"dev","lab":"lab","blind":"blind","clean":"clean","dozen":"dozen"}
 SPLIT={"a":"train","b":"train","c":"train","stone":"train","tip":"train","print":"train","dev":"dev","lab":"demo","blind":"test","clean":"test","dozen":"test"}
 ALL={(f"d{s}",v) for s in SIDES for v in range(1,s+1)}
@@ -25,7 +25,7 @@ def require(ok,message):
 
 
 def source(group):
-    return RENDER/("studio-"+BATCH[group])
+    return (RENDER/"datasets" if SPLIT[group]=="train" else RENDER)/("studio-"+BATCH[group])
 
 
 def rows(path):
@@ -86,7 +86,7 @@ def audit(groups,packed,legacy):
 
     if legacy:
         for role in ("train","dev"):
-            folder=RENDER/("studio-guard-"+role)
+            folder=(RENDER/"datasets" if role=="train" else RENDER)/("studio-guard-"+role)
             kept={"guard-neg":[],"guard-pos":[]}
             for r in rows(folder/"scenes.jsonl"):
                 require(r["split"]==role and r["source"]=="synthetic","Guard source changed")
@@ -104,7 +104,7 @@ def audit(groups,packed,legacy):
                     require(index["rolls"]==ids,"Guard examples differ from training inventory")
             print("Guard",role,len(kept["guard-pos"]),"controls",len(kept["guard-neg"]),"negatives")
         for name in ("train","variants","variants2","cal","negatives/train"):
-            folder=RENDER/("poly-"+name)
+            folder=RENDER/"datasets"/("poly-"+name)
             for suffix in ("labels","scenes"):
                 manifest=folder/(suffix+".jsonl")
                 if not manifest.exists():
@@ -206,4 +206,5 @@ if __name__=="__main__":
     else:
         stats=audit(args.groups,args.packed,args.legacy)
         if args.report:
+            args.report.parent.mkdir(parents=True,exist_ok=True)
             args.report.write_text(json.dumps(stats,indent=2),encoding="utf8")

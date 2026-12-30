@@ -1,6 +1,6 @@
 # Dice Reader Studio · Windows CPU results
 
-[Reader guide](README.md) · [ZIP](out/DiceReader-Studio-win-x64.zip) · [Before and after](../render-review/studio-results.html) · [Each result](../render-review/studio-values.md) · [Training](learning/STUDIO_TRAINING.md)
+[Reader guide](README.md) · [ZIP](out/releases/DiceReader-Studio-win-x64.zip) · [Before and after](../render-review/studio-results.html) · [Each result](../render-review/studio-values.md) · [Training](learning/STUDIO_TRAINING.md)
 
 The Studio build read **175 of 201 mixed rolls completely correctly** on the original reserved images. The first Windows preview managed 68. Both applications received an empty reference, an occupied tray and the expected count. The camera was near overhead. The reader had to find the dice, identify each type and read each number.
 
@@ -24,7 +24,7 @@ The [geometry catalog](../blender-dice/GEOMETRY.md) defines the shapes, numbered
 
 ## The same inputs through both ZIPs
 
-The [protocol](checks/STUDIO_PLAN.md) defined the reserved groups and scoring before the comparison. The selected executable, model files and thresholds were frozen before scoring. [Recorded hashes](checks/release.sha256) identify the Studio release. [The first ZIP](out/studio/baseline/DiceReader-win-x64.zip) and [its earlier study](POLYHEDRAL.md) remain available. Each replay started a new extracted Windows process per input. The process received only two image paths, a count and an output path. The labels stayed outside the process.
+The [protocol](checks/STUDIO_PLAN.md) defined the reserved groups and scoring before the comparison. The selected executable, model files and thresholds were frozen before scoring. [Recorded hashes](checks/release.sha256) identify the Studio release. [The first ZIP](out/releases/DiceReader-win-x64.zip) and [its earlier study](POLYHEDRAL.md) remain available. Each replay started a new extracted Windows process per input. The process received only two image paths, a count and an output path. The labels stayed outside the process.
 
 An **exact** result requires a total, one box per actual die, no extras and the right type and value at each location. Boxes are paired one to one by decreasing overlap with intersection over union of at least 0.50. A released sum with any mismatch is **wrong**, including a correct sum with the wrong type. A roll with no total is **withheld** and stays in the denominator. A confident error inside a withheld roll counts in the per-die figures.
 
@@ -80,7 +80,7 @@ Every one of the [60 scoring outcomes](../render-review/studio-values.md) occurr
 
 - The simulated camera replay degraded and resampled the same 228 layouts. It had 118 exact, one wrong and 31 withheld results on the subset of 150 mixed rolls. The [incorrect five-die roll](../render-review/studio-results.html#batch=blindcam&file=wool_tray_0022.png&die=3&view=after) changed from 47 to 53 because a jade d8 showing 1 was read as 7. Studio missed two d8s and produced six extra boxes over the whole replay.
 - The separate [six and twelve dice comparison](../render-review/studio-results.html#batch=dozen) covers four surfaces and 864 actual dice. Studio read 841 correctly, withheld 16, missed five and misread two, with two extra boxes. Both mistakes were on [one tray](../render-review/studio-results.html#batch=dozen&file=baize_tray_0013.png&die=1&view=after). An upside-down 7 on a red d8 and another on a d12 were both read as 1. This changed 51 to 39. The four empty plates and 21 camera replay controls had no detections.
-- A separate post-release [eleven-die demonstration](out/studio/deployed/after/eleven-report.json) returned 11 exact and one withheld roll in 12 attempts. The reader withheld one d8 and correctly read the other 131 dice. These are supplemental examples using two familiar finishes.
+- A separate post-release [eleven-die demonstration](out/evaluations/studio/deployed/after/eleven-report.json) returned 11 exact and one withheld roll in 12 attempts. The reader withheld one d8 and correctly read the other 131 dice. These are supplemental examples using two familiar finishes.
 
 ![Twelve dice in the roll that produced 39 instead of 51](../render-review/studio-dozen/trays/baize_tray_0013.png)
 
@@ -101,7 +101,7 @@ Every one of the [60 scoring outcomes](../render-review/studio-values.md) occurr
 
 There were no wrong accepted reads in the three photo runs. They withheld 91, 53 and 36 respectively. Relative to the first preview, the group-excluded Studio models gained 64 and lost nine. The [red group](../render-review/studio-photos.html#group=red) regressed. Real d6 training gained 17 over the new pure synthetic control with no losses on this inventory. Appearance groups are visual estimates. The images influenced development, including rendering styles.
 
-With the same helpers and decision rules, [the all-synthetic model](out/studio/strict-synthetic/weights.json) read 270 of 306 original synthetic rolls exactly, including 173 of 201 mixed. It also read 187 of 228 camera replays and 79 of 96 six- or twelve-die rolls exactly, with one wrong accepted roll in each of those two studies. The two changed networks saw the same number of fine-tuning steps. Their photo batches were replaced by synthetic examples. These controls used the Windows checker. The release results above used the shipped executable.
+With the same helpers and decision rules, [the all-synthetic model](out/evaluations/studio/strict-synthetic/weights.json) read 270 of 306 original synthetic rolls exactly, including 173 of 201 mixed. It also read 187 of 228 camera replays and 79 of 96 six- or twelve-die rolls exactly, with one wrong accepted roll in each of those two studies. The two changed networks saw the same number of fine-tuning steps. Their photo batches were replaced by synthetic examples. These controls used the Windows checker. The release results above used the shipped executable.
 
 [Request specific Blender rolls](../blender-dice/CUSTOM_ROLLS.md) and compare both builds on your own recipes. [Native resolution study](../render-review/studio-native.html) uses a separate set of matched 720p, 1080p and 4K views.
 
@@ -137,15 +137,15 @@ The reader located every die in these views. At 15° it [read a side marked 18](
 
 ### Close rolls, clutter and earlier tests
 
-The [installed checker](out/studio/release/weights.json) got all 18 tightly spaced test rolls and 8 of 12 rolls with projected contact exactly right. It withheld the other four and all 12 tests with clipping, occlusion, hands or invalid placement. On the separate matched development challenge it got 82 of 84 unobstructed controls right and withheld two. It withheld 78 of 84 non-dice but accepted five keycap examples and one tile. Keep printed objects out of the tray. These are designed challenges with no estimate of how often they happen in play.
+The [installed checker](out/evaluations/studio/release/weights.json) got all 18 tightly spaced test rolls and 8 of 12 rolls with projected contact exactly right. It withheld the other four and all 12 tests with clipping, occlusion, hands or invalid placement. On the separate matched development challenge it got 82 of 84 unobstructed controls right and withheld two. It withheld 78 of 84 non-dice but accepted five keycap examples and one tile. Keep printed objects out of the tray. These are designed challenges with no estimate of how often they happen in play.
 
-The earlier main and textured trays now give [117 of 120](out/studio/release/main.log) and [38 of 48](out/studio/release/analogue.log) exact with zero wrong accepted rolls. On the same 18 layouts under three numbering arrangements the new results were 13, 10 and 13 exact, with no wrong accepted roll. Those older inputs were used during development. They are regression checks.
+The earlier main and textured trays now give [117 of 120](out/evaluations/studio/release/main.log) and [38 of 48](out/evaluations/studio/release/analogue.log) exact with zero wrong accepted rolls. On the same 18 layouts under three numbering arrangements the new results were 13, 10 and 13 exact, with no wrong accepted roll. Those older inputs were used during development. They are regression checks.
 
 ## Roll lab and the sample tray pack
 
 Open **Roll lab** for new local compositions, fixed values and **Test 20**. Check the [guide](checks/ROLL_LAB.md) for how it compares answers. The built-in lab reuses 240 Blender renderings. A different placement of the same sprite is useful for debugging the detector but cannot test a new die design.
 
-[Open the answer key](out/TabletopTrials/Start.html) or [get the optional Tabletop Trials ZIP](out/DiceReader-Tabletop-Trials.zip). Extract the folder and open Start.html. It shows which tray to use and hides the answers. In the Windows app set **Mixed dice** and the requested count. Click **Open empty tray** for empty.png, then **Open roll** for roll.png in the same folder. Click **Reveal answers** on the page. Its predictions are saved from the Studio release. The page itself performs no recognition.
+[Open the answer key](out/releases/TabletopTrials/Start.html) or [get the optional Tabletop Trials ZIP](out/releases/DiceReader-Tabletop-Trials.zip). Extract the folder and open Start.html. It shows which tray to use and hides the answers. In the Windows app set **Mixed dice** and the requested count. Click **Open empty tray** for empty.png, then **Open roll** for roll.png in the same folder. Click **Reveal answers** on the page. Its predictions are saved from the Studio release. The page itself performs no recognition.
 
 The 24 chosen trials contain 27 pairs of unannotated pictures covering all counts 1–12 and all 60 legal outcomes. The sample includes deliberately chosen failures. It is a teaching set. The gallery and answer key are local, with no links to personal camera images.
 
@@ -162,21 +162,21 @@ The [release assembly sweep](evaluation/benchmark_roll_lab.ps1) exercised 240 ge
 | 600 × 400 | Soft focus | 117 / 0 / 3 | 108 / 0 / 12 |
 | 600 × 400 | Light shift | 119 / 0 / 1 | 116 / 1 / 3 |
 
-[Trials 111 and 200](out/studio/practice.csv) returned the right sum but labeled a d8 showing 1 as a d20 showing 1 under Light shift. At half size on Clean, all 32 withheld twelve-die trials had d10 issues. The smaller demo dice and fixed sprite boundaries make this a different task from full Blender scenes. The separate 40-pose [UI replay](out/rolllab-report/results.csv) returned 39 exact on full-size and 40 on half-size images.
+[Trials 111 and 200](out/evaluations/studio/practice.csv) returned the right sum but labeled a d8 showing 1 as a d20 showing 1 under Light shift. At half size on Clean, all 32 withheld twelve-die trials had d10 issues. The smaller demo dice and fixed sprite boundaries make this a different task from full Blender scenes. The separate 40-pose [UI replay](out/rolllab-report/results.csv) returned 39 exact on full-size and 40 on half-size images.
 
 ## Performance and stability
 
-The test host was Windows x64 with an AMD Ryzen 7 5800. Inference used Windows ML on the CPU. Blender rendering used an RTX 3080 Ti in the development environment. These hardware needs are separate. The [core suite](out/studio/final-test.log) passed 252 checks. [Preview and tray timing](out/studio/final-perf.log) repeated a single six-die scene, resized to 720p, 1080p and 2160p. After warmup, the median detection and reading times were about 326, 327 and 320 ms. All 36 readings returned 40. This excludes the camera, startup, preview and waiting for a still roll. The first build was faster on that scene.
+The test host was Windows x64 with an AMD Ryzen 7 5800. Inference used Windows ML on the CPU. Blender rendering used an RTX 3080 Ti in the development environment. These hardware needs are separate. The [core suite](out/evaluations/studio/final-test.log) passed 252 checks. [Preview and tray timing](out/evaluations/studio/final-perf.log) repeated a single six-die scene, resized to 720p, 1080p and 2160p. After warmup, the median detection and reading times were about 326, 327 and 320 ms. All 36 readings returned 40. This excludes the camera, startup, preview and waiting for a still roll. The first build was faster on that scene.
 
 A separate [CPU scheduling check](checks/CPU.md) showed much slower confirmation with fewer logical processors available. A single allowed processor failed to lock six dice within 30 seconds. The test exercises thread scheduling on one development PC. It does not establish a minimum processor count.
 
-A [timed callback replay](out/studio/final-live.log) fed the six-die example and then two copies side by side. Confirmation took 1.53 and 2.57 seconds respectively. A [separate simulated motion replay](out/studio/final-sequence.log) of 72 development rolls gave 52 correct first decisions, zero wrong totals and 20 withheld. Automatic mode held all 72 through 1,068 stationary polls with zero repeat analyses. All 75 cases including three empty controls released by the fourth changed observation. The controls had some false boxes and no false total. See [the camera tests](checks/SEQUENCE.md) for limitations.
+A [timed callback replay](out/evaluations/studio/final-live.log) fed the six-die example and then two copies side by side. Confirmation took 1.53 and 2.57 seconds respectively. A [separate simulated motion replay](out/evaluations/studio/final-sequence.log) of 72 development rolls gave 52 correct first decisions, zero wrong totals and 20 withheld. Automatic mode held all 72 through 1,068 stationary polls with zero repeat analyses. All 75 cases including three empty controls released by the fourth changed observation. The controls had some false boxes and no false total. See [the camera tests](checks/SEQUENCE.md) for limitations.
 
 A [second live-loop test](checks/StudioLive/README.md) at normal priority gave the right results on five successive six- and twelve-die synthetic throws with 42 dice. No new exposures were acquired while locked. Changing only a d10 from a 4 to a printed 0 and back cleared the previous reading after three changed polls each way. The displayed total went from 40 to 46 to 40. An earlier below-normal-priority run during severe CPU contention timed out on a twelve-die scene after repeated gaps longer than 800 ms. Use a lower camera format or reduce competing load if this happens. The tests exercise the reader with supplied images. They do not simulate every driver, focus or exposure failure.
 
 ### Check the evaluation against the actual application
 
-The [checker parity audit](evaluation/verify_checker_parity.py) compares the model hashes, input files, counts, decisions, missed and extra boxes, accepted types and values against the Studio ZIP. [All 771 inputs and 3,417 labeled dice](out/studio/parity/equivalence.json) matched across the original, simulated, additional count and camera angle studies. This is an implementation check. It includes several views of the same rolls.
+The [checker parity audit](evaluation/verify_checker_parity.py) compares the model hashes, input files, counts, decisions, missed and extra boxes, accepted types and values against the Studio ZIP. [All 771 inputs and 3,417 labeled dice](out/evaluations/studio/parity/equivalence.json) matched across the original, simulated, additional count and camera angle studies. This is an implementation check. It includes several views of the same rolls.
 
 On the 1,131 primary dice, 1,130 boxes matched, the internal type was right on 1,124 and the type and value were both right on 1,110 before acceptance. Of these, 1,094 passed all checks. The 16 withheld correct guesses are the cost of conservative acceptance on these images. If the checker is supplied with the true type and scoring location, its diagnostic numeral read matches 1,116. At 30° that diagnostic gets 134 of 144 while only 91 raw type and value pairs are correct and 75 are accepted correctly. This points to finding the scoring face as an important source of failure at steep angles. The diagnostic has extra information and cannot replace an automatic measurement.
 
@@ -191,23 +191,23 @@ python release/verify_release.py
 python release/pack_roll_lab.py ../render-review/studio-lab out/RollLab --verify
 python evaluation/audit_splits.py
 python learning/prepare_datasets.py audit a b c tip stone print lab dev blind clean dozen --legacy --packed
-python evaluation/replay_releases.py out/studio/deployed/before out/studio/baseline/DiceReader-win-x64.zip blind clean blindcam dozen --verify
-python evaluation/replay_releases.py out/studio/deployed/after out/DiceReader-Studio-win-x64.zip blind clean blindcam dozen --verify
-python evaluation/build_roll_gallery.py out/studio/deployed
+python evaluation/replay_releases.py out/evaluations/studio/deployed/before out/releases/DiceReader-win-x64.zip blind clean blindcam dozen --verify
+python evaluation/replay_releases.py out/evaluations/studio/deployed/after out/releases/DiceReader-Studio-win-x64.zip blind clean blindcam dozen --verify
+python evaluation/build_roll_gallery.py out/evaluations/studio/deployed
 python evaluation/report_face_coverage.py
 python evaluation/test_roll_gallery.py
 python evaluation/build_photo_gallery.py
 python evaluation/compare_image_sizes.py --verify
 python evaluation/compare_camera_angles.py --verify
-python evaluation/package_tabletop_trials.py out/TabletopTrials --pack out/DiceReader-Tabletop-Trials.zip --verify --replay
-python evaluation/verify_checker_parity.py out/studio/parity
+python evaluation/package_tabletop_trials.py out/releases/TabletopTrials --pack out/releases/DiceReader-Tabletop-Trials.zip --verify --replay
+python evaluation/verify_checker_parity.py out/evaluations/studio/parity
 ~~~
 
-The release ZIP is 23,226,295 bytes, SHA-256 `64a420e05efaec7ba18eae6310d6dbbb25dc53995a5c4216886f7677897e889e`. The optional tray pack is 65,148,245 bytes, SHA-256 `d04435838d175a41eee3d2cf8f0db2ebe27dc131c79a9df77f88ce30c2f7f7e7`. The release check extracts a temporary copy, verifies startup and the demo, tests withheld and invalid results, prevents overwrites and checks the diagnostic for missing models. The tray pack verification replays all 27 PNG pairs when --replay is supplied.
+The release ZIP is 23,226,295 bytes, SHA-256 `64a420e05efaec7ba18eae6310d6dbbb25dc53995a5c4216886f7677897e889e`. The optional tray pack is 65,148,245 bytes, SHA-256 `d04435838d175a41eee3d2cf8f0db2ebe27dc131c79a9df77f88ce30c2f7f7e7`. The [original catalog](checks/release.sha256) records the shipping app and the checker at publication. The [runner catalog](checks/runner.sha256) verifies subsequent test-only edits. The release check extracts a temporary copy, verifies startup and the demo, tests withheld and invalid results, prevents overwrites and checks the diagnostic for missing models. The tray pack verification replays all 27 PNG pairs when --replay is supplied.
 
 ### Rebuild in a separate working copy
 
-The inputs include out/marks.onnx, original numbered-d6 sample PNGs, studio-demos, the prepared out/RollLab directory and all selected weights and .check tensors in out/studio. If the staging script finds a different existing file it stops. Archive the previous files before using its -Replace switch. Rebuilding can change compiler outputs and hashes.
+The inputs include out/marks.onnx, original numbered-d6 sample PNGs, studio-demos, the prepared out/RollLab directory and all selected weights and .check tensors in out/checkpoints/studio. If the staging script finds a different existing file it stops. Archive the previous files before using its -Replace switch. Rebuilding can change compiler outputs and hashes.
 
 ~~~powershell
 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\learning\stage_studio.ps1
@@ -218,16 +218,16 @@ powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\build.ps1
 .\out\Check.exe labimages
 .\out\Check.exe rolllab
 .\out\Check.exe sequence
-python release/verify_release.py --pack out/NextPreview.zip --record checks/next-release.sha256
+python release/verify_release.py --pack out/releases/NextPreview.zip --record checks/next-release.sha256
 ~~~
 
 For a fresh comparison remove --verify on the first run and use new before and after folders and the appropriate release archive. Never resume a different reader into a previous output directory. [replay_releases.py](evaluation/replay_releases.py) reuses existing recorded JSONs when the input digests match. Its --verify mode checks and rescores existing records. Use an empty directory for a new run through the executable. The Windows checker does not replace testing the actual ZIP.
 
 ~~~powershell
-python evaluation/evaluate_checkpoint.py out/studio/new-snapshot --installed heldtight heldcontact heldinvalid main analogue standard reflected scrambled challenge lookalikes lab
-python evaluation/evaluate_checkpoint.py out/studio/new-control blind clean blindcam dozen --consensus --shape out/studio/shape-control --refine out/studio/refine4 --guard out/studio/guard9 --token out/studio/token-control --alternate out/studio/digit5 --face out/studio/face5 --arms out/studio/arms5 --apex out/studio/apex5 --interior out/studio/interior --small out/studio/small --oriented out/studio/oriented
-python evaluation/verify_checker_parity.py out/studio/new-parity --run
-powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\evaluation\benchmark_roll_lab.ps1 -Output out/studio/new-practice.csv
+python evaluation/evaluate_checkpoint.py out/evaluations/studio/new-snapshot --installed heldtight heldcontact heldinvalid main analogue standard reflected scrambled challenge lookalikes lab
+python evaluation/evaluate_checkpoint.py out/evaluations/studio/new-control blind clean blindcam dozen --consensus --shape out/checkpoints/studio/shape-control --refine out/checkpoints/studio/refine4 --guard out/checkpoints/studio/guard9 --token out/checkpoints/studio/token-control --alternate out/checkpoints/studio/digit5 --face out/checkpoints/studio/face5 --arms out/checkpoints/studio/arms5 --apex out/checkpoints/studio/apex5 --interior out/checkpoints/studio/interior --small out/checkpoints/studio/small --oriented out/checkpoints/studio/oriented
+python evaluation/verify_checker_parity.py out/evaluations/studio/new-parity --run
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\evaluation\benchmark_roll_lab.ps1 -Output out/evaluations/studio/new-practice.csv
 ~~~
 
-The parity and practice scripts above expect the recorded Studio deployment. [evaluate_d6_photos.py](evaluation/evaluate_d6_photos.py) runs the real-photo control and fold comparison once on fresh outputs using the matching group weights. Keep those outputs and the [split audit](out/studio/all-splits.json). All published scenes now belong to regression testing. For a new accuracy claim, reserve unseen dice, lighting and scenes before tuning. For physical validation, [capture independently labeled sessions](checks/CAPTURES.md) with empty frames and failed attempts retained alongside successes.
+The parity and practice scripts above expect the recorded Studio deployment. [evaluate_d6_photos.py](evaluation/evaluate_d6_photos.py) runs the real-photo control and fold comparison once on fresh outputs using the matching group weights. Keep those outputs and the [split audit](out/evaluations/studio/all-splits.json). All published scenes now belong to regression testing. For a new accuracy claim, reserve unseen dice, lighting and scenes before tuning. For physical validation, [capture independently labeled sessions](checks/CAPTURES.md) with empty frames and failed attempts retained alongside successes.

@@ -14,7 +14,7 @@ namespace Dice {
     // and an isolated directory. No hardware or user profile is involved.
     static partial class Check {
         internal static void SaveTests() {
-            string dir=Directory.CreateDirectory("out/save-tests-"+Guid.NewGuid().ToString("N")).FullName;
+            string dir=Directory.CreateDirectory(Path.Combine(fixtureRoot,"save-tests")).FullName;
             string path=Path.Combine(dir,"set.json");
             File.WriteAllText(path,"[null]");
             File.WriteAllText(path+".bak","null");

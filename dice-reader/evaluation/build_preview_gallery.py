@@ -43,7 +43,7 @@ def check_path(path):
 def tray_examples(name,output):
     directory="poly-"+SOURCES[name]
     src=RENDER/directory
-    refs=read_csv(ROOT/"out/poly"/f"release-{name}-rolls.csv")
+    refs=read_csv(ROOT/"out/evaluations/poly"/f"release-{name}-rolls.csv")
     verified=0
     for line in (src/"scenes.jsonl").read_text(encoding="utf8").splitlines():
         scene=json.loads(line)
@@ -86,7 +86,7 @@ def tray_examples(name,output):
 
 def photographs():
     labels=read_csv(ROOT/"checks/d6_boxes.csv")
-    values=read_csv(ROOT/"out/poly/adapt3/release/combined-crops.csv")
+    values=read_csv(ROOT/"out/checkpoints/poly/adapt3/release/combined-crops.csv")
     if set(labels)!=set(values) or len(labels)!=240:
         raise ValueError("Use all 240 group-excluded predictions")
     for key,d in values.items():

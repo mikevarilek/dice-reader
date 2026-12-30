@@ -13,6 +13,7 @@ TESTS = (
     "blender-dice/validation/test_polyhedra.py",
     "blender-dice/validation/test_custom_rolls.py",
     "dice-reader/evaluation/test_roll_gallery.py",
+    "dice-reader/learning/test_training_workflows.py",
     "dice-reader/learning/test_prepare_captures.py",
     "dice-reader/learning/test_review_captures.py",
 )
@@ -24,8 +25,9 @@ def check_git():
 
     # Include untracked files so a dry run is useful before the first git add.
     files = set(git("ls-files", "--cached", "--others", "--exclude-standard", "-z").split("\0")) - {""}
+    existing = {name for name in files if (ROOT / name).is_file()}
     samples = {".env", ".local/backup.txt", "dice-reader/out/DiceReader/DiceReader.exe",
-               "dice-reader/out/studio/a/index.json", "dice-reader/captures/roll/prediction.json",
+               "dice-reader/out/cache/studio/a/index.json", "dice-reader/captures/roll/prediction.json",
                "dice-image-set/real-images/d6/photo.png", "render-review/run/settings.json",
                "render-review/studio-results.html", "blender-dice/dice-creator.blend1",
                "dice-reader/learning/weights.onnx", "assets/surfaces/Wood051_2K-PNG/Wood051_2K-PNG_Color.png"}
@@ -35,8 +37,8 @@ def check_git():
     required = set(TESTS) | {"assets/surfaces/maps.sha256", "dice-reader/release/restore_build_inputs.py",
                              "dice-reader/build.ps1", "dice-reader/desktop/Program.cs",
                              "blender-dice/renderer/render_dataset.py", "dice-image-set/build_labels.py"}
-    if required - files:
-        raise SystemExit(f"Missing source files: {sorted(required - files)}")
+    if required - existing:
+        raise SystemExit(f"Missing source files: {sorted(required - existing)}")
     # An ignore rule alone cannot protect files already in the index.
     for name in sorted(files):
         path = ROOT / name
@@ -48,7 +50,7 @@ def check_git():
             missing.add(name)
     if missing:
         raise SystemExit(f"Review local artifacts or missing ignore rules: {sorted(missing)}")
-    print(f"Checked {len(files)} Git paths and {len(samples)} ignore rules.", flush=True)
+    print(f"Checked {len(existing)} working files and {len(samples)} ignore rules.", flush=True)
 
 
 def check_surfaces():
@@ -67,14 +69,16 @@ def check_surfaces():
 
 def check_recipes():
     # The recipes print commands without executing them unless --run is supplied.
-    for name in ("run_baseline_pipeline", "run_training"):
+    for name, options in (("run_baseline_pipeline", []), ("run_training", []),
+                          ("run_training", ["--workflow", "evaluation"]),
+                          ("run_training", ["--workflow", "experiments"])):
         result = subprocess.check_output(
-            [sys.executable, "-B", f"learning/{name}.py"], cwd=READER, text=True)
+            [sys.executable, "-B", f"learning/{name}.py", *options], cwd=READER, text=True)
         for command in result.splitlines():
             for token in command.split():
                 if token.endswith((".py", ".ps1")) and not (READER / token).is_file():
                     raise SystemExit(f"Missing script in {name}: {token}")
-        print(f"Checked {len(result.splitlines())} stages in {name}.", flush=True)
+        print(f"Checked {len(result.splitlines())} stages in {name} {options[-1] if options else 'default'}.", flush=True)
 
 
 if __name__ == "__main__":

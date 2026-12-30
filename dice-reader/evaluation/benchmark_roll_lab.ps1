@@ -3,7 +3,7 @@
 param(
     [int]$Seed = 642193,
     [ValidateRange(1,2000)][int]$Rolls = 240,
-    [string]$Output = 'out\studio\practice.csv'
+    [string]$Output = 'out\evaluations\studio\practice.csv'
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
@@ -28,6 +28,7 @@ $cameras = [Enum]::GetValues($cameraType)
 $sceneType = $desktop.GetType('Dice.LabScene',$true)
 $reader = [Activator]::CreateInstance($desktop.GetType('Dice.PolyReader',$true),[object[]]@($folder))
 $dest = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Output)
+[IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($dest)) | Out-Null
 $exact = 0
 $trial = 0
 try {

@@ -4,11 +4,13 @@ Set-Location (Split-Path $PSScriptRoot)
 $env:OPENBLAS_NUM_THREADS = '1'
 New-Item -ItemType Directory -Path out -Force | Out-Null
 function Invoke-MarkTraining([string]$Variant,[string]$Name,[string]$Holdout) {
-    $options = @('--data',$Variant,'--out',"out/$Name.npz")
+    $target = "out/checkpoints/d6/$Name.npz"
+    $destination = if ($Name -eq 'marks') { 'out' } else { 'out/checkpoints/d6' }
+    $options = @('--data',$Variant,'--out',$target)
     if ($Holdout) { $options += @('--exclude',$Holdout) }
     & $Python -s -B -u learning/train_d6_marks.py @options
     if($LASTEXITCODE) { throw "Failed training $Name" }
-    & $Python -s -B learning/export_onnx.py "out/$Name.npz"
+    & $Python -s -B learning/export_onnx.py $target --output-dir $destination
     if($LASTEXITCODE) { throw "Failed exporting $Name" }
 }
 Invoke-MarkTraining mixed marks ''

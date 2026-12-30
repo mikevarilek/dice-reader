@@ -1,24 +1,8 @@
-# Why the reader failed and what to try next
+# How numeral position affects d6 recognition
 
-Audit of the local workspace on 2026-12-29.
+On 240 photos of numbered d6s, the template matcher read 46 values correctly with a fixed center, 139 with automatic centering and 175 with a hand-marked center when the original appearance group was excluded. A die can be centered in the image while its top numeral sits near the edge of the crop.
 
-**Recommendation** — Retain the real photos and capture tools. Spend the next experiment on finding the scoring region in real frames. Keep one simple template reader as a control. Test a small local vision model on the same rolls before investing in a large synthetic data run or a new UI.
-
-## What can be established
-
-The current source has several ways to miss a roll or preserve a wrong reading. No original model weights, training log, frozen split manifest or labeled webcam replay is here. We cannot recover the historical failure rate, determine which revision ran, or rank the causes of that particular run. The Tesseract and pip advice in the old workspace notes describes a different pipeline.
-
-| Finding | Consequence |
-|---|---|
-| [build_labels.py](../dice-image-set/build_labels.py) finds only 240 numbered d6 photos, 40 per face, and no synthetic files. Its default split gives 192 training and 48 validation photos. | An always-d6 classifier gets 48/48 types right. Training on this snapshot provides no examples of other shapes or background rejection. |
-| [dataset_stats.json](../dice-image-set/legacy/dataset_stats.json) records 9,997 simulator samples. Its tilt fields are all zero. [render_web_simulator.py](../dice-image-set/legacy/render_web_simulator.py) disables the random tilt call. The retired Godot capture script used D6Rotations and wrote d6 filenames. | The count is historical. Neither varied viewpoints in that run nor an existing six-type local render set can be assumed. Simulator performance would still need real-camera testing. |
-| [capture_photos.py](../dice-image-set/capture_photos.py) saves a user rectangle. [legacy/dataset.py](legacy/dataset.py) resizes the whole image to 224 square. [legacy/webcam.py](legacy/webcam.py) passes tight, unpadded contour boxes to [legacy/infer.py](legacy/infer.py). Saved corrections get 15% padding per side. | The numeral can move and change size across the three paths. Contrast enhancement and normalization are shared, but the framing is inconsistent. No step explicitly selects the scoring face. |
-| [legacy/detect.py](legacy/detect.py) uses external Canny contours with fixed minimum area 1,500 px² and maximum 25% of frame area. There are no full-frame box labels here. | A broken outline, merged shadow, texture or touching dice can change the crop or remove the die. Even a perfect crop classifier cannot recover a missing box. The actual detector recall is unknown. |
-| [legacy/model.py](legacy/model.py) has seven types including background and six separate value heads. [legacy/train.py](legacy/train.py) uses the **true** type in `_value_accuracy` and selects checkpoints by adding type and value accuracy on the split called test. Live inference uses the predicted type. | A correct d8 head can receive credit even if the displayed prediction is d6. The two percentages cannot tell us how often the displayed pair or whole roll is right. The test split acts as validation. |
-| The training transforms flip printed numbers horizontally and vertically. The builder ignores the `none` folder even though capture supports it. The simulator accepts zero and the dataset subtracts one. | Single-axis flips produce mirrored text. Background captures need explicit inclusion. A zero reaching a die head becomes target -1. Normalize labels before training and check their range. |
-| The webcam keeps the highest confidence product on a track even with voting disabled. Confidence gates default to zero. A matched background prediction cannot beat the lock. | A wrong early label can survive later agreement. A reroll close to the same centroid may retain the prior result. Detection and inference run in the worker, which then sleeps for the requested interval. The default 250 ms sleep is no throughput guarantee. |
-
-**Tracker replay.** I ran the actual `TemporalFilter(window=1, min_frames=1)` with camera and ML imports stubbed. I kept the same 80 × 80 box at (10, 10) and supplied d6=5 at 0.99 for each confidence, then ten d6=2 predictions at 0.95 for each, then a matched `none`. The displayed value stayed 5 for all twelve updates. An empty detection list cleared it. The next 2 was displayed. This isolates the filter from image recognition. It does not establish how often this happened live.
+The experiment used one cropped die of known type per image. [A later review](checks/D6_BOXES.md) corrected the appearance groups. Use [Studio](STUDIO.md) for current Windows results and [the capture protocol](checks/CAPTURES.md) for new physical tests.
 
 ## What the d6 experiment measured
 
@@ -38,7 +22,7 @@ The matcher resizes each crop to 160 × 160, samples a disk in polar coordinates
 - **Inspect individual values.** In the automatic appearance holdout, only 11/40 sixes were correct. Eleven were called 1 and eleven were called 5. Fours scored 34/40. A single aggregate hides these failures.
 - **CPU cost.** On an AMD Ryzen 7 5800 with Python 3.12.14, NumPy 2.3.5, Pillow 13.0.0 and one OpenBLAS thread, automatic center search alone took 19.1 ms median and 24.2 ms p95 over 240 pre-resized crops in one run. This excludes decoding, resizing, template matching, detection, capture and display.
 
-This is a development experiment on photos inspected during design. It measures a new template method with known type and one pre-cropped die. It cannot estimate DiceNet accuracy, live performance, pip counting, multi-die detection or independent generalization. The 240 images should not become a final acceptance set.
+This is a development experiment on photos inspected during design. It measures a new template method with known type and one pre-cropped die. It cannot estimate Windows reader accuracy, live performance, pip counting, multi-die detection or independent generalization. The 240 images should not become a final acceptance set.
 
 ## A practical offline reader
 

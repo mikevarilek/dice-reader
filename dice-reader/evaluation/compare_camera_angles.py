@@ -11,7 +11,7 @@ from evaluate_checkpoint import DATA, LAB, ROOT
 from replay_releases import key, load, require, run, classify
 
 ANGLES = ("00","15","30")
-PACKAGE = ROOT/"out/DiceReader-Studio-win-x64.zip"
+PACKAGE = ROOT/"out/releases/DiceReader-Studio-win-x64.zip"
 OUT = LAB/"angle"
 
 

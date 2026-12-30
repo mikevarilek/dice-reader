@@ -14,11 +14,11 @@ Start with the [developer guide](DEVELOPMENT.md) to run tests, build the app fro
 
 ## Try the local build
 
-[Windows x64 Studio ZIP](dice-reader/out/DiceReader-Studio-win-x64.zip) · [Launch the local build](dice-reader/out/DiceReader/DiceReader.exe) · [Quick start](dice-reader/QUICKSTART.txt) · [Reader guide](dice-reader/README.md) · [Results](dice-reader/STUDIO.md)
+[Windows x64 Studio ZIP](dice-reader/out/releases/DiceReader-Studio-win-x64.zip) · [Launch the local build](dice-reader/out/DiceReader/DiceReader.exe) · [Quick start](dice-reader/QUICKSTART.txt) · [Reader guide](dice-reader/README.md) · [Results](dice-reader/STUDIO.md)
 
 Extract the whole folder and run **DiceReader.exe**. Open **Roll lab** to try any mix of one to twelve numbered d4, d6, d8, d10, d12 and d20 dice. Set individual values, choose a finish, change simulated camera conditions or run **Test 20**. The reader sees the empty tray, the image and the expected count. You can compare every reading with the actual roll.
 
-To test full Blender scenes, [open Tabletop Trials](dice-reader/out/TabletopTrials/Start.html) or [extract the optional ZIP](dice-reader/out/DiceReader-Tabletop-Trials.zip). Choose one of 24 trials, load the indicated empty and occupied images in Dice Reader, then reveal the answers. The collection includes known errors. It works offline and needs no extra software.
+To test full Blender scenes, [open Tabletop Trials](dice-reader/out/releases/TabletopTrials/Start.html) or [extract the optional ZIP](dice-reader/out/releases/DiceReader-Tabletop-Trials.zip). Choose one of 24 trials, load the indicated empty and occupied images in Dice Reader, then reveal the answers. The collection includes known errors. It works offline and needs no extra software.
 
 [View the Roll lab screenshot](dice-reader/out/rolllab-report/lab.png)
 
@@ -50,7 +50,7 @@ The [Blender workflow](blender-dice/STUDIO_CAPTURE.md) renders engraved shapes, 
 
 ## Historical d6 work
 
-[Original investigation](dice-reader/INVESTIGATION.md) · [Older Blender d6 study](render-review/CYCLES.md) · [Previous reader results](dice-reader/RESULTS.md)
+[Photo diagnostic](dice-reader/INVESTIGATION.md) · [Older Blender d6 study](render-review/CYCLES.md) · [Previous reader results](dice-reader/RESULTS.md)
 
 The table below uses the original appearance labels. A [second visual review](dice-reader/checks/D6_BOXES.md) changed 12 labels. Old appearance splits cannot establish generalization to unseen sets.
 
@@ -65,7 +65,7 @@ I tested a simple rotation-tolerant template matcher on these photos. The die ty
 | Small patch located automatically | 202/240 | 139/240 |
 | Small patch centered by hand | 229/240 | 175/240 |
 
-Finding the right numeral made the biggest difference. Unfamiliar dice still caused frequent errors. Appearance groups are visual estimates because the original photos lack set and session IDs. These are exploratory **value-only** results from a new diagnostic. The historical model's accuracy is unknown.
+Finding the right numeral made the biggest difference. Unfamiliar dice still caused frequent errors. Appearance groups are visual estimates because the original photos lack set and session IDs. These are exploratory **value-only** results from a new diagnostic. See [Studio](dice-reader/STUDIO.md) for the Windows reader results.
 
 Start with the [investigation and offline implementation plan](dice-reader/INVESTIGATION.md) for the failure analysis, external evidence, and proposed tests. The next useful experiment is to compare automatic and manually marked top faces on fresh full-frame rolls of known and unseen dice.
 
@@ -85,13 +85,11 @@ See [reader setup](dice-reader/README.md) for the tested developer environment. 
 | Directory | What is here |
 |---|---|
 | [dice-reader](dice-reader/README.md) | Windows app, C# checks, training, evaluation and packaging |
-| [dice-image-set](dice-image-set/README.md) | Real d6 photos, capture and label tools, historical simulator scripts |
+| [dice-image-set](dice-image-set/README.md) | Real d6 photos, capture and label tools |
 | [blender-dice](blender-dice/README.md) | Polyhedral meshes, font and material tooling, labeled synthetic capture |
 | [render-review](render-review/README.md) | Local render batches, generated galleries and study notes |
 | [assets/surfaces](assets/surfaces/README.md) | Shared 2K tabletop textures and checksums for Blender |
 
-[AGENTS.md](AGENTS.md) covers working conventions. The original documents are preserved as text in `history/` for reference. They describe other projects and older versions of this one.
+[AGENTS.md](AGENTS.md) covers working conventions. See [local storage and backups](DEVELOPMENT.md#what-to-back-up-outside-git) for datasets, checkpoints and release files.
 
-## Historical d6 renders
-
-[Original vs revised renders and real camera crops](render-review/README.md) includes 24 preview images, projected labels and measured transfer to the existing d6 photos. The samples stay outside the training directories.
+Training renders live in `render-review/datasets/`. Development and test scenes stay in `render-review/`. Under `dice-reader/out/`, open `releases/` for distributable ZIPs, `evaluations/` for reports, `checkpoints/` for learned weights and `cache/` for packed training data. The runnable app remains in `DiceReader/`.

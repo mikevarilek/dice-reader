@@ -13,8 +13,8 @@ from replay_releases import dimensions, require, run
 sys.path.insert(0,str(ROOT.parent/"blender-dice"/"renderer"))
 from render_custom_rolls import SIZES, parse_dice
 
-OLD = LAB/"baseline/DiceReader-win-x64.zip"
-NEW = ROOT/"out/DiceReader-Studio-win-x64.zip"
+OLD = ROOT/"out/releases/DiceReader-win-x64.zip"
+NEW = ROOT/"out/releases/DiceReader-Studio-win-x64.zip"
 
 
 def expected_labels(request):

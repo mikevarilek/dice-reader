@@ -17,16 +17,18 @@ Run from `dice-reader` with a Python environment providing NumPy and Pillow, and
 
 ### Prepare the first inputs
 
-Use the existing out/poly archives, out/marks.onnx and original render folders when present. The older [recipe](run_baseline_pipeline.py) can rebuild those inputs. Use its render and preparation stages in a clean worktree. Its old desktop and staging targets describe the first preview. The original numbered cube model needs the [d6 corpus](../../render-review/CYCLES.md). When reproducing the first negative proposal set, use the reviewed [recorded boxes](../checks/negative_boxes.csv).
+Use the existing `out/cache/poly/` archives, out/marks.onnx and original render folders when present. The older [recipe](run_baseline_pipeline.py) can rebuild those inputs. Use its render and preparation stages in a clean worktree. Its old desktop and staging targets describe the first preview. The original numbered cube model needs the [d6 corpus](../../render-review/CYCLES.md). When reproducing the first negative proposal set, use the reviewed [recorded boxes](../checks/negative_boxes.csv).
 
 ~~~powershell
 $env:OPENBLAS_NUM_THREADS = '1'
 python learning/run_baseline_pipeline.py --run render-train render-dev render-examples render-variants render-variants2 render-cal render-cal-dev
 python learning/run_baseline_pipeline.py --run negative-objects challenges checks sensors
 python learning/run_baseline_pipeline.py --run pack-train pack-dev pack-variants pack-variants2 pack-cal pack-cal-dev pack-trays pack-photos pack-recorded
-python learning/run_baseline_pipeline.py --run letters shape1 mark1 refine1 mark2 refine2 hard1 shape3 mark3 refine3 hard3
+python learning/run_baseline_pipeline.py --run letters mark1 mark2 mark3
 python learning/run_baseline_pipeline.py --run marks export-marks
 ~~~
+
+The Studio print model starts from `out/checkpoints/poly/mark3.npz`. The `marks` and `export-marks` steps supply the separate cube reader.
 
 ### Pack the Studio renders
 
@@ -36,27 +38,38 @@ Prepare Studio from the [render commands](../../blender-dice/STUDIO_CAPTURE.md#r
 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\build.ps1 -ChecksOnly
 python learning/prepare_datasets.py pack a b c tip stone print dev
 python learning/prepare_datasets.py camera blind
-.\out\Check.exe hard ../render-review/studio-guard-train out/studio/guard-neg.csv
-python learning/pack_regions.py out/studio/guard-neg --negatives ../render-review/studio-guard-train out/studio/guard-neg.csv
-python learning/pack_regions.py out/studio/guard-pos --trays ../render-review/studio-guard-train
-python learning/prepare_datasets.py audit a b c tip stone print lab dev blind clean dozen --legacy --packed --report out/studio/all-splits.json
+.\out\Check.exe hard ../render-review/datasets/studio-guard-train out/cache/studio/guard-neg.csv
+python learning/pack_regions.py out/cache/studio/guard-neg --negatives ../render-review/datasets/studio-guard-train out/cache/studio/guard-neg.csv
+python learning/pack_regions.py out/cache/studio/guard-pos --trays ../render-review/datasets/studio-guard-train
+python learning/prepare_datasets.py audit a b c tip stone print lab dev blind clean dozen --legacy --packed --report out/evaluations/studio/all-splits.json
 ~~~
 
 The audit checks IDs and file digests, paired training records, label coverage per crop finish and alignment to packed indices. It permits reuse of empty plates. File hashes catch exact copies, not all forms of visual similarity. Render-only source folders, Roll Lab sprites and every derived view of the same underlying image must retain their original split.
 
 ### Train
 
-[run_training.py](run_training.py) prints exact commands without running them by default. The selected mappings in [studio_weights.json](studio_weights.json) name the checkpoints to stage. This longer sequence includes the comparison runs. Each name owns a log. Reuse completed ancestors and avoid relaunching stages that already have outputs.
+[run_training.py](run_training.py) prints exact commands without running them by default. The selected mappings in [studio_weights.json](studio_weights.json) name the checkpoints to stage. The production plan builds their dependencies in order. Use a clean workspace or run only the missing stages. The runner refuses existing outputs.
 
 ~~~powershell
 python learning/run_training.py
 python learning/run_training.py --run sensor1 shape1 face1 apex1 digit1 refine1 arms1
-python learning/run_training.py --run guard2 shape2 primary2 apex2 arms2 face2 refine2 digit2
-python learning/run_training.py --run shape3 guard3 primary3 digit3 face3 refine3 arms3 apex3
-python learning/run_training.py --run shape4 guard4 refine4 face4 digit4 primary4 interior small
-python learning/run_training.py --run guard5 guard6 guard7 guard8 guard9 arms5 apex5 face5 digit5 oriented
-python learning/run_training.py --run shape-control token-control shape-folds token-folds
+python learning/run_training.py --run shape2 primary2 apex2 arms2 face2 refine2 digit2
+python learning/run_training.py --run shape3 primary3 digit3 face3 refine3 arms3 apex3
+python learning/run_training.py --run shape4 refine4 face4 digit4 primary4 interior small
+python learning/run_training.py --run guard8 guard9 arms5 apex5 face5 digit5 oriented
+python learning/run_training.py --run shape-all token-all
 ~~~
+
+### Optional comparisons
+
+The two `-all` stages train on all 240 d6 photos for deployment. Use the following commands to prepare the synthetic controls and seven excluded appearance groups for each model. Run the last command after staging and building Studio. It checks the selection and refuses an existing comparison.
+
+~~~powershell
+python learning/run_training.py --workflow evaluation --run shape-control token-control shape-folds token-folds
+python evaluation/evaluate_d6_photos.py
+~~~
+
+To inspect the six earlier guard experiments, run `python learning/run_training.py --workflow experiments`. Reproducing them also needs the baseline `shape1 hard1 hard3` chain. The shipped guard starts from Studio `shape4` through `guard8` and `guard9`.
 
 Each learner exports a training checkpoint, CPU ONNX graph and reference tensors. Teacher labels for angle, shape and position are training targets. At inference every view comes from the input pixels. New generations may differ with fonts, image codecs, render backends and math libraries. Re-run the operating-point checks for each new model selection. Keep the exact same input data on both sides of a software comparison.
 

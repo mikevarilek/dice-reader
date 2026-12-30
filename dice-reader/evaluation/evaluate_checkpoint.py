@@ -14,7 +14,8 @@ import time
 
 ROOT=Path(__file__).resolve().parents[1]
 OUT=Path("out")
-LAB=OUT/"studio"
+LAB=OUT/"evaluations/studio"
+CHECKPOINTS=OUT/"checkpoints/studio"
 RENDER=Path("../render-review")
 DATA={
     "dev":"poly-dev", "cal":"poly-cal-dev", "ex":"poly-examples", "sensor":"poly-sensor",
@@ -137,7 +138,7 @@ def main():
         for name in PRIMARY+EXTRA:
             path=OUT/name
             if name in weights:
-                expected=digest(LAB/(weights[name]+".onnx"))
+                expected=digest(CHECKPOINTS/(weights[name]+".onnx"))
                 if expected!=digest(path.with_suffix(".onnx")) or expected!=digest(OUT/"DiceReader"/(name+".onnx")):
                     p.error("Staged weights differ from selection or app for "+name)
                 setattr(args,name,path)

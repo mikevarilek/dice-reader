@@ -2,7 +2,7 @@
 
 ## Studio release
 
-The released Studio weights, including the upright numeral model, [confirmed the six-die and twelve-die example](../out/studio/final-live.log) in 1.53 and 2.57 seconds respectively. The [stationary replay](../out/studio/final-sequence.log) retained the first decision in 72/72 cases, with zero repeat analyses over 1,068 stationary polls. It returned 52 exact and 20 withheld first decisions. For [consecutive throws, changing a face in place and load sensitivity](StudioLive/README.md) see the additional replay. Sustained CPU contention can still prevent commitment. Real camera behavior remains untested. The timing and accuracy tables further below document earlier checkpoints.
+The released Studio weights, including the upright numeral model, [confirmed the six-die and twelve-die example](../out/evaluations/studio/final-live.log) in 1.53 and 2.57 seconds respectively. The [stationary replay](../out/evaluations/studio/final-sequence.log) retained the first decision in 72/72 cases, with zero repeat analyses over 1,068 stationary polls. It returned 52 exact and 20 withheld first decisions. For [consecutive throws, changing a face in place and load sensitivity](StudioLive/README.md) see the additional replay. Sustained CPU contention can still prevent commitment. Real camera behavior remains untested. The timing and accuracy tables further below document earlier checkpoints.
 
 ## Live loop with six and twelve mixed dice
 
@@ -38,7 +38,7 @@ The deterministic checks in `.\out\Check.exe test` simulate twelve predictions a
 
 The revised detector changed the height of one demo box from 137 to 138 pixels. That shifted the numeral search enough to introduce a competing candidate. [Numerals.Predict](../desktop/Vision.cs) now checks adjacent crop widths for an otherwise acceptable boxed d6. A disputed reading needs two uncontested confirmations of the same mark. A clear reading needs one. If both neighbors abstain on a clear reading it widens the check once. An accepted contradiction blocks the result. This can require up to five crop evaluations per die. The mixed models and the single-crop probe without a supplied box do not use this check.
 
-The following development comparison held the detector (`E3FC169E4487`) and marks model (`25307E9D8978`) fixed. The before and after versions of Vision.cs were `B457BE5CA405` and `AFA16ECE5C97`. Run `.\out\Check.exe trays fresh` for the current column with the [numbered d6 batches and parity fixture](../RESULTS.md) present. The command rewrites `out/scenes.csv` and `out/fresh.csv`. These are single-frame synthetic tests with the true die count supplied. Matching used 0.50 intersection over union and the full layout rule in [TrayTests.cs](TrayTests.cs).
+The following development comparison held the detector (`E3FC169E4487`) and marks model (`25307E9D8978`) fixed. The before and after versions of Vision.cs were `B457BE5CA405` and `AFA16ECE5C97`. Run `.\out\Check.exe trays fresh` for the current column with the [numbered d6 batches and parity fixture](../RESULTS.md) present. The command rewrites `out/evaluations/desktop/scenes.csv` and `out/evaluations/desktop/fresh.csv`. These are single-frame synthetic tests with the true die count supplied. Matching used 0.50 intersection over union and the full layout rule in [TrayTests.cs](TrayTests.cs).
 
 | Batch | Matched, extra | Correct raw | Accepted dice, wrong | Exact rolls | Wrong totals | Withheld |
 |---|---|---:|---|---|---|---|
@@ -55,7 +55,7 @@ This paired development check compares the first eligible single-frame reading w
 
 ### Reproduce
 
-Start in `dice-reader` with the original `../render-review/poly-dev` batch and the built desktop models in `out/DiceReader`. Use Python with NumPy and Pillow for generation. The replay uses the same C# build tools as the desktop checks. The command rewrites `out/sequence.csv` and `out/sequence-frames.csv`.
+Start in `dice-reader` with the original `../render-review/poly-dev` batch and the built desktop models in `out/DiceReader`. Use Python with NumPy and Pillow for generation. The replay uses the same C# build tools as the desktop checks. The command rewrites `out/evaluations/desktop/sequence.csv` and `out/evaluations/desktop/sequence-frames.csv`.
 
 ```powershell
 if (!(Test-Path -LiteralPath ../render-review/poly-sequence)) {
@@ -120,7 +120,7 @@ These results motivated a change to automatic tracking. Treat this corpus as dev
 
 ### Revised automatic tracking
 
-[Before](../out/sequence-before.csv) · [After](../out/sequence.csv) · [Frame log](../out/sequence-frames.csv)
+[Before](../out/evaluations/desktop/sequence-before.csv) · [After](../out/evaluations/desktop/sequence.csv) · [Frame log](../out/evaluations/desktop/sequence-frames.csv)
 
 When a patch indicates large motion and the full view does not, the tracker looks for one common translation of at most one source pixel on either axis. The same offset must restore a quiet comparison in the global thumbnail and every die patch. This demotes a bump to local motion. Persistent local motion still invalidates the result. No reference offsets are supplied.
 

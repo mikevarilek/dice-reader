@@ -99,12 +99,13 @@ def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("action",choices=["shape","token","score"])
     p.add_argument("folder",type=Path)
-    p.add_argument("--photos",type=Path,default=Path("out/poly/real"))
-    p.add_argument("--datasets",nargs="+",type=Path,default=[Path("out/poly")/f for f in ("train","variants","variants2")])
+    p.add_argument("--scope",choices=("both","deployment","held-out"),default="both")
+    p.add_argument("--photos",type=Path,default=Path("out/cache/poly/real"))
+    p.add_argument("--datasets",nargs="+",type=Path,default=[Path("out/cache/poly")/f for f in ("train","variants","variants2")])
     p.add_argument("--check",type=Path,default=Path("out/Check.exe"))
-    p.add_argument("--shape",type=Path,default=Path("out/poly/shape1"))
-    p.add_argument("--token",type=Path,default=Path("out/poly/mark1"))
-    p.add_argument("--refine",type=Path,default=Path("out/poly/refine1"))
+    p.add_argument("--shape",type=Path,default=Path("out/checkpoints/poly/shape1"))
+    p.add_argument("--token",type=Path,default=Path("out/checkpoints/poly/mark1"))
+    p.add_argument("--refine",type=Path,default=Path("out/checkpoints/poly/refine1"))
     p.add_argument("--guard",type=Path)
     p.add_argument("--wide",type=Path)
     for key in ("face","apex","arms","alternate","interior","small","oriented"):
@@ -139,7 +140,13 @@ def main():
     else:
         # Keep the deployment checkpoint separate. Never evaluate that model on
         # the same photos and report the result as an unseen appearance score.
-        for group in ["all"]+groups:
+        selected={"deployment":["all"],"held-out":groups,"both":["all"]+groups}[args.scope]
+        for group in selected:
+            for suffix in (".npz",".onnx",".check",".json",".log"):
+                output=args.folder/f"{args.action}-{group}{suffix}"
+                if output.exists():
+                    raise FileExistsError(f"Archive existing training output first: {output}")
+        for group in selected:
             train(args,args.action,group)
 
 

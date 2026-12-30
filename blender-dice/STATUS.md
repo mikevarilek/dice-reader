@@ -1,5 +1,7 @@
 # Blender status · 2026-12-30
 
+Training batches moved to `render-review/datasets/`.
+
 Both Blender rendering paths loaded all nine [shared surface sets](../assets/surfaces/README.md). The Studio reader correctly read all six dice on a [new oak tray](../render-review/studio-surfaces-smoke/readings.html) and returned 29.
 
 The reorganized [renderer](renderer/) passed the Blender label and panel tests. A [new six-die scene](../render-review/studio-git-smoke/readings.html) passed through both Windows readers. This checks script integration only.
@@ -33,9 +35,9 @@ The [Studio generator](STUDIO_CAPTURE.md) adds six-shape renders with paired cam
 | Reserved clean | 0 | 78 | 273 | 68/68 | 273, 0.9900 | — | 377/377 |
 | Reserved dozen | 0 | 96 | 864 | 272/272 | 864, 0.9877 | — | 1,152/1,152 |
 
-One [indigo d20 crop](../render-review/studio-train-a/crops/linen_indigo_d20_001_16.png) in A has strong glare over 16. The appearance check favored 18. In C, four gray marbled d4s showing 3 had one apex inscription each confused with 1. See [one difficult tray](../render-review/studio-train-c/trays/emboss_tray_0011.png). One [slender Tip inscription](../render-review/studio-train-tip/crops/cream_tower_d4_001_03.png) covered only 15 pixels. This view favored 4 for one of three copies of 3. The independent mesh checks confirmed the glyphs. A sharp mask alone does not guarantee a readable number.
+One [indigo d20 crop](../render-review/datasets/studio-train-a/crops/linen_indigo_d20_001_16.png) in A has strong glare over 16. The appearance check favored 18. In C, four gray marbled d4s showing 3 had one apex inscription each confused with 1. See [one difficult tray](../render-review/datasets/studio-train-c/trays/emboss_tray_0011.png). One [slender Tip inscription](../render-review/datasets/studio-train-tip/crops/cream_tower_d4_001_03.png) covered only 15 pixels. This view favored 4 for one of three copies of 3. The independent mesh checks confirmed the glyphs. A sharp mask alone does not guarantee a readable number.
 
-The [Print batch](../render-review/studio-train-print/index.html) adds ten font files distinct from all other recorded Studio groups. Each set shows all 60 outcomes. The resulting 1,880 crops include 200 d4s and 600 d20s. The first geometry check found that a fixed-length rounded underline was too short under the widest 6 and 9. A full-width underline corrected that before production. The final check matched 680 physical inscriptions and all 2,280 known-position RGB marks. The 60 camera probes sample one view per shape and style. The ability to identify these strokes using a known location and font is separate from recognition in an unknown photo.
+The [Print batch](../render-review/datasets/studio-train-print/index.html) adds ten font files distinct from all other recorded Studio groups. Each set shows all 60 outcomes. The resulting 1,880 crops include 200 d4s and 600 d20s. The first geometry check found that a fixed-length rounded underline was too short under the widest 6 and 9. A full-width underline corrected that before production. The final check matched 680 physical inscriptions and all 2,280 known-position RGB marks. The 60 camera probes sample one view per shape and style. The ability to identify these strokes using a known location and font is separate from recognition in an unknown photo.
 
 Every surface in blind, clean and dozen independently covers all 60 die and value combinations. The blind group contains 20 rolls with an identical shape, value and style repeated in one frame. The clean group contains 12. The reserved groups were checked by automated geometry and artwork comparisons only in this generator audit.
 
@@ -58,7 +60,7 @@ The [local guide](../render-review/studio-guide/index.html) passed offline headl
 
 ### Matched dice and non-dice
 
-The [guard batches](STUDIO_CAPTURE.md#matched-dice-and-non-dice) pair numbered dice with keycaps and other distractors on textured dark trays. The training sample has 12 sets and four backgrounds. The development sample uses four different finishes and font files, plus three new variants of the ground patterns. Compare the matching material and number on [the marble d6](../render-review/studio-guard-train/trays/train_fibres_control_003.png) and [the keycap](../render-review/studio-guard-train/trays/train_fibres_object_003.png).
+The [guard batches](STUDIO_CAPTURE.md#matched-dice-and-non-dice) pair numbered dice with keycaps and other distractors on textured dark trays. The training sample has 12 sets and four backgrounds. The development sample uses four different finishes and font files, plus three new variants of the ground patterns. Compare the matching material and number on [the marble d6](../render-review/datasets/studio-guard-train/trays/train_fibres_control_003.png) and [the keycap](../render-review/datasets/studio-guard-train/trays/train_fibres_object_003.png).
 
 | Split | True dice, including d6 | Non-dice, including keycaps | Empty references | Verified inscriptions | First-hit views, worst IoU | Known-position control marks |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -83,7 +85,7 @@ The second pilot brought framing, background detail and edge strength closer to 
 
 ## Polyhedral capture
 
-[renderer/render_polyhedra.py](renderer/render_polyhedra.py) uses a fresh [geometry specification](GEOMETRY.md). The original scripts and saved project are preserved. Open the [interactive solids and unfolded nets](renderer/geometry.html), inspect [the six finished meshes](../render-review/poly-inspector/six-shapes.png), or follow the [independent audit](../render-review/POLY_AUDIT.md). These checks cover synthetic geometry and labels. Reader accuracy on real dice still requires labeled camera captures.
+[renderer/render_polyhedra.py](renderer/render_polyhedra.py) uses a fresh [geometry specification](GEOMETRY.md). Open the [interactive solids and unfolded nets](renderer/geometry.html), inspect [the six finished meshes](../render-review/poly-inspector/six-shapes.png), or follow the [independent audit](../render-review/POLY_AUDIT.md). These checks cover synthetic geometry and labels. Reader accuracy on real dice still requires labeled camera captures.
 
 An initial attempt to subtract text using Blender's Exact Boolean operation left nonmanifold edges on four ivory solids and unreliable triangle normals on d10 and d20. The replacement triangulates every face around the glyph boundaries, joins the upper surface to the recessed paint with explicit walls, and validates the finished mesh before rendering.
 
@@ -133,7 +135,7 @@ Matching these three d6 measurements does not establish recognition accuracy, or
 With the local batches present, reproduce the medians using Python, NumPy and Pillow. The script prints the 10th, 50th and 90th percentiles for each group.
 
 ```powershell
-python dice-reader/evaluation/validate_d6_boxes.py --batch render-review/poly-train --batch render-review/poly-pilot/calibrated
+python dice-reader/evaluation/validate_d6_boxes.py --batch render-review/datasets/poly-train --batch render-review/poly-pilot/calibrated
 ```
 
 ## Numbering, visibility and rejection checks

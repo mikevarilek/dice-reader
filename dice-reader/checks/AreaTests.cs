@@ -60,7 +60,7 @@ namespace Dice {
                 form.SelectArea(new Point(87,36),new Point(719,442));
                 using(var bmp=new Bitmap(form.Width,form.Height)) {
                     form.DrawToBitmap(bmp,new Rectangle(Point.Empty,bmp.Size));
-                    bmp.Save("out/tray-area.png",ImageFormat.Png);
+                    bmp.Save("out/evaluations/desktop/tray-area.png",ImageFormat.Png);
                 }
                 Expect(button.Enabled && form.Selected.Width<roll.W && form.Selected.Height<roll.H,
                     "usable native selection");

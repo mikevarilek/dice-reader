@@ -223,7 +223,7 @@ def wait_for_render(child,folder,grace=90):
 def render_and_read(argv,folder):
     script = Path(__file__).resolve()
     reader = script.parents[2]/"dice-reader"
-    for rel in ("out/DiceReader-Studio-win-x64.zip", "out/studio/baseline/DiceReader-win-x64.zip"):
+    for rel in ("out/releases/DiceReader-Studio-win-x64.zip", "out/releases/DiceReader-win-x64.zip"):
         if not (reader/rel).is_file():
             raise FileNotFoundError("This comparison needs "+str(reader/rel))
     if "bpy" in sys.modules:

@@ -16,10 +16,11 @@ python learning/simulate_webcam.py ../render-review/poly-dev ../render-review/po
 Use the same executable and weights for both passes. Pick new report names to keep earlier measurements. These commands create a new executable copy and CSVs for a repeat.
 
 ```powershell
-Copy-Item -LiteralPath out/Check.exe -Destination out/sensor-repeat.exe
-& .\out\sensor-repeat.exe poly out/shape.onnx out/token.onnx ../render-review/poly-dev out/sensor-repeat-before trays --refine=out/refine.onnx --guard=out/guard.onnx --production
-& .\out\sensor-repeat.exe poly out/shape.onnx out/token.onnx ../render-review/poly-sensor out/sensor-repeat-after trays --refine=out/refine.onnx --guard=out/guard.onnx --production
-python learning/summarize_predictions.py out/sensor-repeat-after
+New-Item -ItemType Directory -Force -Path out/evaluations/desktop | Out-Null
+Copy-Item -LiteralPath out/Check.exe -Destination out/evaluations/desktop/sensor-repeat.exe
+& .\out\evaluations\desktop\sensor-repeat.exe poly out/shape.onnx out/token.onnx ../render-review/poly-dev out/evaluations/desktop/sensor-repeat-before trays --refine=out/refine.onnx --guard=out/guard.onnx --production
+& .\out\evaluations\desktop\sensor-repeat.exe poly out/shape.onnx out/token.onnx ../render-review/poly-sensor out/evaluations/desktop/sensor-repeat-after trays --refine=out/refine.onnx --guard=out/guard.onnx --production
+python learning/summarize_predictions.py out/evaluations/desktop/sensor-repeat-after
 ```
 
 ## What changed
@@ -37,13 +38,13 @@ With NumPy 2.3.5 and Pillow 13.0.0, `--verify` reproduced every output byte. A s
 
 ## Released mixed reader
 
-On [the original](../out/poly/release-dev-rolls.csv), 55 of 72 rolls were exact. On [the sensor replay](../out/poly/release-sensor-rolls.csv), 43 were exact. Neither released a wrong total. Forty-three were exact in both versions, 12 only in the original and 17 in neither. The detector found all 252 dice in each run with no extra boxes. Correct accepted dice fell from 233 to 211. The d4 fell from 35 to 27 of 40 and d20 from 45 to 37 of 49. The [multi-frame replay](SEQUENCE.md) probes the separate issue of stationary decisions.
+On [the original](../out/evaluations/poly/release-dev-rolls.csv), 55 of 72 rolls were exact. On [the sensor replay](../out/evaluations/poly/release-sensor-rolls.csv), 43 were exact. Neither released a wrong total. Forty-three were exact in both versions, 12 only in the original and 17 in neither. The detector found all 252 dice in each run with no extra boxes. Correct accepted dice fell from 233 to 211. The d4 fell from 35 to 27 of 40 and d20 from 45 to 37 of 49. The [multi-frame replay](SEQUENCE.md) probes the separate issue of stationary decisions.
 
 ## Initial paired result
 
-These numbers record a specific development build. The old run omitted the guard and production flags and used `out/sensor-check.exe` and prefixes `out/sensor-before` and `out/sensor-after`. SHA-256 prefixes for the executable, shape, token and refinement models were `16EBCE033055`, `D04F49E97549`, `A2E85D6813F7` and `541EAB6836B0` respectively. Later models or threshold changes require rerunning both passes.
+These numbers record a specific development build. The old run omitted the guard and production flags and used `out/evaluations/desktop/sensor-check.exe` and prefixes `out/evaluations/desktop/sensor-before` and `out/evaluations/desktop/sensor-after`. SHA-256 prefixes for the executable, shape, token and refinement models were `16EBCE033055`, `D04F49E97549`, `A2E85D6813F7` and `541EAB6836B0` respectively. Later models or threshold changes require rerunning both passes.
 
-| Metric | [Original](../out/sensor-before-trays.csv) | [Degraded](../out/sensor-after-trays.csv) |
+| Metric | [Original](../out/evaluations/desktop/sensor-before-trays.csv) | [Degraded](../out/evaluations/desktop/sensor-after-trays.csv) |
 | --- | ---: | ---: |
 | Matched dice at IoU ≥ 0.5 | 252/252 | 252/252 |
 | Extra detections | 0 | 0 |
@@ -52,7 +53,7 @@ These numbers record a specific development build. The old run omitted the guard
 | Correct value with supplied type and mark box | 246/252 | 240/252 |
 | Accepted individual dice | 190/252 | 182/252 |
 | Wrong among accepted dice | 1/190 | 0/182 |
-| Exact rolls | [32/72](../out/sensor-before-rolls.csv) | [30/72](../out/sensor-after-rolls.csv) |
+| Exact rolls | [32/72](../out/evaluations/desktop/sensor-before-rolls.csv) | [30/72](../out/evaluations/desktop/sensor-after-rolls.csv) |
 | Wrong rolls among totals shown | 0/32 | 0/30 |
 | Rolls withheld | 40/72 | 42/72 |
 | Empty tests with false detections | 0/3 | 0/3 |

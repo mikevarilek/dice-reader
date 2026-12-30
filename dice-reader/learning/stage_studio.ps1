@@ -8,7 +8,7 @@ $files = foreach ($key in 'shape','token','guard','refine','face','apex','altern
         throw "Missing or invalid Studio weight selection for $key"
     }
     foreach ($extension in 'onnx','check') {
-        $source = Get-Item -LiteralPath "out\studio\$stem.$extension"
+        $source = Get-Item -LiteralPath "out\checkpoints\studio\$stem.$extension"
         $target = "out\$key.$extension"
         $hash = (Get-FileHash -LiteralPath $source.FullName).Hash
         if ((Test-Path -LiteralPath $target) -and (Get-FileHash -LiteralPath $target).Hash -ne $hash -and !$Replace) {

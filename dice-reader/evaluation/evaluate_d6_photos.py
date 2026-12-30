@@ -9,7 +9,7 @@ import json
 import subprocess
 import sys
 
-from evaluate_checkpoint import digest, ROOT, LAB, OUT
+from evaluate_checkpoint import digest, ROOT, LAB, OUT, CHECKPOINTS
 from audit_splits import photos
 sys.path.insert(0, str(ROOT / "learning"))
 from summarize_predictions import summary
@@ -20,17 +20,18 @@ def run():
     if selection["shape"]!="adapt/shape-all" or selection["token"]!="adapt/token-all":
         raise ValueError("This comparison requires the two all-data deployment copies.")
     for name,src in selection.items():
-        expected=digest(LAB/(src+".onnx"))
+        expected=digest(CHECKPOINTS/(src+".onnx"))
         if any(digest(folder/(name+".onnx"))!=expected for folder in (OUT,OUT/"DiceReader")):
             raise ValueError(f"Unexpected checkpoint for {name}")
-    folds=LAB/"adapt"
+    LAB.mkdir(parents=True,exist_ok=True)
+    folds=CHECKPOINTS/"adapt"
     target=folds/"release"
     control=LAB/"control-release"
     if target.exists() or control.with_suffix(".log").exists() or (LAB/"control-release-crops.csv").exists():
         raise FileExistsError("Archive previous evaluation output before starting a new comparison")
     helpers=[k for k in selection if k not in ("shape","token")]
     flags=["--production","--consensus"]
-    synthetic=[OUT/"Check.exe","poly",LAB/"shape-control.onnx",LAB/"token-control.onnx","real",control,
+    synthetic=[OUT/"Check.exe","poly",CHECKPOINTS/"shape-control.onnx",CHECKPOINTS/"token-control.onnx","real",control,
                *flags,*[f"--{k}=out/{k}.onnx" for k in helpers]]
     with control.with_suffix(".log").open("x") as log:
         subprocess.run(synthetic,check=True,stdout=log,stderr=subprocess.STDOUT)

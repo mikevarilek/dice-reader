@@ -31,7 +31,7 @@ def replay(archive,output):
     for name,source in SOURCES.items():
         folder=ROOT.parent / "render-review" / ("poly-"+source)
         tail="challenge" if name=="challenge" else "rolls"
-        expected=read_csv(ROOT / "out/poly" / f"release-{name}-{tail}.csv")
+        expected=read_csv(ROOT / "out/evaluations/poly" / f"release-{name}-{tail}.csv")
         rows=[json.loads(line) for line in (folder/"scenes.jsonl").read_text().splitlines()]
         dest=output/name
         dest.mkdir()
@@ -66,6 +66,6 @@ def replay(archive,output):
 if __name__=="__main__":
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output",type=Path,help="Fresh directory for extraction and JSON files")
-    parser.add_argument("--archive",type=Path,default=ROOT/"out/DiceReader-win-x64.zip")
+    parser.add_argument("--archive",type=Path,default=ROOT/"out/releases/DiceReader-win-x64.zip")
     args=parser.parse_args()
     replay(args.archive.resolve(),args.output.resolve())

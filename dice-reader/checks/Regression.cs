@@ -70,7 +70,7 @@ namespace Dice {
                 if(profile.Count<6) Expect(!profile.Predict(frame,d.Box).Accepted,"incomplete");
             }
             Expect(profile.Missing(6)==0 && profile.Undo().Missing(6)!=0,"undo");
-            string path="out/profile-test.json";
+            string path=Path.Combine(fixtureRoot,"profile-test.json");
             profile.Save(path);
             profile=Personal.Load(path);
             int got=0,errors=0;
@@ -94,7 +94,7 @@ namespace Dice {
             System.Windows.Forms.Application.EnableVisualStyles();
             SaveTests();
             using(var ui=new ReaderForm(Path.GetFullPath("out/DiceReader/marks.onnx"),
-                Path.GetFullPath("out/profile-fixture-"+Guid.NewGuid().ToString("N")))) {
+                Path.Combine(fixtureRoot,"profile"))) {
                 MixedDesktop(ui);
                 ui.Demo(false);
                 Expect(ui.DisplayedTotal==19,"desktop sample");

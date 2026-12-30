@@ -24,11 +24,24 @@ def require(ok,message):
 
 
 def verify_hashes():
-    for line in (PROJECT/"checks/release.sha256").read_text(encoding="ascii").splitlines():
-        expected,relative=line.split("  ",1)
-        digest=sha256((PROJECT/relative).read_bytes()).hexdigest()
-        require(digest==expected,f"Changed release file: {relative}")
-    print("Recorded release hashes match")
+    def catalog(name):
+        lines=(PROJECT/"checks"/name).read_text(encoding="ascii").splitlines()
+        return {path:digest for digest,path in (line.split("  ",1) for line in lines)}
+
+    # Only test harness sources can differ from the published catalog.
+    frozen=catalog("release.sha256")
+    runner=catalog("runner.sha256")
+    checks={f"checks/{p.name}" for p in (PROJECT/"checks").glob("*.cs")}
+    require(checks=={f for f in frozen if f.startswith("checks/") and f.endswith(".cs")},
+            "Checker source inventory changed")
+    require(runner.keys()<=checks,"Only checker sources may have revised digests")
+    for relative,expected in frozen.items():
+        path=PROJECT/relative
+        if relative=="out/DiceReader-Studio-win-x64.zip":
+            path=OUT/"releases"/path.name
+        digest=sha256(path.read_bytes()).hexdigest()
+        require(digest==runner.get(relative,expected),f"Changed file: {relative}")
+    print(f"Frozen package, desktop and inputs match. Verified {len(runner)} updated test sources separately.")
 
 
 def record(path,output):
@@ -49,6 +62,7 @@ def pack(path):
         raise ValueError(f"Build first. Missing {missing}")
     # The output directory can also contain tests, local photos and profiles.
     # Include only known shipping files even when a build folder has been reused.
+    path.parent.mkdir(parents=True,exist_ok=True)
     with ZipFile(path,"x",compression=ZIP_DEFLATED) as z:
         for name in ASSETS:
             z.write(APP/name,"DiceReader/"+name)
@@ -120,6 +134,6 @@ if __name__=="__main__":
         pack(args.pack)
     else:
         verify_hashes()
-    check(args.pack or OUT/"DiceReader-Studio-win-x64.zip")
+    check(args.pack or OUT/"releases/DiceReader-Studio-win-x64.zip")
     if args.record:
         record(args.pack,args.record)

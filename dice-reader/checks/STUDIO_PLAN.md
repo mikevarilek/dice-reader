@@ -1,6 +1,6 @@
 # Studio evaluation protocol
 
-The first preview is the archived Windows ZIP in out/studio/baseline. The candidate is the Studio Windows ZIP. The detector, default parameters, component models, local agreement and abstention logic are frozen together. Release hashes identify the evaluated versions. Preserve all cases on either side, including failures. The published comparisons become regression inputs after the first reading.
+Compare the [first Windows preview](../out/releases/DiceReader-win-x64.zip) with [Studio](../out/releases/DiceReader-Studio-win-x64.zip). The detector, default parameters, component models, local agreement and abstention logic are frozen together. Release hashes identify the evaluated versions. Preserve all cases on either side, including failures. The published comparisons become regression inputs after the first reading.
 
 ## Inputs reserved before scoring
 

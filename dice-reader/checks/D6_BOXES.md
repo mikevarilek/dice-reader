@@ -70,7 +70,7 @@ Run from the workspace root with Python, NumPy and Pillow. These CPU checks ran 
 
 ```powershell
 python dice-reader/evaluation/validate_d6_boxes.py
-python dice-reader/evaluation/validate_d6_boxes.py --batch render-review/poly-train --batch render-review/poly-variants
+python dice-reader/evaluation/validate_d6_boxes.py --batch render-review/datasets/poly-train --batch render-review/datasets/poly-variants
 python dice-reader/evaluation/validate_d6_boxes.py --gallery render-review/d6-boxes/gallery.html
 ```
 

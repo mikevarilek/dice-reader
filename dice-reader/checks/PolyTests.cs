@@ -124,7 +124,8 @@ namespace Dice {
             Parity(args[1],16,2,48,10);
             Parity(args[2],32,1,32,26);
             if(args.Length==3)return;
-            string folder=args[3],prefix=args.Length>4?args[4]:"out/poly/eval";
+            string folder=args[3],prefix=args.Length>4?args[4]:"out/evaluations/poly/eval";
+            if(args.Length==4)Directory.CreateDirectory("out/evaluations/poly");
             var json=new JavaScriptSerializer();
             bool real=folder=="real";
             if(real)folder="../dice-image-set/real-images/d6";

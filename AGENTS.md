@@ -1,12 +1,16 @@
 # Working on the offline dice reader
 
-This workspace contains the Windows reader, Blender renderer, camera photo tools and render reviews. Read [README.md](README.md), [the investigation](dice-reader/INVESTIGATION.md) and the relevant project's STATUS.md first. Files in history/ are archived text. Older design notes describe proposals. Check the source and available artifacts before repeating their claims.
+This workspace contains the Windows reader, Blender renderer, camera photo tools and render reviews. Read [README.md](README.md), [the investigation](dice-reader/INVESTIGATION.md) and the relevant project's STATUS.md first. Older design notes describe proposals. Check the source and available artifacts before repeating their claims.
 
 ## Repository layout
 
 Use [the checkout guide](DEVELOPMENT.md) and run `python tools/check_workspace.py --git` before staging. Keep generated media out of source folders. Leave the published release manifest and byte-sensitive inputs intact when reorganizing tools. Check a fresh export with the recorded ZIP when changing packaging or Git attributes. Never use a blanket clean of ignored paths in this workspace. Some contain the only copies of local data.
 
-Blender scripts belong in `blender-dice/renderer/`, independent checks in `validation/` and viewer builders in `galleries/`. Write batches to `render-review/`. Under `dice-reader/`, put C# regressions in `checks/`, training scripts in `learning/`, replay and comparison tools in `evaluation/` and Windows packaging in `release/`. Reserve `out/` for local results. Keep archived tools in each project's `legacy/` directory.
+Blender scripts belong in `blender-dice/renderer/`, independent checks in `validation/` and viewer builders in `galleries/`. Write training batches to `render-review/datasets/` and development, test and demo batches to `render-review/`. Under `dice-reader/`, put C# regressions in `checks/`, training scripts in `learning/`, replay and comparison tools in `evaluation/` and Windows packaging in `release/`. Put packed arrays in `out/cache/`, learned weights in `out/checkpoints/`, reports in `out/evaluations/` and shipping ZIPs in `out/releases/`. The build stages models directly under `out/`. Use `.local/retired/` for superseded reader experiments and release records with a recovery inventory. Keep the previous project in its separate repository.
+
+Use the production plan in `learning/run_training.py` for shipping weights. Pass `--workflow evaluation` for the photo controls and held-out folds or `--workflow experiments` for superseded guard runs. Keep fold predictions beside their checkpoints. Published commands inside old logs retain their original paths.
+
+Run temporary profile, save and recovery checks inside `RunIsolated`. Preserve report images outside the scratch directory. The Studio ZIP, application sources and original catalog remain frozen. Review checker changes separately against `checks/runner.sha256` and verify the package after rebuilding the checks.
 
 ## Product and workflow
 
@@ -18,7 +22,7 @@ Blender scripts belong in `blender-dice/renderer/`, independent checks in `valid
 
 ## Mixed dice workflow
 
-- [Polyhedral capture](blender-dice/renderer/render_polyhedra.py) and the [Blender panel](blender-dice/renderer/dice_panel.py) share [geometry](blender-dice/renderer/polyhedra.py). Preserve the original Blender project and scripts as historical evidence. Use a factory-startup scene, a new output directory and a nonzero Python exit code for batch jobs. Wait for settings.json before packing data.
+- [Polyhedral capture](blender-dice/renderer/render_polyhedra.py) and the [Blender panel](blender-dice/renderer/dice_panel.py) share [geometry](blender-dice/renderer/polyhedra.py). Use a factory-startup scene, a new output directory and a nonzero Python exit code for batch jobs. Wait for settings.json before packing data.
 - Check all 60 results with [the pure geometry tests](blender-dice/validation/test_polyhedra.py) and the [finished mesh and pixel audit](render-review/POLY_AUDIT.md). A normal or a projected polygon alone cannot tell whether the paint is visible past a bevel. Run the Blender panel probe when touching the authoring workflow.
 - The mixed reader predicts type and mark location, refines that location and compares several readings of the print. Check the d4 apex, size-dependent branch, 6/9 rules and disagreement handling in [FaceReader.cs](dice-reader/desktop/FaceReader.cs). Keep the center sampling, angular transforms, contrast channels, token indices and d10 zero mapping aligned between [training](dice-reader/learning/poly_data.py) and [inference](dice-reader/desktop/PolyReader.cs). Recheck exported logits against the matching .check files.
 - Use [Studio capture](blender-dice/STUDIO_CAPTURE.md), [training](dice-reader/learning/STUDIO_TRAINING.md), [evaluation protocol](dice-reader/checks/STUDIO_PLAN.md) and [current results](dice-reader/STUDIO.md). The older run_baseline_pipeline.py covers earlier inputs only. Distinguish full rolls with an empty tray and supplied count from single-die photos with a supplied box. Keep synthetic sensor replays paired with their source rolls. Record shape, location and reading failures separately.
@@ -27,7 +31,7 @@ Blender scripts belong in `blender-dice/renderer/`, independent checks in `valid
 
 ## Desktop reader checks
 
-The current reader lives in dice-reader/desktop. Preserve the original Python reader as historical evidence. Use the [Studio instructions](dice-reader/STUDIO.md) to build and run out/Check.exe test. The [older d6-only experiments](dice-reader/RESULTS.md) use a separate set of checkpoints and splits. Keep all twelve models, samples, RollLab, QUICKSTART.txt and executable together. Eleven models serve mixed mode. marks.onnx serves the separate cube reader. Run release/verify_release.py to verify the frozen package or use its --pack option for a new archive. Never include captures or calibration files. Test the packaged demo after extraction. Check a changed expected count, motion, stale input, an incorrect first read and an explicit reroll before trusting changes to burst handling.
+The current reader lives in dice-reader/desktop. Use the [Studio instructions](dice-reader/STUDIO.md) to build and run out/Check.exe test. The [older d6-only experiments](dice-reader/RESULTS.md) use a separate set of checkpoints and splits. Keep all twelve models, samples, RollLab, QUICKSTART.txt and executable together. Eleven models serve mixed mode. marks.onnx serves the separate cube reader. Run release/verify_release.py to verify the frozen package or use its --pack option for a new archive. Never include captures or calibration files. Test the packaged demo after extraction. Check a changed expected count, motion, stale input, an incorrect first read and an explicit reroll before trusting changes to burst handling.
 
 Evaluate real crops with their held-out group models. The bundled marks.onnx, shape.onnx and token.onnx used all 240 development photos. Never use them to claim held-out accuracy on those images. Report the supplied count and known die type, raw predictions, coverage, errors among accepted reads and independent whole-roll results. Keep personal calibration distinct from automatic type detection. Treat saved predictions as unverified until someone labels the roll.
 
@@ -64,7 +68,7 @@ The first command inventories files recognized by the label builder. The second 
 
 ## Local hazards
 
-The label builder rewrites its output without `--dry-run`. The legacy Blender geometry script's registration fallback can delete scene objects. Use scratch scenes and explicit output directories. See the project READMEs for details.
+The label builder rewrites its output without `--dry-run`. Use scratch scenes and explicit output directories. See the project READMEs for details.
 
 **Numbered d6 training batches.** Use [Blender capture](render-review/CYCLES.md) in background factory mode with a fresh output folder. Run [the validator](blender-dice/validation/validate_d6.py) and [the gallery builder](blender-dice/galleries/build_d6_gallery.py) against the batch and inspect overlays. The mask stores per-die IDs for projected top paint before blur and glare. Keep synthetic batches out of real evaluation. Do not infer real tray accuracy from the transfer probe on pre-cropped dice. Compare real-only and mixed training with identical real folds, and match example counts when comparing renderers.
 

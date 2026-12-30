@@ -1,6 +1,8 @@
 # Render review · 2026-12-30
 
-The former Godot pilot is archived. Its original measurements remain in [the review](README.md#earlier-godot-d6-experiment). The current renderer uses [shared tabletop textures](../assets/surfaces/README.md).
+Training-only batches live under `datasets/`. The Studio and baseline split audits passed after relocation. Superseded height, sensor, guard, lab and Cycles pilots are in the [local archive](../DEVELOPMENT.md#retired-material).
+
+The current renderer uses [shared tabletop textures](../assets/surfaces/README.md).
 
 The collection stays at its original path. Validation and gallery sources moved to the [generator](../blender-dice/README.md) and [reader evaluation tools](../dice-reader/evaluation/). The stored checker and package results still agree for 771 frames and 3,417 labeled dice.
 
@@ -8,6 +10,6 @@ The collection stays at its original path. Validation and gallery sources moved 
 
 Studio is the current workflow. The [automatic results](../dice-reader/STUDIO.md) and [artwork validation](../blender-dice/STATUS.md) answer different questions. Both Windows ZIPs ran on the same 683 inputs across the four reserved and paired groups, including empty controls. Every outcome appeared on at least one completely correct mixed original. The new reader still got one 12-die roll and one simulated camera roll wrong. The separate [angle study](../blender-dice/ANGLE.md) shows side-face errors and widespread withheld readings far from overhead. Marbled print, keycaps, close placement and small numbers remain difficult.
 
-The offline viewers depend on local image folders. They retain held and wrong results. The [portable sample pack](../dice-reader/out/TabletopTrials/Start.html) is independent of those folders. The real-photo page links the reviewed development photos locally. Only numbered d6 examples have real counterparts in this workspace.
+The offline viewers depend on local image folders. They retain held and wrong results. The [portable sample pack](../dice-reader/out/releases/TabletopTrials/Start.html) is independent of those folders. The real-photo page links the reviewed development photos locally. Only numbered d6 examples have real counterparts in this workspace.
 
 The next step is independently labeled physical capture with boxes, scores, sessions and true empty trials. Do not count camera, layout, material or resolution variations of a roll as independent evidence. Keep demo, training, development and reserved data separate. The first [six-shape audit](POLY_AUDIT.md), [previous Windows comparison](reader-results.html) and [older d6 experiments](CYCLES.md) remain for reference.

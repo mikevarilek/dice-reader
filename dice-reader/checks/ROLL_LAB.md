@@ -90,7 +90,7 @@ The boxes come from the authored silhouettes and scoring marks transformed with 
 The [recorded results](../STUDIO.md#actual-roll-lab-code-on-the-development-pc) use a separate [script](../evaluation/benchmark_roll_lab.ps1) that loads the frozen Windows assembly and its model files, checks the package digests and calls the same scene composition and reading methods. This developer test changes no application files. It requires Windows PowerShell and the original release tree. Use a fresh CSV path from dice-reader.
 
 ~~~powershell
-powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\evaluation\benchmark_roll_lab.ps1 -Rolls 240 -Seed 642193 -Output out/studio/practice-next.csv
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\evaluation\benchmark_roll_lab.ps1 -Rolls 240 -Seed 642193 -Output out/evaluations/studio/practice-next.csv
 ~~~
 
-The [reference CSV](../out/studio/practice.csv) records one line for each of six paired views of each roll. A correct sum with a different type is still a failure. Two such errors occur on Light shift. Use separate full frames, such as the [custom Blender requests](../../blender-dice/CUSTOM_ROLLS.md), to test new artwork and viewpoints.
+The [reference CSV](../out/evaluations/studio/practice.csv) records one line for each of six paired views of each roll. A correct sum with a different type is still a failure. Two such errors occur on Light shift. Use separate full frames, such as the [custom Blender requests](../../blender-dice/CUSTOM_ROLLS.md), to test new artwork and viewpoints.

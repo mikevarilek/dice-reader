@@ -48,7 +48,7 @@ All mesh projections passed in these three batches. This pass checked the photog
 | poly-variants, revised | train 81472 | 4,320 + 168 | 4,891/4,896 | 206/206 | 921/921 |
 | poly-variants2, revised | train 42013 | 3,240 + 126 | 3,662/3,672 | 178/178 | 725/726 |
 
-The original and revised sets differ in more than engraving depth. The revised pilot and the first revised training batch reuse a seed and some poses. Do not pool them as independent evidence. Most disagreements in the revised batches were near specular reflections or very soft focus. See the [saturated ruby d20](poly-variants/crops/slate_ruby_d20_002_02.png) and [blurred ivory d4](poly-variants2/crops/slate_ivory_d4_001_03.png). An annotation can be physically accurate while the observed value is unreadable. Only an actual camera evaluation can measure the reader's risk in these cases.
+The original and revised sets differ in more than engraving depth. The revised pilot and the first revised training batch reuse a seed and some poses. Do not pool them as independent evidence. Most disagreements in the revised batches were near specular reflections or very soft focus. See the [saturated ruby d20](datasets/poly-variants/crops/slate_ruby_d20_002_02.png) and [blurred ivory d4](datasets/poly-variants2/crops/slate_ivory_d4_001_03.png). An annotation can be physically accurate while the observed value is unreadable. Only an actual camera evaluation can measure the reader's risk in these cases.
 
 ### Calibrated styles
 
@@ -115,7 +115,7 @@ Changes in the scrambled set occurred only on d8, d12 and d20, at 107, 270 and 6
 
 The first seven rows include 21 empty references compared with themselves. The last row uses four additional empty frames compared to the original d6 backgrounds. Neither detector returned any extra box on these 25 controls. The calibrated pilot and two d6 replay frames still had a second fragment with too little overlap to join confidently. In the live stability replay the previous three boxes around the red close crop became one, but the original d6 classifier still withheld its value. With the revised detector the five-die replay held 19 after three analyses. Preview creation, desktop, camera and recognition costs are excluded from the detector timings. These CPU measurements were made during other development activity and can vary with load.
 
-Run the detection test from `dice-reader` after the normal check build. A separate check executable was used locally to avoid concurrent writes to the user package. The [previous detection method](../dice-reader/out/audit/previous-detection.cs.txt) and per-frame baseline CSVs remain in the local audit output directory.
+Run the detection test from `dice-reader` after the normal check build. A separate check executable was used locally to avoid concurrent writes to the user package. The [previous detection method](../dice-reader/out/evaluations/desktop/audit/previous-detection.cs.txt) and per-frame baseline CSVs remain in the local audit output directory.
 
 ```powershell
 $folders = "poly-dev","poly-variants","poly-variants2","poly-pilot/calibrated","poly-cal","poly-cal-dev","numbered-d6"
@@ -175,10 +175,10 @@ For historical pilots, use the matching cached mesh sidecars and add `--wall` to
 python blender-dice/validation/audit_pixels.py render-review/poly-pilot/proof "$check/ivory" --rays --wall --proof
 python blender-dice/validation/audit_pixels.py render-review/poly-pilot/multi "$check/multi" --rays --wall
 python blender-dice/validation/audit_pixels.py render-review/poly-dev "$check/multi" --wall
-python blender-dice/validation/audit_pixels.py render-review/poly-variants "$check/diverse"
+python blender-dice/validation/audit_pixels.py render-review/datasets/poly-variants "$check/diverse"
 & $blender --background --factory-startup --python-exit-code 1 --python blender-dice/validation/audit_meshes.py -- --variant 42013 --output "$check/div42013"
-python blender-dice/validation/audit_pixels.py render-review/poly-variants2 "$check/div42013"
-python blender-dice/validation/audit_pixels.py render-review/poly-cal "$check/cal53147"
+python blender-dice/validation/audit_pixels.py render-review/datasets/poly-variants2 "$check/div42013"
+python blender-dice/validation/audit_pixels.py render-review/datasets/poly-cal "$check/cal53147"
 & $blender --background --factory-startup --python-exit-code 1 --python blender-dice/validation/audit_meshes.py -- --calibrated --variant 7804 --batch render-review/poly-cal-dev --output "$check/cal7804"
 python blender-dice/validation/audit_fonts.py "$check/cal7804"
 python blender-dice/validation/audit_pixels.py render-review/poly-cal-dev "$check/cal7804" --rays

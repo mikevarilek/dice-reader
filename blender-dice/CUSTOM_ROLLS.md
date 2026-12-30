@@ -2,7 +2,7 @@
 
 [Compare two Windows builds on 16 mixed rolls](../render-review/studio-custom/readings.html) · [Same roll at native 720p, 1080p and 4K](../render-review/studio-native.html) · [Change the veins on a marbled die](../render-review/studio-marble.html)
 
-The [Windows app](../dice-reader/README.md) includes **Roll lab** for immediate local trials without Blender. For a portable set of 24 full 3D scenes, [extract the example pack](../dice-reader/out/DiceReader-Tabletop-Trials.zip) and open Start.html. The developer workflow here renders new physical arrangements. A separate Blender render is required for every view.
+The [Windows app](../dice-reader/README.md) includes **Roll lab** for immediate local trials without Blender. For a portable set of 24 full 3D scenes, [extract the example pack](../dice-reader/out/releases/DiceReader-Tabletop-Trials.zip) and open Start.html. The developer workflow here renders new physical arrangements. A separate Blender render is required for every view.
 
 ![Twelve freshly rendered dice with repeat types on felt](../render-review/studio-custom/trays/fc2aab1da4e0_roll_0003.png)
 
@@ -26,7 +26,7 @@ python blender-dice/validation/test_custom_rolls.py
 
 ## Make an offline comparison
 
-Use [the same Blender and font setup as Studio](STUDIO_CAPTURE.md#start-with-a-small-inspection), with the source workspace and both Windows releases. The launcher looks for BLENDER_EXE, then Blender on PATH, then Blender 5.0 under Program Files. Use a new destination every time. The generator refuses an existing output folder or a saved Blender scene. It runs with factory startup. This workflow needs the two existing Windows ZIPs in dice-reader/out and dice-reader/out/studio/baseline. It performs no download or training.
+Use [the same Blender and font setup as Studio](STUDIO_CAPTURE.md#start-with-a-small-inspection), with the source workspace and both Windows releases. The launcher looks for BLENDER_EXE, then Blender on PATH, then Blender 5.0 under Program Files. Use a new destination every time. The generator refuses an existing output folder or a saved Blender scene. It runs with factory startup. This workflow needs the two existing Windows ZIPs in dice-reader/out and dice-reader/out/evaluations/studio/baseline. It performs no download or training.
 
 ~~~powershell
 python blender-dice/renderer/render_custom_rolls.py --read --out render-review/my-first-rolls --seed 812 --dice "2d20 + d8=7 + d10=0" --dice "d4=4 + d6=6 + d8 + d10 + d12=12 + d20" --repeat 2 --styles lagoon,shell --tray flannel

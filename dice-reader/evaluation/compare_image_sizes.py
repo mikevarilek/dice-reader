@@ -20,7 +20,7 @@ from evaluate_checkpoint import RENDER, ROOT, LAB
 
 OUT=LAB/"sizes"
 PLATES=RENDER/"studio-sizes"
-PACKAGE=ROOT/"out/DiceReader-Studio-win-x64.zip"
+PACKAGE=ROOT/"out/releases/DiceReader-Studio-win-x64.zip"
 LEVELS=(960,720,480,360,240)
 
 

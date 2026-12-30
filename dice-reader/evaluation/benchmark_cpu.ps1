@@ -1,7 +1,7 @@
 # Compare the live callback and repeated tray inference on the same CPU.
 # Start in a separate Windows PowerShell process. No system setting is changed.
 param(
-    [string]$Output = "out/studio/cpu",
+    [string]$Output = "out/evaluations/studio/cpu",
     [int[]]$Masks = @(65535,85,5,1),
     [switch]$LiveOnly
 )
@@ -11,8 +11,8 @@ Set-Location (Split-Path -Parent $PSScriptRoot)
 if (Test-Path -LiteralPath $Output) { throw 'Choose a fresh output directory' }
 $hostProcess = [System.Diagnostics.Process]::GetCurrentProcess()
 $original = $hostProcess.ProcessorAffinity
-$checker = (Resolve-Path "out/studio/release/weights/Check.exe").Path
-$snapshot = Get-Content -Raw "out/studio/release/weights.json" | ConvertFrom-Json
+$checker = (Resolve-Path "out/evaluations/studio/release/weights/Check.exe").Path
+$snapshot = Get-Content -Raw "out/evaluations/studio/release/weights.json" | ConvertFrom-Json
 if ((Get-FileHash -LiteralPath $checker).Hash -ne $snapshot.files.'Check.exe') { throw "Checker changed" }
 foreach ($record in (Get-Content checks/release.sha256)) {
     $hash,$file = $record -split "  ",2

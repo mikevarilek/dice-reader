@@ -25,14 +25,14 @@ The single-frame check returned the expected total in all 12 measured attempts p
 
 The live check compares full layouts and the expected totals of 40 and 80. A long callback can be mistaken for a stale camera stream. The existing protection discards an unfinished decision across a gap longer than 800 ms. On the two-processor limit the longest observed gaps were already 779 ms and 775 ms. In a separate [contention check](StudioLive/README.md) sustained gaps prevented the reader from locking. A stable decision is separate from an accurate one.
 
-The [original measurements](../out/studio/cpu/) are per-process logs. The first script captured the checker output, but its parent PowerShell process failed to retain the exit code after the child ended. The current script caches the handle, checks the exit code explicitly and records a four-minute limit per child. Read the actual result and timeout lines in the logs. Timing varies with background load, scheduling and processor speed.
+The [original measurements](../out/evaluations/studio/cpu/) are per-process logs. The first script captured the checker output, but its parent PowerShell process failed to retain the exit code after the child ended. The current script caches the handle, checks the exit code explicitly and records a four-minute limit per child. Read the actual result and timeout lines in the logs. Timing varies with background load, scheduling and processor speed.
 
-A [second live run](../out/studio/cpu-live.log) confirmed the result with exit codes. On 16, four and two logical processors the checker exited successfully. It locked the six-die roll in 1.35, 3.47 and 8.51 seconds respectively and the twelve-die roll in 2.33, 7.73 and 15.48 seconds. On one logical processor it exited with code 1 after 30.54 seconds. The longest polling gap was 1.47 seconds. Both single-processor runs failed on six dice, so neither reached twelve.
+A [second live run](../out/evaluations/studio/cpu-live.log) confirmed the result with exit codes. On 16, four and two logical processors the checker exited successfully. It locked the six-die roll in 1.35, 3.47 and 8.51 seconds respectively and the twelve-die roll in 2.33, 7.73 and 15.48 seconds. On one logical processor it exited with code 1 after 30.54 seconds. The longest polling gap was 1.47 seconds. Both single-processor runs failed on six dice, so neither reached twelve.
 
 ## Reproduction
 
 From dice-reader use 64-bit Windows PowerShell. Choose a new directory for each run. The following assumes the masks above are available. Use -LiveOnly to skip the resolution benchmark. To test a different mask, supply -Masks in a PowerShell session. The original affinity is restored even if the command fails.
 
 ~~~powershell
-powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\evaluation\benchmark_cpu.ps1 -Output out/studio/cpu-new
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\evaluation\benchmark_cpu.ps1 -Output out/evaluations/studio/cpu-new
 ~~~

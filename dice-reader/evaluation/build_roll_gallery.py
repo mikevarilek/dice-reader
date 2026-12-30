@@ -1,8 +1,8 @@
 """Build a local, read-only before/after gallery from replay_releases.py results.
 
 Run in dice-reader after replaying each ZIP into separate before and after folders.
-    python evaluation/build_roll_gallery.py out/studio/deployed
-    python evaluation/build_roll_gallery.py out/comparison --set dev=../render-review/studio-dev
+    python evaluation/build_roll_gallery.py out/evaluations/studio/deployed
+    python evaluation/build_roll_gallery.py out/evaluations/comparison --set dev=../render-review/studio-dev
 
 No inference or network. Keep the original render folders next to the resulting
 HTML. The page embeds the labels and both sets of decisions, linking to the PNGs.

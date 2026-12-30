@@ -12,7 +12,7 @@ namespace Dice {
         // speed and contention. Only the packaged synthetic demo is loaded.
         static void LiveReplay() {
             Application.EnableVisualStyles();
-            string local=Path.GetFullPath("out/live-fixture-"+Guid.NewGuid().ToString("N"));
+            string local=Path.Combine(fixtureRoot,"live");
             using(var ui=new ReaderForm(Path.GetFullPath("out/DiceReader/marks.onnx"),local)) {
                 ui.StartPosition=FormStartPosition.Manual;
                 ui.Location=new Point(-10000,-10000);
@@ -251,7 +251,7 @@ namespace Dice {
             Expect(ui.Locked && ui.DisplayedTotal==19,"locked frame is independent of camera timing");
             using(var bmp=new Bitmap(ui.Width,ui.Height)) {
                 ui.DrawToBitmap(bmp,new Rectangle(Point.Empty,bmp.Size));
-                bmp.Save("out/held-result.png",ImageFormat.Png);
+                bmp.Save("out/evaluations/desktop/held-result.png",ImageFormat.Png);
             }
             retry.PerformClick();
             Expect(ui.DisplayedTotal==null && !retry.Visible && !ui.Locked,"desktop retry clears result");

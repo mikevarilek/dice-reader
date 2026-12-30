@@ -19,7 +19,7 @@ namespace Dice {
             var rows=File.ReadLines(folder+"/scenes.jsonl").Select(line=>json.Deserialize<Scene>(line)).ToArray();
             int dice=0,found=0,extra=0,exact=0,attempts=0,acceptedRolls=0,empty=0,emptyFalse=0,wrongRolls=0;
             using(var net=Open("out/marks.onnx"))
-            using(var csv=new StreamWriter(folder=="out/replay"?"out/fresh.csv":"out/scenes.csv")) {
+            using(var csv=new StreamWriter(folder=="out/replay"?"out/evaluations/desktop/fresh.csv":"out/evaluations/desktop/scenes.csv")) {
                 Reset();
                 var model=new Numerals(net);
                 csv.WriteLine("file,expected,detected,matches,correct,accepted,exact,problem,guesses");

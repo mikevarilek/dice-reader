@@ -11,9 +11,9 @@ from replay_releases import require
 
 SOURCE = ROOT.parent / "dice-image-set/real-images/d6"
 INPUTS = [
-    "poly/adapt3/release/combined-crops.csv",
-    "studio/control-release-crops.csv",
-    "studio/adapt/release/combined-crops.csv"
+    "checkpoints/poly/adapt3/release/combined-crops.csv",
+    "evaluations/studio/control-release-crops.csv",
+    "checkpoints/studio/adapt/release/combined-crops.csv"
 ]
 
 

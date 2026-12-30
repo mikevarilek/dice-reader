@@ -114,7 +114,8 @@ def examples():
     for label,title,desc,batch,file in ROLLS:
         trays.append(dict(label=label,title=title,description=desc,items=[want(batch,file,"scenes")]))
     for (group,kind),requested in wanted.items():
-        folder=REVIEW/("studio-"+group)
+        base=REVIEW/"datasets" if group.startswith("train-") or group=="guard-train" else REVIEW
+        folder=base/("studio-"+group)
         with (folder/(kind+".jsonl")).open(encoding="utf8") as src:
             for line in src:
                 row=json.loads(line)

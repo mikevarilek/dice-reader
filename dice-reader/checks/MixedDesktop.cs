@@ -66,7 +66,7 @@ namespace Dice {
                 try {
                     using(var bmp=new Bitmap(form.Width,form.Height)) {
                         form.DrawToBitmap(bmp,new Rectangle(Point.Empty,bmp.Size));
-                        bmp.Save("out/labels-preview.png",ImageFormat.Png);
+                        bmp.Save("out/evaluations/desktop/labels-preview.png",ImageFormat.Png);
                     }
                     form.Controls.OfType<TextBox>().Single(t=>t.Multiline).Text="Replay example";
                     form.Controls.OfType<Button>().Single(b=>b.Text=="Save labels").PerformClick();
@@ -107,12 +107,12 @@ namespace Dice {
                 "printed zero in the demo scores ten");
             using(var bmp=new Bitmap(ui.Width,ui.Height)) {
                 ui.DrawToBitmap(bmp,new Rectangle(Point.Empty,bmp.Size));
-                bmp.Save("out/review-preview.png",ImageFormat.Png);
+                bmp.Save("out/evaluations/desktop/review-preview.png",ImageFormat.Png);
             }
             ui.ReplayPhoto(sample,boxes);
             Expect(ui.DisplayedTotal==40 && !ui.Locked,"drawn boxes use the same CPU reader");
             Expect(ui.ToggleTeaching() && ui.DisplayedTotal==40,"personal panel and return to mixed");
-            var folder=Directory.CreateDirectory("out/review-"+Guid.NewGuid().ToString("N")).FullName;
+            var folder=Directory.CreateDirectory(Path.Combine(fixtureRoot,"review")).FullName;
             ui.ReplayReview(sample,boxes[0],folder);
             var labels=new JavaScriptSerializer().Deserialize<ReviewLabels>(File.ReadAllText(Path.Combine(folder,"annotation.json")));
             Expect(labels.dice.Length==0 && !labels.empty && labels.actual=="Replay example",

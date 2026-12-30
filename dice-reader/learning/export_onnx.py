@@ -40,7 +40,7 @@ def node(op, inputs, output, **attrs):
     return fields(1,inputs)+field(2,output)+field(4,op)+fields(5,attributes)
 
 
-def export(path):
+def export(path,output_dir=None):
     weights = np.load(path,allow_pickle=False)
     layers, tensors = [], []
     source = "patches"
@@ -56,6 +56,9 @@ def export(path):
     graph = (fields(1,layers)+field(2,"marks")+fields(5,tensors)
              +field(11,info("patches",[64,1,24,24]))+field(12,info("logits",[64,7,1,1])))
     model=field(1,7)+field(2,"DiceReader")+field(7,graph)+field(8,field(2,11))
+    if output_dir is not None:
+        output_dir.mkdir(parents=True,exist_ok=True)
+        path=output_dir/path.name
     path.with_suffix(".onnx").write_bytes(model)
     with path.with_suffix(".check").open("wb") as f:
         for key in ["inputs","expected"]:
@@ -65,6 +68,7 @@ def export(path):
 if __name__ == "__main__":
     cli=argparse.ArgumentParser()
     cli.add_argument("path",type=Path)
+    cli.add_argument("--output-dir",type=Path,help="Stage exported model pairs in this directory")
     args=cli.parse_args()
     for src in (args.path.glob("*.npz") if args.path.is_dir() else [args.path]):
-        export(src)
+        export(src,args.output_dir)
