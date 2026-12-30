@@ -85,6 +85,9 @@ def main():
     parser.add_argument("--photo",nargs=10,metavar=("PATH","TEXT","X","Y","W","H","MX","MY","MW","MH"),
                         action="append",default=[])
     parser.add_argument("--ink-sample", help="Observed ink RRGGBB for matching under glare, independent of the rendered pigment")
+    parser.add_argument("--face-guide", type=Path, help="Upright cube corners and trim paths by face")
+    parser.add_argument("--photo-root", type=Path, help="Folder containing the guide's development photos")
+    parser.add_argument("--outline", type=float, default=0, help="Dark edge width as a fraction of printed height")
     parser.add_argument("--pattern",choices=PATTERNS,default="solid")
     parser.add_argument("--cue",choices=("none","line","dot"),default="line")
     for key in ("font","primary","secondary","pigment","wall"):
@@ -126,6 +129,13 @@ def main():
             style[key]=getattr(args,key)
     if args.pattern=="solid":
         style["secondary"]=style["primary"]
+    if args.outline:
+        style["outline"] = args.outline
+    if bool(args.face_guide) != bool(args.photo_root):
+        parser.error("Use --face-guide and --photo-root together")
+    if args.face_guide:
+        from face_finish import fit_faces
+        style["cube_detail"] = fit_faces(args.face_guide, args.photo_root, style)
     args.out.parent.mkdir(parents=True,exist_ok=True)
     with args.out.open("x",encoding="utf8") as f:
         json.dump(style,f,indent=2)
@@ -135,7 +145,9 @@ def main():
         args.out.unlink()
         raise
     print("Closest fonts:",", ".join(fonts[:3]))
-    print(json.dumps(style,indent=2))
+    print(json.dumps({k: v for k, v in style.items() if k != "cube_detail"}, indent=2))
+    if "cube_detail" in style:
+        print("Measured cube faces:", ", ".join(style["cube_detail"]["faces"]))
 
 
 if __name__=="__main__":

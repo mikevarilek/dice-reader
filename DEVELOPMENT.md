@@ -27,7 +27,7 @@ Copy-Item -LiteralPath .\skills\match-dice -Destination $destination -Recurse
 
 ## Build Capture
 
-Use the [Capture build](README.md#build-from-git) for keyboard snapshots and labels. Pass `--studio PATH` to use the original ZIP outside the checkout. Omit `--pack` to build and run the checks without creating an archive. The compiler combines `dice-reader/desktop/` with `dice-reader/capture/`. The checks run under `RunIsolated`. Screenshots and test binaries go to `dice-reader/out/evaluations/capture/`.
+Use the [Capture build](README.md#build-from-git) for keyboard snapshots and labels. Pass `--studio PATH` to use the original ZIP outside the checkout. The default build produces [DiceReader.exe](dice-reader/out/capture/DiceReader/DiceReader.exe) and runs its checks. Use `--pack` only to create and test a distribution archive. The compiler combines `dice-reader/desktop/` with `dice-reader/capture/`. The checks run under `RunIsolated`. Screenshots and test binaries go to `dice-reader/out/evaluations/capture/`.
 
 ## Build the Windows app
 

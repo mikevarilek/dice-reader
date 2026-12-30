@@ -22,6 +22,11 @@ def validate_style(style):
     for name in ("primary","secondary","pigment","wall"):
         if not re.fullmatch("[0-9a-fA-F]{6}",style[name]):
             raise ValueError(f"Invalid color for {name}")
+    if not 0 <= style.get("outline", 0) <= .15:
+        raise ValueError("Choose an outline between 0 and 0.15 of the numeral height")
+    if "cube_detail" in style:
+        from face_finish import validate_faces
+        validate_faces(style["cube_detail"])
     font=style["font"]
     if not re.fullmatch(r"[\w .-]+\.(ttf|otf)",font,re.I) or not (Path("C:/Windows/Fonts")/font).is_file():
         raise ValueError("Choose an installed Windows font filename")

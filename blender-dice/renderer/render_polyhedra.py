@@ -450,6 +450,9 @@ def build_die(sides, style, variant=None, layout="standard", *, profile=None, ma
         obj.data.materials.append(mat)
     obj.data.polygons.foreach_set("material_index",np.array(indices,dtype=np.int32))
     obj.data.update()
+    if style == "photo" and material_factory is None:
+        from face_material import apply_finish
+        apply_finish(obj, spec, details, resin, calibration.PHOTO_STYLE)
     report = check_mesh(obj, details)
     report.update(bevel_width=radius, minimum_face_margin=float(margin), finish=asdict(profile))
     print("Validated",name,report,flush=True)
@@ -762,6 +765,8 @@ def run(args):
                   diverse=args.diverse,calibrated=args.calibrated,all_types=args.all_types,
                   layout=args.layout,
                   assets={a.obj.name:a.report for a in assets.values()})
+    if args.proof_angle is not None:
+        settings["proof_angle"] = args.proof_angle
     settings["backend"]=(bpy.context.preferences.addons["cycles"].preferences.compute_device_type
                          if scene.cycles.device=="GPU" else "CPU")
 
@@ -805,9 +810,13 @@ def run(args):
                         stem=f"{rig}_{style}_d{sides}_{i:03d}_{value:02d}"
                         rng=random.Random(f"{args.seed}:{stem}")
                         yaw=0 if args.upright else rng.uniform(-math.pi,math.pi)
+                        if args.proof_angle is not None:
+                            yaw = math.radians(args.proof_angle)
                         d=pose(asset,value,rng.uniform(-3,3),rng.uniform(-2,2),yaw,rng.uniform(1.27,1.54))
                         lighting=light(scene,key,rig,None if args.upright else rng,args.diverse or args.calibrated)
                         project=crop_view(scene,cam,d,rng,args.upright)
+                        if args.proof_angle is not None:
+                            cam.data.dof.use_dof = False
                         exposure=0 if args.upright else rng.uniform(-.63,.95 if args.diverse else .46)
                         if args.calibrated and not args.upright:
                             exposure = rng.uniform(-.28, 1.12 if style == "lemon" else .76)
@@ -862,6 +871,7 @@ if __name__=="__main__":
                         help="Reassign face labels for a paired evaluation without changing printed handedness")
     parser.add_argument("--cpu",action="store_true")
     parser.add_argument("--upright",action="store_true",help="Nearly vertical, unrotated crop proofs")
+    parser.add_argument("--proof-angle", type=float, help="In-focus development crops at a fixed counterclockwise angle in degrees")
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--diverse", action="store_true",
                        help="Vary training fonts, engraving, pigment, lighting and framing by seed")
@@ -870,6 +880,10 @@ if __name__=="__main__":
                        help="Use development profiles inspired by real d6 materials and framing")
     parser.add_argument("--all-types", action="store_true", help="One of each die on every nonempty tray")
     args=parser.parse_args(sys.argv[sys.argv.index("--")+1:])
+    if args.proof_angle is not None:
+        if args.split != "dev" or not math.isfinite(args.proof_angle) or not args.poses:
+            parser.error("--proof-angle requires development crops and a finite angle")
+        args.upright = True
     if args.photo_style:
         from photo_style import load_style
         if args.styles or args.split=="test":

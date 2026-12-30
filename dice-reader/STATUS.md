@@ -4,6 +4,12 @@
 
 [Capture](README.md) adds keyboard labeling, a simpler home screen and a wait for still camera frames. The [build](release/build_capture.py) passed 51 checks in a fresh source export, including simulated shake, stalled frames, keyboard entry, unreadable marks, proposal corrections and d10 zero. The extracted package opened the demo and read the six-die total of 40. The models are unchanged. A physical camera on a vibrating desk still needs testing.
 
+### Decorated cube replay
+
+The unchanged Capture executable returned the correct six types, values and total of 34 on [the revised development scene](../render-review/amber-mixed/trays/carbon_tray_000.png). See [the saved output](../render-review/amber-mixed/capture-read.json). The earlier render below had one rejection. Both runs used the same values, horizontal positions, orientations, lighting and camera. Bevels, print size, engraving and color changed together. This single synthetic example cannot isolate the cause or predict physical performance.
+
+Use the same CPU, supplied count, empty reference procedure and command below with `render-review/amber-mixed` in both paths. The [renderer record](../blender-dice/STATUS.md#decorated-cube) gives the exact scene recipe.
+
 ### A case to label manually
 
 On the [six-die photo match](../render-review/photo-round/trays/carbon_tray_000.png), Capture located all six dice. It correctly accepted d4=4, d8=4, d10=5, d12=7 and d20=12. It rejected d6=2 as **Possible non-die** and withheld the total of 34. The [saved output](../render-review/photo-round/capture-read.json) records the boxes. The cause of the rejection is unknown.

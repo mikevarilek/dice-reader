@@ -1,12 +1,34 @@
 # Photo matching results
 
+## Decorated cube
+
+[Compare all six faces](../render-review/amber-faces/comparison.html) or [open the editable set](../render-review/amber-mixed/matched-dice.blend). These files are local. The earlier two-color profile missed the dark numeral outline, interrupted frame and red resin on several sides.
+
+The [revised guide](../skills/match-dice/examples/amber.json) describes six physical d6 development photos. I marked the face corners and trim paths by hand. The fitter sampled a coarse resin color grid in each face's own coordinates. Blender drew the outline from the actual engraved mesh. The other five shapes share an estimated color palette and outline. Their physical finishes are unknown.
+
+Follow [the skill](../skills/match-dice/SKILL.md) to recreate the six face proofs, substituting `render-review/amber-faces` for the output. Add `--previous render-review/photo-round` to the comparison command for the earlier version. All six camera-facing marks matched the rendered RGB checks. The minimum visible mask overlap was 99.95%.
+
+For the mixed scene use the same profile, Blender 5.0 and CPU setup with these commands. Keep existing results by choosing unused output paths.
+
+~~~powershell
+$batch = 'render-review/amber-mixed'
+& $blender @base blender-dice/renderer/render_polyhedra.py -- --out $batch --photo-style .local/amber-face.json --split dev --rigs carbon --poses 1 --trays 1 --all-types --samples 16 --seed 7907 --cpu
+python blender-dice/galleries/build_batch_gallery.py $batch
+& $blender @base blender-dice/validation/audit_meshes.py -- --batch $batch --output "$batch/audit"
+python blender-dice/validation/audit_pixels.py $batch "$batch/audit" --rays --output "$batch/pixels.json"
+~~~
+
+The audit passed six meshes, 60 placements, 68 glyphs and 66 camera views. All 68 crop markings and eight tray markings passed the RGB checks. Minimum mask overlap was 99.67%. The project reopened with all six finish textures packed. [The desktop comparison](../dice-reader/STATUS.md#decorated-cube-replay) covers this one roll.
+
+## First attempt
+
 One numbered d6 photo supplied the yellow resin, blue ink and dark border for a [six-die proof](../render-review/photo-round/index.html). Compare the [source photo](../dice-image-set/real-images/d6/36e4bdeddcfb4b_d6_5.png) with the [rendered 5](../render-review/photo-round/crops/carbon_photo_d6_000_05.png). The outline and reflections still differ. The five other shapes use the same estimated finish. Only the cube has a border.
 
 Blender 5.0 on CPU checked six meshes, 60 face placements and 68 glyphs. The pixel audit found ink at all 68 expected crop locations and eight tray locations. Minimum overlap between the rendered and reconstructed masks was 99.64%. These checks cover label placement. They cannot tell us whether the reader will recognize a physical set.
 
 The [desktop test](../dice-reader/STATUS.md#a-case-to-label-manually) found all six dice and withheld the total after rejecting the cube.
 
-## Reproduce the example
+### Reproduce the first attempt
 
 Use the [photo matching instructions](../skills/match-dice/SKILL.md) and the original local development photo. The rounded bold font and dark engraving wall were selected by eye. Choose unused output paths.
 

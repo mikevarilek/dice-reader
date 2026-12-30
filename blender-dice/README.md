@@ -10,6 +10,10 @@ Choose the output you need. Run the commands from the repository root. Use Blend
 | Generate labeled training images | [Render and split batches](../docs/guides/render-training-data.md) |
 | Check a batch | [Compare Blender meshes, visible paint and image labels](../docs/guides/mesh-audit.md) |
 
+## Match a decorated cube
+
+Use the [face guide example](../skills/match-dice/examples/amber.json) for gradients, broken borders and different artwork on each value. The [skill](../skills/match-dice/SKILL.md#match-the-artwork) explains how to mark corners and strokes. Compare the camera images against the finished renders with [compare_finishes.py](galleries/compare_finishes.py). Keep the comparison local because it links to the original photos.
+
 ## Preview a roll without Blender
 
 ~~~powershell

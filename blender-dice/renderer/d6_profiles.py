@@ -30,6 +30,7 @@ PHOTO_STYLE = {}
 
 
 def register_photo(style):
+    PHOTO_STYLE.clear()
     PHOTO_STYLE.update(style)
     CALIBRATED_STYLES["photo"] = tuple(style[k] for k in
         ("font","scale","rounding","depth","cue","primary","secondary","pigment"))

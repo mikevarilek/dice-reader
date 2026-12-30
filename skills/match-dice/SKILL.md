@@ -14,34 +14,46 @@ Choose either source for `blender-dice/renderer/fit_photo.py`. Repeat the argume
 * `--capture FRAME_DIR 1` reads the first die in a human annotation with a body and scoring box. The number is one-based in entry order. Check the image and actual label. Ignore predictions.
 * `--photo IMAGE TEXT X Y W H MX MY MW MH` takes the literal printed digits and two boxes in original pixels from top left. Box the body without shadow, then one printed numeral inside it. For a d4 select one apex inscription for font matching. Use a separate full apex group for training labels.
 
-For example, this development crop shows a yellow-orange cube with a blue 5 and a dark border.
+## Match the artwork
+
+Before rendering, list what is visible on each face. Check for a second ink color around the numeral, broken borders, corner symbols, color gradients, veins and wear. Compare another view of the same face to distinguish printed detail from glare. Inspect other values too. A shared border can miss value-specific details.
+
+* Use `--outline .09` for a dark stroke around the engraved number, in fractions of printed height. A dark recess wall alone disappears when viewed from above. The stroke follows the mesh outline. It stays outside the scoring mask.
+* For a multicolor d6, make a guide like [amber.json](examples/amber.json). Give each observed value its own photo filename and four face corners in original pixels. Start at the top left **with the number upright**, then go clockwise. Use only visible faces. Other faces keep the procedural resin.
+* Trace the decoration as lines of alternating x and y coordinates on the upright face, 0 to 100 from top left. Each line is a separate stroke. The trim color is `trim`, the width is a fraction of face width, and `wear` ranges from 0 to 1. Do not trace the numeral.
+* Choose two body colors spanning the actual resin, then supply `--face-guide` and `--photo-root` together. The fitter samples an 11 by 11 color grid per face, filters colors outside the supplied palette and interpolates gaps. Inspect the result for leftover shadows or print. Adjust `gain` for exposure. These colors include some uncertainty from the lighting.
+
+The example uses one reference for the font and six local development photos for the face finishes. Use fresh output names.
 
 ~~~powershell
-python blender-dice/renderer/fit_photo.py --photo dice-image-set/real-images/d6/36e4bdeddcfb4b_d6_5.png 5 318 267 390 385 449 348 146 197 --pattern border --pigment 459beb --wall 121523 --out .local/example.json
+python blender-dice/renderer/fit_photo.py --photo dice-image-set/real-images/d6/36e4bdeddcfb4b_d6_5.png 5 318 267 390 385 449 348 146 197 --pattern swirl --font ARLRDBD.TTF --pigment 359ffa --wall 141923 --primary e7c338 --secondary b42e21 --rounding .19 --depth .045 --scale .90 --outline .090 --cue line --face-guide skills/match-dice/examples/amber.json --photo-root dice-image-set/real-images/d6 --out .local/amber-face.json
 ~~~
 
 ## Refine the finish
 
 The fitter compares rotated ink silhouettes with installed fonts and estimates color and print size. Inspect the top candidates. Compare the foot of 1, open or closed 4, curvature, serif and stroke weight. Override `--font` with a Windows font filename if the first choice looks wrong. Verify ink separation on a second value where possible.
 
-* Choose `--pattern solid`, `swirl`, `marble`, `flecks`, `border` (cube only) or `transparent`. Use six hex digits for `--primary`, `--secondary`, `--pigment` and `--wall`. If glare changes the apparent ink, use `--ink-sample` for its photographed color and `--pigment` for the color to render. For flecks specify the accent as secondary. For flat colors only primary is used.
+* Choose `--pattern solid`, `swirl`, `marble`, `flecks`, `border` (cube only) or `transparent`. Use six hex digits for `--primary`, `--secondary`, `--pigment` and `--wall`. If glare changes the apparent ink, use `--ink-sample` for its photographed color and `--pigment` for the color to render. For flecks specify the accent as secondary. For a uniform resin use solid without a face guide. The measured colors replace the procedural pattern on the specified cube faces.
 * Compare silhouette corners with the render. Start at `--rounding .17` and try .10 for crisp edges or .24 for rounded ones. Check an oblique numeral for a dark inset wall. Start at `--depth .029` and try .012 for shallow or .045 for deep. These are relative model parameters. The mesh builder limits the bevel and keeps d4 cuts shallow.
 * Adjust `--scale` for numeral size, `--roughness` for highlight width and `--texture-scale` for vein frequency. Use `--cue dot`, `line` or `none`. Large dice keep a 6/9 cue for disambiguation. Check ranges in `blender-dice/renderer/photo_style.py`.
 
 ## Make and check a proof
 
-Choose the actual sides. For a full set omit `--sides 6` and add `--all-types`. The example uses CPU rendering and a procedural tray.
+Choose the actual sides. For a full set omit `--sides 6 --proof-angle 9` and use `--all-types --trays 1`. The example uses CPU rendering and a procedural tray.
 
 ~~~powershell
 $blender = 'C:/Program Files/Blender Foundation/Blender 5.0/blender.exe'
-$batch = 'render-review/example-proof'
+$batch = 'render-review/amber-face-proof'
 $base = '--background','--factory-startup','--python-exit-code','1','--python'
-& $blender @base blender-dice/renderer/render_polyhedra.py -- --photo-style .local/example.json --sides 6 --out $batch --rigs carbon --poses 1 --trays 1 --samples 16 --split dev --seed 7907 --cpu
+& $blender @base blender-dice/renderer/render_polyhedra.py -- --photo-style .local/amber-face.json --sides 6 --proof-angle 9 --out $batch --rigs black --poses 1 --trays 0 --samples 36 --split dev --seed 7907 --cpu
 python blender-dice/galleries/build_batch_gallery.py $batch
+python blender-dice/galleries/compare_finishes.py skills/match-dice/examples/amber.json dice-image-set/real-images/d6 $batch
 & $blender @base blender-dice/validation/audit_meshes.py -- --batch $batch --output "$batch/audit"
 python blender-dice/validation/audit_pixels.py $batch "$batch/audit" --rays --output "$batch/pixels.json"
 ~~~
 
+Use `compare_finishes.py` for a d6 guide only. Pass `--previous EARLIER_BATCH` for a three-way comparison. Open comparison.html and check each visible detail against the reference. The gallery links to local photos. Keep it private.
+
 Check each exit code. Stop on errors. Wait for settings.json before reading a batch. Inspect the same printed value in the photo and render, other digits, orientation cues and tray masks. Revise the profile and repeat in a new folder if a visible mismatch matters. Report the profile, matched-dice.blend, index.html, validation results and remaining differences. Separate estimates from known properties. A single photo cannot determine physical depth or unseen numbering.
 
-For requested training data use a new seed, `--split train` and a fresh `render-review/datasets/` folder. Keep derivatives of a reference in its assigned split. Use `dice-reader/learning/poly_data.py` to pack compatible crops. The independent Studio production recipe does not automatically include new batches.
+For requested training data omit `--proof-angle` and use a new seed, `--split train` and a fresh `render-review/datasets/` folder. Keep derivatives of a reference in its assigned split. Vary finishes across values so a decorative stripe or unique patch of color cannot become a shortcut for recognition. Use `dice-reader/learning/poly_data.py` to pack compatible crops. The independent Studio production recipe does not automatically include new batches.

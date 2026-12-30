@@ -1,3 +1,6 @@
+* The dice reader is still too complex. Get rid of the function buttons and just make it tabbing through for the dice types. I don't want to have to say "empty tray", I don't want to have to "start a new roll", I just want it to work heuristically. Tapping Space isn't using the latest labels. I don't love that it opens in a fully new window. Think more deeply about what a good UX and UI for this is.
+
+
 # Dice Reader work log
 
 The five tasks are implemented. The remaining check needs a physical webcam on the desk where typing shakes the image.

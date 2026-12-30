@@ -4,7 +4,7 @@ Read numbered d4, d6, d8, d10, d12 and d20 dice with an overhead webcam on Windo
 
 ## Try Capture
 
-1. Extract the whole **DiceReader-Capture-win-x64.zip** folder and run **DiceReader.exe**. On the development machine the ZIP is in `dice-reader/out/releases/`. If you have only the source, follow the build steps below.
+1. Run [DiceReader.exe](dice-reader/out/capture/DiceReader/DiceReader.exe) on the development machine. Keep the models and support folders beside it. If you received a ZIP, extract the whole folder first. If you have only the source, follow the build steps below.
 2. Press **Space** on the demo to practice labeling, or press **C** to start the camera. For automatic readings, set the dice count and press **E** with the tray empty before rolling.
 3. Press **Space** to save a snapshot. Let go of the desk while the camera settles. Pick the die type with **F1–F6**, type the printed number and press **Enter**. Press **A** to add a missed die. **Ctrl+S** saves the labels. Press **N** before the next throw.
 
@@ -16,13 +16,14 @@ Check each result. The only physical study used individual numbered d6 photos wi
 
 Git contains source, checksums, reviewed label tables and small test fixtures. **You need the original Studio ZIP to build Capture with the published models.** Obtain it from the project maintainer or a local backup. Put it at `dice-reader/out/releases/DiceReader-Studio-win-x64.zip`. The build verifies its hash before using it. Without that ZIP you can still run the source tests and render new dice.
 
-Install Python 3.12, Visual Studio 2022 C# build tools, a Windows 10 or 11 SDK and .NET Framework 4.x reference assemblies. Run from the repository root in PowerShell. Choose an unused ZIP name.
+Install Python 3.12, Visual Studio 2022 C# build tools, a Windows 10 or 11 SDK and .NET Framework 4.x reference assemblies. Run from the repository root in PowerShell.
 
 ~~~powershell
-python dice-reader/release/build_capture.py --pack dice-reader/out/releases/DiceReader-Capture-win-x64.zip
+python dice-reader/release/build_capture.py
+.\dice-reader\out\capture\DiceReader\DiceReader.exe
 ~~~
 
-The build runs the Capture checks and tests the extracted package. Run `dice-reader/out/capture/DiceReader/DiceReader.exe` for subsequent development. End users need only the extracted folder. The published Studio app stays separate.
+The first command builds the executable and runs the Capture checks. The second launches it. To distribute a copy, add `--pack dice-reader/out/releases/Capture-new.zip` to the build command with an unused filename. This also tests the extracted package. Studio stays separate.
 
 For source tests without any ZIP, camera or training data, run the following.
 

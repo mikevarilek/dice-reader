@@ -1,6 +1,6 @@
 # Take a photo and label the dice
 
-Open **DiceReader.exe** from the extracted Capture folder. Start on the six-die example if you want to practice. Demo labels stay marked as synthetic.
+Open [DiceReader.exe](out/capture/DiceReader/DiceReader.exe) from the local build or the extracted Capture folder. Start on the six-die example if you want to practice. Demo labels stay marked as synthetic.
 
 ## Capture a roll
 
