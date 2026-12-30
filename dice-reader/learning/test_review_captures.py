@@ -50,6 +50,15 @@ class CaptureReview(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)
 
+    def test_adjusting_a_suggestion_preserves_provenance(self):
+        p, a = sample(truth=[die(x=11, suggested=True)])
+        a["proposal_boxes"] = [p["predictions"][0]["box"]]
+        audit.check(p, a, 160, 80)
+        self.assertEqual(audit.tag(p, a)[-1], "suggested")
+        a["dice"][0]["suggested"] = False
+        with self.assertRaises(ValueError):
+            audit.check(p, a, 160, 80)
+
     def test_zero_apex_and_per_type(self):
         self.saved(*sample(truth=[die(n=4, score=2, mark_xywh=[10, 10, 16, 20]),
                                   die(50, 10, 10, text="0", convention="zero-ten")],

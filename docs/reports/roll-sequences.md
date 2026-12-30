@@ -2,18 +2,18 @@
 
 ## Studio release
 
-The released Studio weights, including the upright numeral model, [confirmed the six-die and twelve-die example](../out/evaluations/studio/final-live.log) in 1.53 and 2.57 seconds respectively. The [stationary replay](../out/evaluations/studio/final-sequence.log) retained the first decision in 72/72 cases, with zero repeat analyses over 1,068 stationary polls. It returned 52 exact and 20 withheld first decisions. For [consecutive throws, changing a face in place and load sensitivity](StudioLive/README.md) see the additional replay. Sustained CPU contention can still prevent commitment. Real camera behavior remains untested. The timing and accuracy tables further below document earlier checkpoints.
+The released Studio weights, including the upright numeral model, [confirmed the six-die and twelve-die example](../../dice-reader/out/evaluations/studio/final-live.log) in 1.53 and 2.57 seconds respectively. The [stationary replay](../../dice-reader/out/evaluations/studio/final-sequence.log) retained the first decision in 72/72 cases, with zero repeat analyses over 1,068 stationary polls. It returned 52 exact and 20 withheld first decisions. For [consecutive throws, changing a face in place and load sensitivity](../../dice-reader/checks/StudioLive/README.md) see the additional replay. Sustained CPU contention can still prevent commitment. Real camera behavior remains untested. The timing and accuracy tables further below document earlier checkpoints.
 
 ## Live loop with six and twelve mixed dice
 
-From `dice-reader`, use a built [desktop package](../README.md) in `out/DiceReader` with its mixed models and sample images. Rebuild the check executable if needed. The [live check](StabilityTests.cs) needs no physical camera, personal profile or render batches.
+From `dice-reader`, use a built [desktop package](../guides/studio-desktop.md) in `out/DiceReader` with its mixed models and sample images. Rebuild the check executable if needed. The [live check](../../dice-reader/checks/StabilityTests.cs) needs no physical camera, personal profile or render batches.
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\build.ps1 -ChecksOnly
 .\out\Check.exe live
 ```
 
-The check feeds the [camera timer callback](../desktop/ReaderForm.cs) a fresh copy of the six-die demo at each poll. It repeats the run with two copies side by side, including the same change to the empty reference. It verifies the die types and values in left-to-right order, totals of 40 and 80, and that locking stops even frame acquisition. Two unused alpha bytes identify each exposure. The displayed frame must be the earlier image used for inference. A subsequent fresh frame must have passed the motion checks. A run times out after 30 seconds.
+The check feeds the [camera timer callback](../../dice-reader/desktop/ReaderForm.cs) a fresh copy of the six-die demo at each poll. It repeats the run with two copies side by side, including the same change to the empty reference. It verifies the die types and values in left-to-right order, totals of 40 and 80, and that locking stops even frame acquisition. Two unused alpha bytes identify each exposure. The displayed frame must be the earlier image used for inference. A subsequent fresh frame must have passed the motion checks. A run times out after 30 seconds.
 
 Elapsed time starts after loading the models and running the demo. It includes waiting between ticks, copying pixels, preparing the preview, motion checks, detection and Windows ML CPU inference. The check runs the callback directly on the UI thread with at least the nominal 110 ms between poll starts. It excludes actual camera capture, painting and normal event dispatch. Repeating the same dice measures workload. It adds no independent accuracy samples.
 
@@ -28,7 +28,7 @@ The isolated build used SHA-256 prefixes `3B92196BBFF0` for Check.exe, `F553DA5A
 
 ### Why long reads used to restart
 
-The previous timer discarded any unlocked result taking over 800 ms. The next call to [Burst.Ready](../desktop/Tray.cs) independently discarded old votes after the same interval. At a simulated 100 ms per die, twelve sequential predictions cost 1,200 ms. Even a motionless image could never accumulate three votes. A final fast vote could also freeze the old image before checking whether the dice had moved during inference.
+The previous timer discarded any unlocked result taking over 800 ms. The next call to [Burst.Ready](../../dice-reader/desktop/Tray.cs) independently discarded old votes after the same interval. At a simulated 100 ms per die, twelve sequential predictions cost 1,200 ms. Even a motionless image could never accumulate three votes. A final fast vote could also freeze the old image before checking whether the dice had moved during inference.
 
 Live analysis now keeps one full-resolution source image per observation. It checks the 80 ms work budget after detection and after each die, then yields to the next camera poll. It watches die patches from the start and accepts a completed observation only on a fresh stationary frame. Confirmed motion, resets and stale input discard pending work. The displayed, inspected and saved prediction uses the actual analyzed exposure. Automatic tracking can still update the preview. A locked result stops the timer.
 
@@ -36,9 +36,9 @@ The deterministic checks in `.\out\Check.exe test` simulate twelve predictions a
 
 ### Numbered d6 regression
 
-The revised detector changed the height of one demo box from 137 to 138 pixels. That shifted the numeral search enough to introduce a competing candidate. [Numerals.Predict](../desktop/Vision.cs) now checks adjacent crop widths for an otherwise acceptable boxed d6. A disputed reading needs two uncontested confirmations of the same mark. A clear reading needs one. If both neighbors abstain on a clear reading it widens the check once. An accepted contradiction blocks the result. This can require up to five crop evaluations per die. The mixed models and the single-crop probe without a supplied box do not use this check.
+The revised detector changed the height of one demo box from 137 to 138 pixels. That shifted the numeral search enough to introduce a competing candidate. [Numerals.Predict](../../dice-reader/desktop/Vision.cs) now checks adjacent crop widths for an otherwise acceptable boxed d6. A disputed reading needs two uncontested confirmations of the same mark. A clear reading needs one. If both neighbors abstain on a clear reading it widens the check once. An accepted contradiction blocks the result. This can require up to five crop evaluations per die. The mixed models and the single-crop probe without a supplied box do not use this check.
 
-The following development comparison held the detector (`E3FC169E4487`) and marks model (`25307E9D8978`) fixed. The before and after versions of Vision.cs were `B457BE5CA405` and `AFA16ECE5C97`. Run `.\out\Check.exe trays fresh` for the current column with the [numbered d6 batches and parity fixture](../RESULTS.md) present. The command rewrites `out/evaluations/desktop/scenes.csv` and `out/evaluations/desktop/fresh.csv`. These are single-frame synthetic tests with the true die count supplied. Matching used 0.50 intersection over union and the full layout rule in [TrayTests.cs](TrayTests.cs).
+The following development comparison held the detector (`E3FC169E4487`) and marks model (`25307E9D8978`) fixed. The before and after versions of Vision.cs were `B457BE5CA405` and `AFA16ECE5C97`. Run `.\out\Check.exe trays fresh` for the current column with the [numbered d6 batches and parity fixture](numbered-d6.md) present. The command rewrites `out/evaluations/desktop/scenes.csv` and `out/evaluations/desktop/fresh.csv`. These are single-frame synthetic tests with the true die count supplied. Matching used 0.50 intersection over union and the full layout rule in [TrayTests.cs](../../dice-reader/checks/TrayTests.cs).
 
 | Batch | Matched, extra | Correct raw | Accepted dice, wrong | Exact rolls | Wrong totals | Withheld |
 |---|---|---:|---|---|---|---|
@@ -49,7 +49,7 @@ Both versions found no candidates in all eight empty controls. The five-die demo
 
 ## Stationary sequence replay in automatic mode
 
-[Generator](../learning/simulate_motion.py) · [C# replay](SequenceReplay.cs) · [Live decisions](../desktop/Tray.cs)
+[Generator](../../dice-reader/evaluation/simulate_roll_sequence.py) · [C# replay](../../dice-reader/checks/SequenceReplay.cs) · [Live decisions](../../dice-reader/desktop/Tray.cs)
 
 This paired development check compares the first eligible single-frame reading with the first decision from the same live burst. It then keeps polling in automatic mode to see whether the held decision survives a stationary tray and clears on the next layout. The default locked UI stops polling after the first decision. This check exercises the engine directly and leaves the UI and camera out of the loop.
 
@@ -59,9 +59,9 @@ Start in `dice-reader` with the original `../render-review/poly-dev` batch and t
 
 ```powershell
 if (!(Test-Path -LiteralPath ../render-review/poly-sequence)) {
-    python -s -B learning/simulate_motion.py
+    python -s -B evaluation/simulate_roll_sequence.py
 }
-python -s -B learning/simulate_motion.py --verify
+python -s -B evaluation/simulate_roll_sequence.py --verify
 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\build.ps1 -ChecksOnly
 .\out\Check.exe sequence
 ```
@@ -70,7 +70,7 @@ Generation refuses an existing output directory. Verification regenerates the by
 
 ### Inputs and timing
 
-These are 72 synthetic development rolls reused from the [single-frame sensor experiment](SENSOR.md), with 12 rolls of each count from one through six. The 252 dice comprise 40 d4, 36 d6, 37 d8, 51 d10, 39 d12 and 49 d20. Each surface (mat, hide, felt) also has one empty control and an independently processed empty reference. The 1,950 observations and three references had distinct JPEG hashes. All 1,950 decoded observation arrays were also distinct.
+These are 72 synthetic development rolls reused from the [single-frame sensor experiment](camera-simulation.md), with 12 rolls of each count from one through six. The 252 dice comprise 40 d4, 36 d6, 37 d8, 51 d10, 39 d12 and 49 d20. Each surface (mat, hide, felt) also has one empty control and an independently processed empty reference. The 1,950 observations and three references had distinct JPEG hashes. All 1,950 decoded observation arrays were also distinct.
 
 - Resize the 960 × 640 render to 456 × 304 with Lanczos filtering. The shorter die box side ranges from 53 to 95 pixels after rounding.
 - Per sequence, choose base exposure within ±0.16 EV, opposing red and blue gain shifts within ±3%, Gaussian blur radius 0.35–0.65 pixels and JPEG quality 76–90. Apply slow sinusoidal drift of ±0.045 EV, ±0.4 percentage points of color gain and ±0.065 pixels of blur. Add new independent per-channel Gaussian noise each frame with a sequence standard deviation between 1.5 and 3.5 on an 8-bit scale. Vary quality by up to one and encode once with 4:2:0 chroma subsampling.
@@ -93,7 +93,7 @@ Start each stream with a fresh `Burst`. Call `Ready` on each distinct frame usin
 
 ### Baseline before camera shift compensation
 
-The commands above used a Windows x64 AMD Ryzen 7 5800 CPU, the production weights listed in [release.sha256](release.sha256), and these SHA-256 prefixes. The check executable was `AF3A4F8A8032`, the original `Tray.cs` was `8B3C3BFBB7E9`, and the shape, token, refinement and guard models were `9AE26C5E522E`, `1320BB8D4A5C`, `F0473C1EE0DE` and `E5438C88C839`. The original summary CSV SHA-256 began `9E5C7B86F64A`. Subsequent runs of the commands above use the current build.
+The commands above used a Windows x64 AMD Ryzen 7 5800 CPU, the production weights listed in [release.sha256](../../dice-reader/checks/release.sha256), and these SHA-256 prefixes. The check executable was `AF3A4F8A8032`, the original `Tray.cs` was `8B3C3BFBB7E9`, and the shape, token, refinement and guard models were `9AE26C5E522E`, `1320BB8D4A5C`, `F0473C1EE0DE` and `E5438C88C839`. The original summary CSV SHA-256 began `9E5C7B86F64A`. Subsequent runs of the commands above use the current build.
 
 | On the same 72 nonempty rolls | First eligible | First commitment |
 | --- | ---: | ---: |
@@ -120,7 +120,7 @@ These results motivated a change to automatic tracking. Treat this corpus as dev
 
 ### Revised automatic tracking
 
-[Before](../out/evaluations/desktop/sequence-before.csv) · [After](../out/evaluations/desktop/sequence.csv) · [Frame log](../out/evaluations/desktop/sequence-frames.csv)
+[Before](../../dice-reader/out/evaluations/desktop/sequence-before.csv) · [After](../../dice-reader/out/evaluations/desktop/sequence.csv) · [Frame log](../../dice-reader/out/evaluations/desktop/sequence-frames.csv)
 
 When a patch indicates large motion and the full view does not, the tracker looks for one common translation of at most one source pixel on either axis. The same offset must restore a quiet comparison in the global thumbnail and every die patch. This demotes a bump to local motion. Persistent local motion still invalidates the result. No reference offsets are supplied.
 

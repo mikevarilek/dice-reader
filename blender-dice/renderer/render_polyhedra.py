@@ -833,6 +833,17 @@ def run(args):
                     shot(scenes,f"{rig}_tray_{i:03d}",rig,dice,project,rng,
                          rng.uniform(-.11,.11),lighting,empty_file)
     scene.render.use_persistent_data=False
+    if getattr(args,"photo_style",None):
+        settings["photo_style"]=dict(calibration.PHOTO_STYLE)
+        # Leave an editable, separated set in the project, even after a crop run.
+        tray_view(scene,cam,args.rigs[0])
+        columns=min(3,len(assets))
+        rows=(len(assets)+columns-1)//columns
+        for i,asset in enumerate(assets.values()):
+            pose(asset,1,(i%columns-(columns-1)/2)*3.4,(i//columns-(rows-1)/2)*3.4,0,1.35)
+            asset.obj.hide_render=False
+        scene.render.filepath="//preview.png"
+        bpy.ops.wm.save_as_mainfile(filepath=str((args.out/"matched-dice.blend").resolve()))
     (args.out/"settings.json").write_text(json.dumps(settings,indent=2),encoding="utf-8")
 
 
@@ -854,10 +865,18 @@ if __name__=="__main__":
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--diverse", action="store_true",
                        help="Vary training fonts, engraving, pigment, lighting and framing by seed")
+    modes.add_argument("--photo-style",type=Path,help="JSON finish from fit_photo.py. Also save an editable .blend.")
     modes.add_argument("--calibrated", action="store_true",
                        help="Use development profiles inspired by real d6 materials and framing")
     parser.add_argument("--all-types", action="store_true", help="One of each die on every nonempty tray")
     args=parser.parse_args(sys.argv[sys.argv.index("--")+1:])
+    if args.photo_style:
+        from photo_style import load_style
+        if args.styles or args.split=="test":
+            parser.error("A photo-derived finish has its own style and belongs in train or dev.")
+        calibration.register_photo(load_style(args.photo_style))
+        args.calibrated=True
+        args.styles="photo"
     if min(args.poses,args.trays)<0 or args.poses+args.trays<1 or args.samples<1:
         parser.error("Provide nonnegative poses and trays with at least one output and positive samples.")
     profiles = CALIBRATED_STYLES if args.calibrated else STYLES

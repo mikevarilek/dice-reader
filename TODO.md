@@ -1,9 +1,15 @@
-* I want there to be a way from within the Dice Reader app to take a snapshot and manually label everything in the photo, it should be extremely simple to do so with just the keyboard. Right now there's an issue that any touch of the mouse or keyboard causes the camera to shake and we need to account for that. The app is also too complicated at the moment, I want it to be a much more simple UX.
+# Dice Reader work log
 
-* I want a skill for taking image(s) of real dice and creating blender versions of them using our existing systems. I want to match the font as close as possible, the inset of the text as much as possible, the colors, the bevels, textures, and patterns. This should not be perfect, it should be a good enough approximation so that we can produce synthetic data from these real images
+The five tasks are implemented. The remaining check needs a physical webcam on the desk where typing shakes the image.
 
-* This entire project currently looks like an AI only project and is difficult to parse. There's too many gigantic Markdown files, things aren't named appropriately enough to describe what they do, code, file names, and file structure should speak for themselves where possible. Refactor the repository with the WRITING_GUIDE.md in mind. Also add a reference to the writing guide in the AGENTS.md
+## Work completed in order
 
-* is there anything in git that should be removed from git? we've updated the .gitignore after adding things to the repo.
+- [x] **Audit Git before moving files.** No tracked files matched the existing ignore rules. The [workspace check](tools/check_workspace.py) now detects tracked local artifacts.
+- [x] **Simplify the app and save labeled snapshots.** [Capture](dice-reader/README.md) waits for a steady frame, saves the original and supports keyboard labeling with or without suggested boxes. The Studio release stays frozen.
+- [x] **Use those labels to match real dice.** The [Blender skill](skills/match-dice/SKILL.md) accepts one or more photos or labeled snapshots. [The example](blender-dice/STATUS.md) records the font, engraving, finish and remaining differences.
+- [x] **Organize code and documentation.** Camera simulations and prediction comparisons live in [evaluation](dice-reader/evaluation/). [Guides and evidence](docs/README.md) are separate. [AGENTS.md](AGENTS.md) links to the [writing guide](WRITING_GUIDE.md).
+- [x] **Verify a checkout and document missing assets.** The [README](README.md#what-git-leaves-out) describes what to restore or generate. A fresh source export built and tested both Windows packages with the archived Studio ZIP.
 
-* Make sure what's not included in the git repo is documented, and how to create or add those things are in the readme.
+## Physical check
+
+- [ ] With the actual webcam, check the delivered resolution and exposure. Press **Space** while typing on the desk, then let it settle. Verify that continued shake times out without saving a frame. Check that the saved photo is sharp, the labels match and **N** starts a new roll. Repeat with and without an empty tray reference.

@@ -26,8 +26,22 @@ CALIBRATED_RIGS = {
 }
 
 
+PHOTO_STYLE = {}
+
+
+def register_photo(style):
+    PHOTO_STYLE.update(style)
+    CALIBRATED_STYLES["photo"] = tuple(style[k] for k in
+        ("font","scale","rounding","depth","cue","primary","secondary","pigment"))
+
+
 def profile(ctor, sides, style, rng):
     font, d6_scale, rounding, depth, cue, primary, secondary, pigment = CALIBRATED_STYLES[style]
+    if style == "photo":
+        # The apex needs shallow walls and extra room for adjacent inscriptions.
+        return ctor(font,rounding,min(depth,.007) if sides==4 else depth,cue,pigment,
+                    1.20 if sides==4 else d6_scale,PHOTO_STYLE["wall"],PHOTO_STYLE["roughness"],
+                    PHOTO_STYLE["texture_scale"],1.,True)
     gain = rng.uniform(.95, 1.05)
     texture = rng.uniform(.75, 1.35)
     roughness = rng.uniform(.12, .31)
@@ -109,6 +123,9 @@ def border(nodes, link, paint):
 def resin(style, finish, sides):
     primary, secondary = CALIBRATED_STYLES[style][5:7]
     mat, shader = base.material(style, primary, finish.roughness)
+    if style=="photo":
+        style={"swirl":"moss","marble":"silver","flecks":"flake","border":"ember",
+               "transparent":"cranberry","solid":"plain"}[PHOTO_STYLE["pattern"]]
     nodes, link = mat.node_tree.nodes, mat.node_tree.links.new
     noise = nodes.new("ShaderNodeTexNoise")
     params = {

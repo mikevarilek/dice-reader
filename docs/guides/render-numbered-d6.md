@@ -1,8 +1,8 @@
 # Numbered d6 training images
 
-[Browse the local batch](numbered-d6/index.html) · [All styles and values](numbered-d6-sheet.png) · [Six dice on leather](numbered-d6/trays/hide_tray_009.png) · [Generator](../blender-dice/renderer/render_d6.py)
+[Browse the local batch](../../render-review/numbered-d6/index.html) · [All styles and values](../../render-review/numbered-d6-sheet.png) · [Six dice on leather](../../render-review/numbered-d6/trays/hide_tray_009.png) · [Generator](../../blender-dice/renderer/render_d6.py)
 
-![A generated six-die scene under a single area light](numbered-d6/trays/hide_tray_009.png)
+![A generated six-die scene under a single area light](../../render-review/numbered-d6/trays/hide_tray_009.png)
 
 Open the generated index.html from disk. Switch between tray scenes, individual dice and empty trays. Filter by surface, die style and value. Use the arrow keys to step through frames and toggle bounds, top corners or the projected paint mask. Values shown here come from the generator. The viewer never runs a reader.
 
@@ -14,7 +14,7 @@ The 2026-12-29 batch has 768 individual images (8 styles × 4 setups × 4 placem
 
 ## Reproduce from the workspace root
 
-Use a new output directory for each run. Tested with Blender 5.0.0 on Windows, CUDA on a GeForce RTX 3080 Ti. See [capture prerequisites](../blender-dice/README.md). Validation and the classifier use Python with NumPy and Pillow. The viewer builder uses only the standard library.
+Use a new output directory for each run. Tested with Blender 5.0.0 on Windows, CUDA on a GeForce RTX 3080 Ti. See [capture prerequisites](baseline-renderer.md). Validation and the classifier use Python with NumPy and Pillow. The viewer builder uses only the standard library.
 
 ```powershell
 $dir = 'render-review/run02'
@@ -25,18 +25,18 @@ $env:OPENBLAS_NUM_THREADS = '2'
 python blender-dice/validation/measure_d6_transfer.py $dir --predictions "$dir/predictions.csv"
 ```
 
-Open `render-review/run02/index.html` next to its image directories. To recheck the existing batch, run just the Python commands with `$dir = 'render-review/numbered-d6'`. Use normal Python mode with assertions enabled for validation. The transfer probe also needs the existing 240 photos and [center annotations](../dice-reader/d6_centers.csv). It constructs dense similarity matrices and is intended for small pilots.
+Open `render-review/run02/index.html` next to its image directories. To recheck the existing batch, run just the Python commands with `$dir = 'render-review/numbered-d6'`. Use normal Python mode with assertions enabled for validation. The transfer probe also needs the existing 240 photos and [center annotations](../../dice-reader/d6_centers.csv). It constructs dense similarity matrices and is intended for small pilots.
 
 ## Data format
 
-- [settings.json](numbered-d6/settings.json) records the finished batch configuration. [labels.jsonl](numbered-d6/labels.jsonl) contains one row per 320 × 320 single die. [scenes.jsonl](numbered-d6/scenes.jsonl) contains one row per 960 × 640 tray with a `dice` array, empty for negatives.
+- [settings.json](../../render-review/numbered-d6/settings.json) records the finished batch configuration. [labels.jsonl](../../render-review/numbered-d6/labels.jsonl) contains one row per 320 × 320 single die. [scenes.jsonl](../../render-review/numbered-d6/scenes.jsonl) contains one row per 960 × 640 tray with a `dice` array, empty for negatives.
 - Paths are relative to the batch. Image coordinates start at the upper left and increase right and down. `die_xywh` and `mark_xywh` give the projected left, top, width and height in pixels. `top_corners` describes the ideal square face in upright numeral order, starting at its top left and going clockwise.
 - Each grayscale mask has zero background. Pixels equal to a die's `mask_id` belong to its top numeral, including any orientation mark. These are geometric projections before optical blur and glare. Recess walls can hide some projected paint. Side numbers are excluded.
 - Keep these files separate from real captures. All rows are synthetic training examples. Prefix roll IDs with the run name when combining runs. Names repeat across seeds.
 
 ## Does it help on real photos?
 
-[Four photo and render pairs](numbered-d6/real-vs-synthetic.png) · [All 27 corrections and 9 new errors](numbered-d6/changed.png) · [Predictions for all 240 real photos](numbered-d6/predictions.csv)
+[Four photo and render pairs](../../render-review/numbered-d6/real-vs-synthetic.png) · [All 27 corrections and 9 new errors](../../render-review/numbered-d6/changed.png) · [Predictions for all 240 real photos](../../render-review/numbered-d6/predictions.csv)
 
 The example renders were selected by style and value for comparison. Both predictions are for the same real image. The optional CSV export records automatic reads in `real_only` and `mixed`, and hand-centered reads in the two `guided_` columns. The two example sheets illustrate this run and are separate from the CSV export.
 

@@ -50,7 +50,7 @@ def stages():
     yield "negative-objects",blender+["../blender-dice/renderer/render_distractors.py","--","--out",render_path("negatives"),"--samples","10","--splits","train"]
     yield "challenges",blender+["../blender-dice/renderer/render_distractors.py","--","--out",render_path("challenge"),"--samples","12","--cpu"]
     yield "checks",["powershell.exe","-NoProfile","-ExecutionPolicy","RemoteSigned","-File","build.ps1","-ChecksOnly"]
-    yield "sensors",py+["learning/simulate_webcam.py",render_path("dev"),render_path("sensor")]
+    yield "sensors",py+["evaluation/simulate_camera_frames.py",render_path("dev"),render_path("sensor")]
     for key in ("train","dev","variants","variants2","cal","cal-dev"):
         split="dev" if key.endswith("dev") else "train"
         yield "pack-"+key,py+["learning/poly_data.py",render_path(key),"out/cache/poly/"+key,"--split",split]

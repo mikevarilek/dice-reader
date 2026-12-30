@@ -1,4 +1,4 @@
-"""Generate the fixed synthetic development replay documented in checks/SEQUENCE.md."""
+"""Generate the fixed synthetic development replay documented in docs/reports/roll-sequences.md."""
 import argparse
 from hashlib import sha256
 from io import BytesIO
@@ -9,7 +9,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageFilter
 
-from simulate_webcam import ORIGINAL, SIZE, SCALE, project
+from simulate_camera_frames import ORIGINAL, SIZE, SCALE, project
 
 ROOT = Path(__file__).resolve().parents[2] / "render-review"
 SOURCE = ROOT / "poly-dev"

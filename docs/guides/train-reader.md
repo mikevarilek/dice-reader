@@ -4,20 +4,20 @@ Reading a roll only needs the extracted Windows package. These are developer ins
 
 ## Data flow
 
-1. [Blender](../../blender-dice/STUDIO_CAPTURE.md) generates calibrated images, mark quadrilaterals, true body boxes, camera poses and masks. Check the finished mesh, visible ink, d4 triple inscription, d10 zero and 6/9 cues before packing. Do not infer truth from the reader's own boxes. The [artwork results](../../blender-dice/STATUS.md) and [visual guide](../../render-review/studio-guide/index.html) cover separate aspects of this check.
-2. [prepare_datasets.py](prepare_datasets.py) verifies source roles, packs the crops and extracts the labeled dice from full training trays. [augment_camera.py](augment_camera.py) generates smaller, noisier, differently exposed views of training examples. A simulated view keeps the identity of its source. This includes the paired camera replay of the reserved diverse trays.
+1. [Blender](render-training-data.md) generates calibrated images, mark quadrilaterals, true body boxes, camera poses and masks. Check the finished mesh, visible ink, d4 triple inscription, d10 zero and 6/9 cues before packing. Do not infer truth from the reader's own boxes. The [artwork results](../reports/renderer-experiments.md) and [visual guide](../../render-review/studio-guide/index.html) cover separate aspects of this check.
+2. [prepare_datasets.py](../../dice-reader/learning/prepare_datasets.py) verifies source roles, packs the crops and extracts the labeled dice from full training trays. [augment_camera.py](../../dice-reader/learning/augment_camera.py) generates smaller, noisier, differently exposed views of training examples. A simulated view keeps the identity of its source. This includes the paired camera replay of the reserved diverse trays.
 3. The first five synthetic training archives contain 17,286 regions. Six new Studio groups add 14,968 single-die crops and 2,100 dice from 600 rolls. Two matched training archives add 624 controls and 624 non-dice for the guard. The first guard corpus adds 376 earlier negative proposals. These counts describe source examples. They do not count the randomized crops, letter samples or camera transformations as independent physical rolls.
-4. Training minimizes label and position errors on small image patches using NumPy. Each group of checkpoints starts from the preceding stage. A deep shape reader predicts the die and estimates the center and size of the scoring print. A second network refines this estimate. A guard sees labeled non-dice and real die shapes rendered under matched conditions. The print models inspect color channels and variants of the crop. The d4 models train on the marks by the raised vertex. The d4 arm reader learns to weight the views of the three inscriptions using their projected baselines. A separate upright reader checks difficult non-d4 results. These [views](../desktop/FaceReader.cs) share pixels and can make the same mistake.
+4. Training minimizes label and position errors on small image patches using NumPy. Each group of checkpoints starts from the preceding stage. A deep shape reader predicts the die and estimates the center and size of the scoring print. A second network refines this estimate. A guard sees labeled non-dice and real die shapes rendered under matched conditions. The print models inspect color channels and variants of the crop. The d4 models train on the marks by the raised vertex. The d4 arm reader learns to weight the views of the three inscriptions using their projected baselines. A separate upright reader checks difficult non-d4 results. These [views](../../dice-reader/desktop/FaceReader.cs) share pixels and can make the same mistake.
 5. Two checkpoints also see a small fraction of physical numbered d6s. Each of seven appearance folds excludes all photos with that appearance. The final deployment copies use all 240 photos. Only group-excluded checkpoints can contribute physical development results. No other physical die images are used.
 6. Check the deployed logits against the matching reference tensors using Check.exe. The desktop reader must not receive the annotated shapes, die positions, desired values or layout in automatic tray mode. Score only what the deployed system would emit. Comparing the image with an empty reference and supplying the count are part of the task.
 
 ## Developer prerequisites
 
-Run from `dice-reader` with a Python environment providing NumPy and Pillow, and the Windows build tools described in [the project README](../README.md). For the source images, see the separate Blender, GPU and font requirements. The training uses a single OpenBLAS thread per process. Run stages in sequence for lower memory use. Each consumes its own memory-mapped RGB archives and may use several GB of cache. Concurrent training, renderer and Windows ML processes can slow the machine considerably.
+Run from `dice-reader` with a Python environment providing NumPy and Pillow, and the Windows build tools described in [the project README](studio-desktop.md). For the source images, see the separate Blender, GPU and font requirements. The training uses a single OpenBLAS thread per process. Run stages in sequence for lower memory use. Each consumes its own memory-mapped RGB archives and may use several GB of cache. Concurrent training, renderer and Windows ML processes can slow the machine considerably.
 
 ### Prepare the first inputs
 
-Use the existing `out/cache/poly/` archives, out/marks.onnx and original render folders when present. The older [recipe](run_baseline_pipeline.py) can rebuild those inputs. Use its render and preparation stages in a clean worktree. Its old desktop and staging targets describe the first preview. The original numbered cube model needs the [d6 corpus](../../render-review/CYCLES.md). When reproducing the first negative proposal set, use the reviewed [recorded boxes](../checks/negative_boxes.csv).
+Use the existing `out/cache/poly/` archives, out/marks.onnx and original render folders when present. The older [recipe](../../dice-reader/learning/run_baseline_pipeline.py) can rebuild those inputs. Use its render and preparation stages in a clean worktree. Its old desktop and staging targets describe the first preview. The original numbered cube model needs the [d6 corpus](render-numbered-d6.md). When reproducing the first negative proposal set, use the reviewed [recorded boxes](../../dice-reader/checks/negative_boxes.csv).
 
 ~~~powershell
 $env:OPENBLAS_NUM_THREADS = '1'
@@ -32,7 +32,7 @@ The Studio print model starts from `out/checkpoints/poly/mark3.npz`. The `marks`
 
 ### Pack the Studio renders
 
-Prepare Studio from the [render commands](../../blender-dice/STUDIO_CAPTURE.md#recreate-the-recorded-batches). Render jobs must finish and write settings.json before packing. The guard exporter uses the actual detector to propose boxes for negative training. If this changes, check coverage and pairing again before training.
+Prepare Studio from the [render commands](render-training-data.md#recreate-the-recorded-batches). Render jobs must finish and write settings.json before packing. The guard exporter uses the actual detector to propose boxes for negative training. If this changes, check coverage and pairing again before training.
 
 ~~~powershell
 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\build.ps1 -ChecksOnly
@@ -48,7 +48,7 @@ The audit checks IDs and file digests, paired training records, label coverage p
 
 ### Train
 
-[run_training.py](run_training.py) prints exact commands without running them by default. The selected mappings in [studio_weights.json](studio_weights.json) name the checkpoints to stage. The production plan builds their dependencies in order. Use a clean workspace or run only the missing stages. The runner refuses existing outputs.
+[run_training.py](../../dice-reader/learning/run_training.py) prints exact commands without running them by default. The selected mappings in [studio_weights.json](../../dice-reader/learning/studio_weights.json) name the checkpoints to stage. The production plan builds their dependencies in order. Use a clean workspace or run only the missing stages. The runner refuses existing outputs.
 
 ~~~powershell
 python learning/run_training.py
@@ -75,4 +75,4 @@ Each learner exports a training checkpoint, CPU ONNX graph and reference tensors
 
 ## Verification
 
-See [the Studio report](../STUDIO.md) for the desktop build, recorded file digests, test commands and outcomes. Old results in [POLYHEDRAL.md](../POLYHEDRAL.md) describe a different reader. New work can use all published images for regression. Reserve a different set for a new independent comparison.
+See [the Studio report](../reports/studio-results.md) for the desktop build, recorded file digests, test commands and outcomes. Old results in [POLYHEDRAL.md](../reports/first-mixed-reader.md) describe a different reader. New work can use all published images for regression. Reserve a different set for a new independent comparison.

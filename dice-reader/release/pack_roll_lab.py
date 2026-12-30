@@ -1,7 +1,7 @@
 """Pack pre-rendered, synthetic Roll Lab examples. Never run during app startup.
 
 The Blender demo batch uses a common camera and a paired empty frame.
-See ROLL_LAB.md for the sprite format and developer workflow.
+See docs/guides/roll-lab.md for the sprite format and developer workflow.
 """
 import argparse
 from hashlib import sha256

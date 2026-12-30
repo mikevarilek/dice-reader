@@ -1,6 +1,6 @@
 """Score saved desktop decisions against explicit schema-2 human annotations.
 
-Read-only and local. See checks/CAPTURES.md for the recording protocol.
+Read-only and local. See docs/guides/physical-rolls.md for the recording protocol.
 """
 import argparse
 from collections import Counter, defaultdict
@@ -49,7 +49,7 @@ def single_photo(p):
             and p["source"].startswith("CROP"))
 
 
-def check(p, a, width, height):
+def check(p, a, width, height, *, allow_unscored=False):
     require(all(isinstance(p[k], str) and p[k].strip() and p[k] == a[k] for k in KEYS),
             "frame and annotation IDs differ")
     require(type(p["width"]) is int and type(p["height"]) is int and
@@ -62,6 +62,11 @@ def check(p, a, width, height):
     require(isinstance(a.get("set", ""), str) and isinstance(p["mode"], str) and p["mode"].strip()
             and isinstance(p["source"], str), "invalid set, mode or source")
     require(type(p["expected"]) is int and 1 <= p["expected"] <= 12, "invalid expected count")
+    if allow_unscored and all(p.get(k) is None for k in ("predictions","decision","total")):
+        # A camera snapshot without an empty reference has no reader decision.
+        # Only the label importer can take this path. Never score it as a miss.
+        require(bool(p.get("camera")) and not p["synthetic"], "expected camera snapshot")
+        p = dict(p, predictions=[], decision="Unscored")
     require(isinstance(p["predictions"], list) and len(p["predictions"]) <= 12, "invalid proposals")
     require(p.get("total") is None or type(p["total"]) is int, "invalid total")
     require(isinstance(p["decision"], str) and p["decision"].strip(), "invalid decision")
@@ -87,7 +92,10 @@ def check(p, a, width, height):
         if r.get("evidence") is not None:
             require(all(type(r["evidence"][k]) in (int, float) and isfinite(r["evidence"][k])
                         for k in ("X", "Y")), "invalid scoring center")
+    origins = a.get("proposal_boxes", [None] * len(a["dice"]))
+    require(isinstance(origins, list) and len(origins) == len(a["dice"]), "invalid proposal history")
     for i, d in enumerate(a["dice"]):
+        require(origins[i] is None or d.get("suggested") is True, "unmarked proposed box")
         box, mark = d["die_xywh"], d["mark_xywh"]
         require(contains(frame, box, 4), "die outside frame")
         require(all(iou(box, other["die_xywh"]) <= .5 for other in a["dice"][:i]),
@@ -95,7 +103,8 @@ def check(p, a, width, height):
         require(mark is None or contains(box, mark, 2), "mark outside die")
         if "suggested" in d:
             require(type(d["suggested"]) is bool and
-                    (not d["suggested"] or any(r["box"] == box for r in p["predictions"])),
+                    (not d["suggested"] or any(r["box"] == (box if origins[i] is None else origins[i])
+                                                    for r in p["predictions"])),
                     "invalid suggested box")
         require(d["dice_type"] in TYPES and type(d["readable"]) is bool, "invalid type or readability")
         sides, value, text = TYPES[d["dice_type"]], d["value"], d["text"]

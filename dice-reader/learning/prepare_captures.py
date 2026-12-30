@@ -43,7 +43,7 @@ def collect(root,sessions,held_sets):
                 continue
             image=path.with_name("frame.png")
             with Image.open(image) as im:
-                check(p,a,*im.size)
+                check(p,a,*im.size,allow_unscored=True)
             group=a.get("set","").strip().casefold()
             if not group or group=="all":
                 raise ValueError(f"Each physical training set needs an ID other than 'all': {label}")

@@ -69,6 +69,18 @@ class Preparation(unittest.TestCase):
         self.assertEqual(skipped["unsupported printed ten"],1)
         self.assertEqual(skipped["not a camera view"],2)
 
+    def test_snapshot_without_reader_decision(self):
+        self.save("a",[die(mark_xywh=[10,10,12,12])])
+        path=self.root/"session-a/a/prediction.json"
+        prediction=json.loads(path.read_text(encoding="utf-8-sig"))
+        prediction.update(predictions=None,decision=None,total=None,confirmed_frame=False)
+        path.write_text(json.dumps(prediction))
+        self.assertEqual(len(self.gather()[0]),1)
+        from review_captures import audit
+        groups, skipped = audit(self.root)
+        self.assertFalse(groups)
+        self.assertEqual(skipped["no saved decision"],1)
+
     def test_mislabeled_duplicate_and_unknown_session(self):
         self.save("a",[die(mark_xywh=[11,11,14,14])])
         self.save("b",[die(n=4,score=1,mark_xywh=[11,11,14,14])],roll="duplicate")

@@ -1,8 +1,14 @@
 # Checking physical rolls
 
-The desktop app can save a frame with its displayed reading, then ask you to label what actually happened. The [audit script](../learning/review_captures.py) reads those files locally. It leaves the originals untouched and never runs a model or contacts a camera.
+The desktop app can save a frame with its displayed reading, then ask you to label what actually happened. The [audit script](../../dice-reader/learning/review_captures.py) reads those files locally. It leaves the originals untouched and never runs a model or contacts a camera.
 
-## Record a session
+## Capture with the keyboard
+
+Follow the [Capture shortcuts](../../dice-reader/README.md) for the new app. Use **F7** for set ID and lighting. A printed d10 zero takes one keystroke, **0**. Press **M** to box the scoring mark. Check the summary and press **Ctrl+S**.
+
+With no empty reference the app can save a camera image and your labels. A frame without a decision is excluded from accuracy reports. For training, skip suggested boxes and create your own with **A**. A moved suggestion retains its original proposal in `proposal_boxes`. Only independently boxed, readable camera dice with scoring regions and a named set can enter the training importer.
+
+## Record a session with Studio
 
 1. Choose the dice, camera, lighting and number of throws **before** you start. Record the reader build and model versions with the session ID. Set aside entire physical sets and sessions for a final test. Use different rolls to tune settings or teach **My dice**. Keep that calibrated mode separate from **Mixed dice** and **Numbered d6**.
 2. Mount the camera, choose a format in **Camera settings**, and set the exposure. Record the delivered frame size and the approximate size of a die in pixels. Clear the tray and click **Set empty tray**. Repeat after a camera change.
@@ -53,11 +59,11 @@ Use `--by-type` for counts by actual die type. Extra detections have no true typ
 python dice-reader/learning/test_review_captures.py -v
 ```
 
-The [15 fixture checks](../learning/test_review_captures.py) use temporary images and schema-2 JSON only. They cover repeat selection, box matching, source grouping, missing and corrupt records, unreadable and empty cases, d4 and d10 conventions and errors that cancel in a sum. They establish how the audit counts examples. Physical accuracy still requires recorded trials.
+The [15 fixture checks](../../dice-reader/learning/test_review_captures.py) use temporary images and schema-2 JSON only. They cover repeat selection, box matching, source grouping, missing and corrupt records, unreadable and empty cases, d4 and d10 conventions and errors that cancel in a sum. They establish how the audit counts examples. Physical accuracy still requires recorded trials.
 
 ## Optional developer step for future training
 
-[prepare_captures.py](../learning/prepare_captures.py) reads only the camera sessions explicitly named on the command line. It checks each prediction and annotation pair, then takes labels **only** from human entries. To make independent training patches, give each physical set an ID, draw your own body and scoring rectangles and label the actual outcome. For d4, include the repeated marks at the upward vertex. Avoid mixing several physical sets under one ID. With a tray area selected the coordinates are relative to that area. The prediction also records the sensor dimensions and selected rectangle.
+[prepare_captures.py](../../dice-reader/learning/prepare_captures.py) reads only the camera sessions explicitly named on the command line. It checks each prediction and annotation pair, then takes labels **only** from human entries. To make independent training patches, give each physical set an ID, draw your own body and scoring rectangles and label the actual outcome. For d4, include the repeated marks at the upward vertex. Avoid mixing several physical sets under one ID. With a tray area selected the coordinates are relative to that area. The prediction also records the sensor dimensions and selected rectangle.
 
 Choose separate evaluation sessions and physical sets before preparing data. A session ID is the directory immediately inside `%LOCALAPPDATA%\DiceReader\captures`. In the following example replace the session and reserved set IDs with your own. Use NumPy and Pillow. Run from the workspace root.
 
@@ -70,6 +76,6 @@ python dice-reader/learning/prepare_captures.py --train-session $session --exclu
 
 The first command reports eligibility only. The second creates new local pixel patches, labels, a source manifest and an index. Repeat either selector for more sessions or excluded sets. Demos, imports, suggestions, missing mark boxes, unreadable results and printed tens on d10s cannot become examples. The converter keeps one view per roll, preferring the most eligible labels. It rejects exact duplicates under different roll IDs. The camera and session tags still rely on honest labeling. A set ID typo, copied frame or repeated physical throw under a new identifier can defeat grouping.
 
-These patches can replace the `--photos` input to [train_mixed.py](../learning/train_mixed.py) alongside synthetic training images. Use `--holdout` with a lower-case set ID to omit that set if included, or `--holdout all` to include every already-selected training set. Use a new output checkpoint and leave the release unchanged. The d6-specific fold runner validates its own inventory and should not be used on arbitrary mixed sessions.
+These patches can replace the `--photos` input to [train_mixed.py](../../dice-reader/learning/train_mixed.py) alongside synthetic training images. Use `--holdout` with a lower-case set ID to omit that set if included, or `--holdout all` to include every already-selected training set. Use a new output checkpoint and leave the release unchanged. The d6-specific fold runner validates its own inventory and should not be used on arbitrary mixed sessions.
 
-The three [preparation tests](../learning/test_prepare_captures.py) use synthetic schema fixtures for all six types. A two-update smoke test passed the generated six-type patches through both trainers and Windows ML parity. This tests file compatibility only. No personal captures were read or used to update the package.
+The three [preparation tests](../../dice-reader/learning/test_prepare_captures.py) use synthetic schema fixtures for all six types. A two-update smoke test passed the generated six-type patches through both trainers and Windows ML parity. This tests file compatibility only. No personal captures were read or used to update the package.

@@ -1,20 +1,16 @@
-# Studio capture
+# Render training data in Blender
 
-[Studio](renderer/render_dataset.py) renders isolated crops and paired empty and occupied trays for the offline dice reader. It also supplies artwork for Roll Lab. Use Blender only to recreate data. The packaged app uses the resulting local assets.
+[Studio](../../blender-dice/renderer/render_dataset.py) renders isolated crops and paired empty and occupied trays for the offline dice reader. It also supplies artwork for Roll Lab. Use Blender only to recreate data. The packaged app uses the resulting local assets.
 
-## Compare camera and rendered examples
+1. [Run a small batch](#start-with-a-small-inspection) with Blender 5.0, Windows fonts and the [tray scans](../../assets/surfaces/README.md).
+2. [Select the split](#pick-a-split-before-rendering) before generating images for training or evaluation.
+3. [Check the labels](#validate-independently) before packing the data.
 
-Open the [local comparison guide](../render-review/studio-guide/index.html) for seven numbered d6 photo comparisons, face-reading examples, mixed throws and cases that need a new view. The camera examples and their reviewed boxes are development data. All other shapes use simulated examples only. Try the body and scoring overlays, or toggle the paired empty tray. Use the arrow keys to move through a group.
-
-The guide reads relative image links inside this workspace. It never copies the original photos. Keep the generated page and the camera crops local. [galleries/build_render_guide.py](galleries/build_render_guide.py) uses only the Python standard library. After generating the recorded batches and confirming the reviewed d6 photos are present, run the following command to create a fresh guide.
-
-~~~powershell
-python blender-dice/galleries/build_render_guide.py --out render-review/studio-guide-local
-~~~
+To repeat the published study, start with the setup below and use the [recorded batch commands](#recreate-the-recorded-batches).
 
 ## Start with a small inspection
 
-From the workspace root, use Blender 5.0 in a fresh background process. These example paths must be new. Confirm that the selected TrueType files in [renderer/dice_materials.py](renderer/dice_materials.py) are present under C:/Windows/Fonts. The Windows font files stay on the rendering machine. They are not distributed with the app.
+From the workspace root, use Blender 5.0 in a fresh background process. These example paths must be new. Confirm that the selected TrueType files in [renderer/dice_materials.py](../../blender-dice/renderer/dice_materials.py) are present under C:/Windows/Fonts. The Windows font files stay on the rendering machine. They are not distributed with the app.
 
 ~~~powershell
 $blender = 'C:\Program Files\Blender Foundation\Blender 5.0\blender.exe'
@@ -24,16 +20,26 @@ $studio = @('blender-dice/renderer/render_dataset.py','--')
 python blender-dice/galleries/build_batch_gallery.py render-review/studio-local-pilot
 ~~~
 
-Open the generated index.html. This run renders six mixed views with one die of each type, a shared empty frame and 36 crops showing 1. Toggle paint masks and projected outlines to compare the actual image and labels. The first local [pilot gallery](../render-review/studio-pilot/index.html) is available on the rendering machine.
+Open the generated index.html. This run renders six mixed views with one die of each type, a shared empty frame and 36 crops showing 1. Toggle paint masks and projected outlines to compare the actual image and labels. The first local [pilot gallery](../../render-review/studio-pilot/index.html) is available on the rendering machine.
 
 The generator refuses an existing destination or a saved input scene. Check the exit code and the final settings.json. A partial folder may contain valid PNG files and a truncated manifest. Use a fresh directory to retry. Blender supplies NumPy. OptiX on a supported NVIDIA card is preferred for both Cycles rendering and denoising. Other Cycles backends use Open Image Denoise. Use --cpu for CPU rendering or --raw to omit the final denoiser. Rendering and training have different hardware needs from the reader.
 
+## Compare camera and rendered examples
+
+Open the [local comparison guide](../../render-review/studio-guide/index.html) for seven numbered d6 photo comparisons, face-reading examples, mixed throws and cases that need a new view. The camera examples and their reviewed boxes are development data. All other shapes use simulated examples only. Try the body and scoring overlays, or toggle the paired empty tray. Use the arrow keys to move through a group.
+
+The guide reads relative image links inside this workspace. It never copies the original photos. Keep the generated page and the camera crops local. [galleries/build_render_guide.py](../../blender-dice/galleries/build_render_guide.py) uses only the Python standard library. After generating the recorded batches and confirming the reviewed d6 photos are present, run the following command to create a fresh guide.
+
+~~~powershell
+python blender-dice/galleries/build_render_guide.py --out render-review/studio-guide-local
+~~~
+
 ## Scene design
 
-* **Solids.** The [geometry catalog](GEOMETRY.md) and [engraved mesh builder](renderer/render_polyhedra.py) seat the actual rounded support face on the table. The scored surface is the top face except on the d4, where three matching inscriptions surround its highest vertex. Standalone 6 and 9 have an orientation cue. A d10 value of 10 is printed as 0. These batches exclude pips, percentile dice, bottom-reading d4s and special symbols.
-* **Light and material.** Polished resin, plain plastic, marbled and flecked castings, metal and painted recesses have separate material responses. Transparent and mica finishes contain small, irregular foil fragments inside the shell. The key light, fill, strip reflection and room brightness vary independently of the pose. A mix of warm and cool sources creates colored highlights. Most ground surfaces combine the [shared 2K color, roughness and tangent-space normal scans](../assets/surfaces/README.md). Procedural grounds use local fibers, grain or embossing.
+* **Solids.** The [geometry catalog](../../blender-dice/GEOMETRY.md) and [engraved mesh builder](../../blender-dice/renderer/render_polyhedra.py) seat the actual rounded support face on the table. The scored surface is the top face except on the d4, where three matching inscriptions surround its highest vertex. Standalone 6 and 9 have an orientation cue. A d10 value of 10 is printed as 0. These batches exclude pips, percentile dice, bottom-reading d4s and special symbols.
+* **Light and material.** Polished resin, plain plastic, marbled and flecked castings, metal and painted recesses have separate material responses. Transparent and mica finishes contain small, irregular foil fragments inside the shell. The key light, fill, strip reflection and room brightness vary independently of the pose. A mix of warm and cool sources creates colored highlights. Most ground surfaces combine the [shared 2K color, roughness and tangent-space normal scans](../../assets/surfaces/README.md). Procedural grounds use local fibers, grain or embossing.
 * **Camera.** Perspective and actual lens defocus are rendered in Cycles. Crop magnification changes both focal length and aperture setting. Lens shift varies framing without changing the physical die. Tray cameras have a modest tilt and a changing field of view. The d4 placement check limits grazing views of apex marks. The tabletops are broad enough to stay out of the frame boundary.
-* **Rolls.** Trays mix colors and matching sets. They include repeated types, copies of the same physical design and repeated values. Objects may share mesh data, with distinct world matrices and independent projected labels. Most camera and light configurations last at most 12 nonempty trays. Each has one matched empty view and slight exposure variations. Physical bounding spheres and screen-space boxes are separated. This makes a readable-roll experiment. See [the challenge set](README.md#check-for-false-reads) for merged dice, clipping, clutter and non-dice.
+* **Rolls.** Trays mix colors and matching sets. They include repeated types, copies of the same physical design and repeated values. Objects may share mesh data, with distinct world matrices and independent projected labels. Most camera and light configurations last at most 12 nonempty trays. Each has one matched empty view and slight exposure variations. Physical bounding spheres and screen-space boxes are separated. This makes a readable-roll experiment. See [the challenge set](baseline-renderer.md#check-for-false-reads) for merged dice, clipping, clutter and non-dice.
 * **Limits.** These are generated settled poses. Real dice can land tilted, touch, roll behind an object or use conventions outside this catalog. The d6 is the only shape with matching real examples here. Paint geometry can be correct while glare, blur or low contrast obscures a result. Synthetic verification alone cannot validate a camera system.
 
 ## Pick a split before rendering
@@ -55,7 +61,7 @@ Use the named groups below. The generator validates that any subset passed with 
 | dozen | Reserved stress test | Willow, porcelainblue, sienna and honey. Ashwood, baize, granite and storm. |
 | lab | Demo only | Shell, lagoon, scarlet, citron. Consistent slate matte ground and projection across all renders. |
 
-Use the lowercase names in the command line. The exact list of fonts and material parameters is in [renderer/dice_materials.py](renderer/dice_materials.py).
+Use the lowercase names in the command line. The exact list of fonts and material parameters is in [renderer/dice_materials.py](../../blender-dice/renderer/dice_materials.py).
 
 | Option | Effect |
 | --- | --- |
@@ -71,11 +77,11 @@ Use the lowercase names in the command line. The exact list of fonts and materia
 | --layout mixed | Cycle standard, reflected and scrambled layouts across the requested styles. Other choices fix one layout for all sets. Default standard. |
 | --samples 28 | Cycles samples per pixel. Higher settings can smooth difficult glossy or transmissive materials. |
 
-Group c uses a different rendering profile. The [camera settings](renderer/camera_profiles.py) use the measured d6 crop size and favor a near-vertical lens, with tilted examples, more focus variation, highlights and dark foreground shadows. The Standard color transform permits abrupt highlight clipping. Most other groups use AgX with medium-high contrast. The three procedural ground patterns are inspired by high-frequency detail in the available development photos.
+Group c uses a different rendering profile. The [camera settings](../../blender-dice/renderer/camera_profiles.py) use the measured d6 crop size and favor a near-vertical lens, with tilted examples, more focus variation, highlights and dark foreground shadows. The Standard color transform permits abrupt highlight clipping. Most other groups use AgX with medium-high contrast. The three procedural ground patterns are inspired by high-frequency detail in the available development photos.
 
 The d4-only group uses the same full physical tetrahedron, including all visible neighboring marks. Its sets range from a narrow vertical 1 to a wide serif 1, with both lining and non-lining numerals. Each pose saves four results per selected set and surface. Choose the pose count directly. No trays are generated. The group excludes fonts used by Studio development and reserve groups.
 
-Print varies lettering and ink on all six shapes. Its ten additional font files differ from all the other Studio groups. They include heavy slab serifs, old-style and condensed figures, short stems, very broad base strokes on 1 and a range of openings in 4. In the [recorded training batch](../render-review/datasets/studio-train-print/index.html) every shape gets three passes per value. The d4 gets two more, for five per value. Compare [the 1](../render-review/datasets/studio-train-print/crops/knit_slatebar_d4_000_01.png) with [the 4](../render-review/datasets/studio-train-print/crops/knit_slatebar_d4_001_04.png) on the same light casting. The broadest font uses a full-width underline for 6 and 9. Varying cap height, wall color, shallow engraving, gloss, camera tilt and the size of the light source changes how clearly the strokes separate.
+Print varies lettering and ink on all six shapes. Its ten additional font files differ from all the other Studio groups. They include heavy slab serifs, old-style and condensed figures, short stems, very broad base strokes on 1 and a range of openings in 4. In the [recorded training batch](../../render-review/datasets/studio-train-print/index.html) every shape gets three passes per value. The d4 gets two more, for five per value. Compare [the 1](../../render-review/datasets/studio-train-print/crops/knit_slatebar_d4_000_01.png) with [the 4](../../render-review/datasets/studio-train-print/crops/knit_slatebar_d4_001_04.png) on the same light casting. The broadest font uses a full-width underline for 6 and 9. Varying cap height, wall color, shallow engraving, gloss, camera tilt and the size of the light source changes how clearly the strokes separate.
 
 Stone emphasizes a different difficulty. From directly overhead, pale dice with soft lighting can have very little brightness difference between their top face and their neighbors. The long-lens crop view has a tilt of 0.1–6.4 degrees. Some views use a brighter ambient fill with two large opposing softboxes. Three sets have varying amounts of visible marbling, one has a nearly uniform surface and another simulates frosted resin. Each uses dark ink. The fonts, set recipes and ground textures are distinct from the Studio development, reserved and demo groups.
 
@@ -87,13 +93,13 @@ The lab group produces one shared 320 × 320 crop reference, one 1200 × 800 ali
 
 ## Data contract
 
-Studio preserves [the polyhedral label convention](README.md#physical-and-label-conventions). The labels.jsonl and scenes.jsonl paths are relative to the batch. Rely on empty_file in the tray record. A rig can have several paired backgrounds. Empty shots have zero dice and point to themselves. The group, layout, style, variant seed, materials, camera position, projection, lighting and exposure are available in the manifests or settings.json. When the selected layout is mixed, use each individual die's layout. Crops store the die directly in the row. Tray rows include expected_count, arrangement and dice. For a prediction benchmark only supply the expected count when the experiment explicitly calls for it. Box locations, silhouettes, scoring paint and rotations are supervision or diagnostics.
+Studio preserves [the polyhedral label convention](baseline-renderer.md#physical-and-label-conventions). The labels.jsonl and scenes.jsonl paths are relative to the batch. Rely on empty_file in the tray record. A rig can have several paired backgrounds. Empty shots have zero dice and point to themselves. The group, layout, style, variant seed, materials, camera position, projection, lighting and exposure are available in the manifests or settings.json. When the selected layout is mixed, use each individual die's layout. Crops store the die directly in the row. Tray rows include expected_count, arrangement and dice. For a prediction benchmark only supply the expected count when the experiment explicitly calls for it. Box locations, silhouettes, scoring paint and rotations are supervision or diagnostics.
 
 Masks are 8-bit images with per-die IDs at pixel centers. They describe visible scoring paint after the recess walls hide parts of the floor and before sampling, denoising, highlights and defocus. Projected mark bounds cover all scoring paint on the floor, including all three repetitions on a d4. Embedded flakes and material effects do not change the geometric masks.
 
 ## Validate independently
 
-Run the desktop Python checks with NumPy and Pillow. Use a fresh audit directory for every Blender invocation. The validation scripts import the existing [independent audit](../render-review/POLY_AUDIT.md) implementations. They never invoke the dice reader. Numeric validation is separate from predictions.
+Run the desktop Python checks with NumPy and Pillow. Use a fresh audit directory for every Blender invocation. The validation scripts import the existing [independent audit](mesh-audit.md) implementations. They never invoke the dice reader. Numeric validation is separate from predictions.
 
 ~~~powershell
 $batch = 'render-review/studio-local-pilot'
@@ -103,7 +109,7 @@ $env:OPENBLAS_NUM_THREADS = '1'
 python blender-dice/validation/validate_dataset.py $batch $audit --report "$audit/report.json"
 ~~~
 
-The Blender step reconstructs the exact engraved meshes and verifies the recipe against the batch. It checks connectivity, triangle windings, assignment of paint to all faces, direction of the normals, presence of 6/9 cues and the support area in each scoring pose. It records first-hit ray samples on the paint and, by default, one camera view of each style and shape per modality if available. Set --rays -1 to probe every view. The output includes separate JSON and NPZ files per layout. The [recorded audits](STATUS.md#studio-and-roll-lab) used --rays 1 for the Lab and training batches and --rays -1 for the development, soft, blind, clean and dozen batches.
+The Blender step reconstructs the exact engraved meshes and verifies the recipe against the batch. It checks connectivity, triangle windings, assignment of paint to all faces, direction of the normals, presence of 6/9 cues and the support area in each scoring pose. It records first-hit ray samples on the paint and, by default, one camera view of each style and shape per modality if available. Set --rays -1 to probe every view. The output includes separate JSON and NPZ files per layout. The [recorded audits](../reports/renderer-experiments.md#studio-and-roll-lab) used --rays 1 for the Lab and training batches and --rays -1 for the development, soft, blind, clean and dozen batches.
 
 The Python step compares the ray stencils to TrueType renderings from Pillow, projects the independently inspected meshes, checks silhouettes, camera poses, coverage, arrangement, tray references and masks. It reports the first-hit intersection over union on the sampled camera views. It also uses known glyph locations and the corresponding font to compare visible RGB against projected numeral templates. That last check can identify a missing or washed-out inscription. It is much easier than reading an unknown die in an unknown view. For a d4 it counts three marks per result.
 
@@ -117,7 +123,7 @@ The command reports tenth, fiftieth and ninetieth percentiles. The diagnostic re
 
 ## Nearby, touching and obstructed dice
 
-[renderer/render_close_dice.py](renderer/render_close_dice.py) separates three camera tasks in sibling folders, each with scenes.jsonl, empty reference frames, masks and settings. Keep the trial counts separate. All expected counts are the actual physical counts. The close batches have their own validation step because ordinary Studio checks require separated bounding boxes.
+[renderer/render_close_dice.py](../../blender-dice/renderer/render_close_dice.py) separates three camera tasks in sibling folders, each with scenes.jsonl, empty reference frames, masks and settings. Keep the trial counts separate. All expected counts are the actual physical counts. The close batches have their own validation step because ordinary Studio checks require separated bounding boxes.
 
 * **tight** gives readable dice in groups of two, four or six. The closest two convex silhouettes are 3–8 or 9–16 pixels apart in the 960 × 640 frame. Their axis-aligned boxes can overlap. The first two mask IDs identify this pair.
 * **contact** gives two readable dice in verified physical contact. A pair of opposed support points or a vertex touching a cube wall defines the contact. Every result remains visible in the geometric paint mask. This is a positive case, even if the detector merges the two bodies.
@@ -136,11 +142,11 @@ Append --plan to the first command to test all placements and paint rays without
 
 ## Matched dice and non-dice
 
-[renderer/render_rejection_pairs.py](renderer/render_rejection_pairs.py) addresses two opposite mistakes. The guard can reject a light numbered d6 against a busy dark textile, or accept a keycap as a d6. Each trial pairs a single physically modeled die with a single similarly printed object. Location on the tabletop, yaw, camera, lamps, exposure and typeface match within each pair. Some objects also share the paint color and full material shader of the die. The printed value can differ. There are stepped, skirted and tapered keycaps, metallic coins, printed tiles, chips, polygonal tokens and round counters with numbered panels.
+[renderer/render_rejection_pairs.py](../../blender-dice/renderer/render_rejection_pairs.py) addresses two opposite mistakes. The guard can reject a light numbered d6 against a busy dark textile, or accept a keycap as a d6. Each trial pairs a single physically modeled die with a single similarly printed object. Location on the tabletop, yaw, camera, lamps, exposure and typeface match within each pair. Some objects also share the paint color and full material shader of the die. The printed value can differ. There are stepped, skirted and tapered keycaps, metallic coins, printed tiles, chips, polygonal tokens and round counters with numbered panels.
 
 The training group has twelve die finishes including three additional pale sets, with four high-detail surfaces and light arrangements. One empty image per rig supports the same tray comparison used by the desktop reader. The separate development group uses four distinct die sets and font files, resampled surface textures, different cameras and new prop dimensions. The development finishes include chalk, already used in the soft development batch. Reserve them for development. Neither group uses the blind or clean finishes.
 
-The manifest for [the training gallery](../render-review/datasets/studio-guard-train/index.html) and [the development gallery](../render-review/studio-guard-dev/index.html) is scenes.jsonl. Records alternate between the genuine die and its distractor. Each image has a unique roll_id. Keep both members of each pair_id together. All trials use an expected count of one, except the empty references. Only negative trials have reject_roll set to true. These have an empty dice array and a prop record with its actual projected box. Use a predicted foreground box when measuring detection. Positive trials have exactly one entry in dice. The labels.jsonl file is an alternative single-die index of those same positive tray images, with coordinates in the entire 768 × 512 frame. Count each control once.
+The manifest for [the training gallery](../../render-review/datasets/studio-guard-train/index.html) and [the development gallery](../../render-review/studio-guard-dev/index.html) is scenes.jsonl. Records alternate between the genuine die and its distractor. Each image has a unique roll_id. Keep both members of each pair_id together. All trials use an expected count of one, except the empty references. Only negative trials have reject_roll set to true. These have an empty dice array and a prop record with its actual projected box. Use a predicted foreground box when measuring detection. Positive trials have exactly one entry in dice. The labels.jsonl file is an alternative single-die index of those same positive tray images, with coordinates in the entire 768 × 512 frame. Count each control once.
 
 ~~~powershell
 $guard = 'render-review/studio-local-guard'
@@ -155,7 +161,7 @@ Use --plan to verify placements without rendering. Use --quick for only twelve p
 
 ## Startup artwork
 
-[renderer/render_app_demos.py](renderer/render_app_demos.py) renders [four paired compositions](../render-review/studio-demos/index.html) on the same 1200 × 800 flannel surface with one shared empty frame. Use this separate workflow for demonstration artwork only. It uses a mix of existing non-reserved materials, including familiar training and Lab finishes. Keep its demo split out of training and performance estimates.
+[renderer/render_app_demos.py](../../blender-dice/renderer/render_app_demos.py) renders [four paired compositions](../../render-review/studio-demos/index.html) on the same 1200 × 800 flannel surface with one shared empty frame. Use this separate workflow for demonstration artwork only. It uses a mix of existing non-reserved materials, including familiar training and Lab finishes. Keep its demo split out of training and performance estimates.
 
 The clear example always shows 3 on a d4, d6 and d8, 4 on a d10, 7 on a d12 and 20 on a d20, totaling 40. The diagnostic changes the d10 to a printed 0, which means 10. A matte paper disc rests on the tip of the d4. Its radius comes from the projected sight lines to all three apex inscriptions. The diagnostic has an unknown total. The manifest retains the physical value for inspection, with readable set to false on the d4 and no pixels assigned to it in the visible mask.
 
@@ -168,7 +174,7 @@ python blender-dice/validation/validate_app_demos.py $demo $demoChecks --report 
 python blender-dice/galleries/build_batch_gallery.py $demo
 ~~~
 
-Use --designs arc aurora ember jewel to select the desired compositions. Omitting that option renders all four. Use --plan on the first command to check geometry, framing and occlusion without creating files. The independent [demo audit](validation/validate_app_demos.py) checks the camera and empty reference, verifies the visible paint against the actual mesh and tests the hidden rays against the inscribed circle of the disc.
+Use --designs arc aurora ember jewel to select the desired compositions. Omitting that option renders all four. Use --plan on the first command to check geometry, framing and occlusion without creating files. The independent [demo audit](../../blender-dice/validation/validate_app_demos.py) checks the camera and empty reference, verifies the visible paint against the actual mesh and tests the hidden rays against the inscribed circle of the disc.
 
 ## Recreate the recorded batches
 

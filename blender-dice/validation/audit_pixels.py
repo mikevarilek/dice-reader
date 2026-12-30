@@ -1,4 +1,4 @@
-"""Audit projected mesh annotations and measured RGB. See POLY_AUDIT.md."""
+"""Audit projected mesh annotations and measured RGB. See docs/guides/mesh-audit.md."""
 import argparse
 from collections import Counter
 from functools import lru_cache

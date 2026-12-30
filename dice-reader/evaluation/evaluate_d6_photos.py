@@ -11,7 +11,6 @@ import sys
 
 from evaluate_checkpoint import digest, ROOT, LAB, OUT, CHECKPOINTS
 from audit_splits import photos
-sys.path.insert(0, str(ROOT / "learning"))
 from summarize_predictions import summary
 
 

@@ -20,7 +20,7 @@ Select a die and switch the **Camera** menu while watching its close-up. Compare
 | Soft focus | Blurs fine detail and adds sensor noise, a small exposure variation and JPEG compression. |
 | Light shift | Simulates warmer light entering from the right after the empty reference was captured. Includes mild blur, noise and JPEG compression. |
 
-The [camera simulation](../desktop/RollLabSensor.cs) processes pixels after resizing. The empty tray and occupied tray get separate noise and exposure variations. Their geometry stays aligned. Each roll has a repeatable sensor seed, so changing a face or switching back to a previous preset keeps the noise pattern stable. A new roll or retry draws a fresh seed independently of the dice. JPEG compression runs in memory. These approximations cannot predict the effects of a particular webcam, autofocus behavior, changing reflections or actual motion.
+The [camera simulation](../../dice-reader/desktop/RollLabSensor.cs) processes pixels after resizing. The empty tray and occupied tray get separate noise and exposure variations. Their geometry stays aligned. Each roll has a repeatable sensor seed, so changing a face or switching back to a previous preset keeps the noise pattern stable. A new roll or retry draws a fresh seed independently of the dice. JPEG compression runs in memory. These approximations cannot predict the effects of a particular webcam, autofocus behavior, changing reflections or actual motion.
 
 ## Test a selection 20 times
 
@@ -30,7 +30,7 @@ The lab opens the first wrong accepted roll, or the first withheld roll if there
 
 ## What this checks
 
-The [desktop compositor](../desktop/RollLab.cs) builds an image from [studio examples](../../render-review/studio-lab) and a common reference plate. Each finish has one rendering for every legal result, with one ordinary zero-based d10 and an apex-reading d4. The packer extracts the bodies and estimates soft contact shadows from a matched empty frame. The simulator changes positions and in-plane angles while keeping the dice separated. It reuses the same render for the same finish, type and value. There are no collisions or actual roll dynamics.
+The [desktop compositor](../../dice-reader/desktop/RollLab.cs) builds an image from [studio examples](../../render-review/studio-lab) and a common reference plate. Each finish has one rendering for every legal result, with one ordinary zero-based d10 and an apex-reading d4. The packer extracts the bodies and estimates soft contact shadows from a matched empty frame. The simulator changes positions and in-plane angles while keeping the dice separated. It reuses the same render for the same finish, type and value. There are no collisions or actual roll dynamics.
 
 The production `Tray.Analyze` call receives the displayed frame before overlays, the empty reference, the expected count and the mixed reader's predictor. It must find and classify the dice itself. The comparison then pairs boxes one to one at intersection over union of at least 0.50. Every type, value and location must match, with no missing or extra detection and a total returned, for a complete success. The displayed time covers that one analysis call. It excludes composition, resizing, camera simulation and the interface.
 
@@ -38,7 +38,7 @@ These are demonstration assets. The examples can expose problems such as a wrong
 
 ## Developer reproduction
 
-From the workspace root, use the existing [Blender studio](../../blender-dice/STUDIO_CAPTURE.md) batch if present. The following command recreates it only in a fresh location. The local source batch used Blender 5.0.0, OptiX, seed 97843 and 36 samples. Rendering requires the developer setup and fonts listed in the studio guide.
+From the workspace root, use the existing [Blender studio](render-training-data.md) batch if present. The following command recreates it only in a fresh location. The local source batch used Blender 5.0.0, OptiX, seed 97843 and 36 samples. Rendering requires the developer setup and fonts listed in the studio guide.
 
 ```powershell
 $lab = "render-review/studio-lab"
@@ -47,7 +47,7 @@ if (!(Test-Path -LiteralPath $lab)) {
 }
 ```
 
-Use Python with NumPy and Pillow to prepare the app assets. [../release/pack_roll_lab.py](../release/pack_roll_lab.py) accepts the dedicated demo split. It requires all 60 results per finish. It refuses to replace an existing output directory. Verification regenerates the files in memory and compares their bytes against the local pack. A different source export or codec version may change the bytes.
+Use Python with NumPy and Pillow to prepare the app assets. [../release/pack_roll_lab.py](../../dice-reader/release/pack_roll_lab.py) accepts the dedicated demo split. It requires all 60 results per finish. It refuses to replace an existing output directory. Verification regenerates the files in memory and compares their bytes against the local pack. A different source export or codec version may change the bytes.
 
 ```powershell
 $assets = "dice-reader/out/RollLab"
@@ -57,13 +57,13 @@ if (!(Test-Path -LiteralPath $assets)) {
 python -s -B dice-reader/release/pack_roll_lab.py $lab $assets --verify
 ```
 
-The four sprite sheets, empty tray and manifest occupy about 10.6 MiB in the original build. Use the normal [build prerequisites](../README.md) and staged models. Run the following from `dice-reader` after building. The test writes reports to `out/rolllab-report`.
+The four sprite sheets, empty tray and manifest occupy about 10.6 MiB in the original build. Use the normal [build prerequisites](studio-desktop.md) and staged models. Run the following from `dice-reader` after building. The test writes reports to `out/rolllab-report`.
 
 ```powershell
 .\out\Check.exe rolllab
 ```
 
-[RollLabTests.cs](RollLabTests.cs) exercises the modal dialog, count limits, repeats, same-value retries, half resolution, the zero face, unchanged neighboring pixels, close during inference, equal-sum errors and missed or extra boxes. It checks the batch counts, cancellation, navigation, retention of original results and separation across 144 random arrangements. A neutral target checks edge alignment, changes in color, independent noise, and reproducibility. The demonstration replay shuffles all 240 supplied sprites with seed 107213 into 40 six-die scenes, reads each scene at both resolutions on **Clean**, and writes [the comparison CSV](../out/rolllab-report/results.csv). These are paired views of the same 40 scenes. A different model or compositor build can produce different outcomes.
+[RollLabTests.cs](../../dice-reader/checks/RollLabTests.cs) exercises the modal dialog, count limits, repeats, same-value retries, half resolution, the zero face, unchanged neighboring pixels, close during inference, equal-sum errors and missed or extra boxes. It checks the batch counts, cancellation, navigation, retention of original results and separation across 144 random arrangements. A neutral target checks edge alignment, changes in color, independent noise, and reproducibility. The demonstration replay shuffles all 240 supplied sprites with seed 107213 into 40 six-die scenes, reads each scene at both resolutions on **Clean**, and writes [the comparison CSV](../../dice-reader/out/rolllab-report/results.csv). These are paired views of the same 40 scenes. A different model or compositor build can produce different outcomes.
 
 ## Export the fixed development trays
 
@@ -73,7 +73,7 @@ To compare reader builds on identical images, run this command from `dice-reader
 .\out\Check.exe labimages
 ```
 
-[LabImages.cs](LabImages.cs) uses the desktop compositor without loading a model. It exports [rolllab-dev](../../render-review/rolllab-dev) once. Running it again checks the bytes of every expected PNG and the manifest without replacing any files. The original batch has 101 distinct 1200 × 800 PNGs, including a shared empty reference. The images take about 82.6 MiB. The manifest includes a SHA-256 digest for each PNG. Its original SHA-256 is `3e3d55a9c3bb6cd93c7f01f43319724e2ec3e328ccbcd89357ae424ebf4ff0c0`. Reproduction depends on the packed assets, Windows image codec and framework random number generator.
+[LabImages.cs](../../dice-reader/checks/LabImages.cs) uses the desktop compositor without loading a model. It exports [rolllab-dev](../../render-review/rolllab-dev) once. Running it again checks the bytes of every expected PNG and the manifest without replacing any files. The original batch has 101 distinct 1200 × 800 PNGs, including a shared empty reference. The images take about 82.6 MiB. The manifest includes a SHA-256 digest for each PNG. Its original SHA-256 is `3e3d55a9c3bb6cd93c7f01f43319724e2ec3e328ccbcd89357ae424ebf4ff0c0`. Reproduction depends on the packed assets, Windows image codec and framework random number generator.
 
 | Series | Seed | Rolls | Selection |
 |---|---:|---:|---|
@@ -81,16 +81,16 @@ To compare reader builds on identical images, run this command from `dice-reader
 | `mixed` | 402917 | 40 | One each of d4, d6, d8, d10, d12 and d20 in assorted finishes |
 | `shell` | 170616 | 20 | Two d8s and one d10 in the pale marbled Shell finish |
 
-Use the `lab` group in [../evaluation/evaluate_checkpoint.py](../evaluation/evaluate_checkpoint.py) to evaluate the trays. The first row of `scenes.jsonl` is the empty tray paired with itself. The next 100 rows contain 540 dice in total. The export labels every row as `source=synthetic` and `split=demo`. All three series draw from the same sprite pack. Keep them together as a separate development diagnostic and exclude them from training and blind evaluation.
+Use the `lab` group in [../evaluation/evaluate_checkpoint.py](../../dice-reader/evaluation/evaluate_checkpoint.py) to evaluate the trays. The first row of `scenes.jsonl` is the empty tray paired with itself. The next 100 rows contain 540 dice in total. The export labels every row as `source=synthetic` and `split=demo`. All three series draw from the same sprite pack. Keep them together as a separate development diagnostic and exclude them from training and blind evaluation.
 
 The boxes come from the authored silhouettes and scoring marks transformed with the sprites. `die_xywh` rounds the body bounds out to integer pixels. `mark_xywh` bounds the projected scoring rectangles, including all three d4 tip labels, so it can include more background than a tight visible ink mask. Use that distinction when interpreting oracle crops. All 240 replay labels, finishes and die boxes matched the original full-size replay CSV. All 540 scoring regions fit their dice and all body boxes were disjoint within each roll.
 
 ## Reproduce the release camera sweep
 
-The [recorded results](../STUDIO.md#actual-roll-lab-code-on-the-development-pc) use a separate [script](../evaluation/benchmark_roll_lab.ps1) that loads the frozen Windows assembly and its model files, checks the package digests and calls the same scene composition and reading methods. This developer test changes no application files. It requires Windows PowerShell and the original release tree. Use a fresh CSV path from dice-reader.
+The [recorded results](../reports/studio-results.md#actual-roll-lab-code-on-the-development-pc) use a separate [script](../../dice-reader/evaluation/benchmark_roll_lab.ps1) that loads the frozen Windows assembly and its model files, checks the package digests and calls the same scene composition and reading methods. This developer test changes no application files. It requires Windows PowerShell and the original release tree. Use a fresh CSV path from dice-reader.
 
 ~~~powershell
 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\evaluation\benchmark_roll_lab.ps1 -Rolls 240 -Seed 642193 -Output out/evaluations/studio/practice-next.csv
 ~~~
 
-The [reference CSV](../out/evaluations/studio/practice.csv) records one line for each of six paired views of each roll. A correct sum with a different type is still a failure. Two such errors occur on Light shift. Use separate full frames, such as the [custom Blender requests](../../blender-dice/CUSTOM_ROLLS.md), to test new artwork and viewpoints.
+The [reference CSV](../../dice-reader/out/evaluations/studio/practice.csv) records one line for each of six paired views of each roll. A correct sum with a different type is still a failure. Two such errors occur on Light shift. Use separate full frames, such as the [custom Blender requests](../../blender-dice/CUSTOM_ROLLS.md), to test new artwork and viewpoints.

@@ -1,0 +1,26 @@
+Dice Reader    |    Capture
+
+Extract the whole folder and start DiceReader.exe on Windows x64.
+
+C starts the camera. For an automatic reading press E with the tray
+empty. Choose the expected count, then roll. Press N before another
+throw. More tools opens calibration, tray area, and file options.
+
+Press Space for a snapshot. Keep your hands off the desk while the
+camera settles. Esc cancels. Locked results and open photos use the
+image already on screen. You can take photos without an empty tray.
+
+The photo is saved before you label it. The amber box is the current
+die. F1 through F6 choose d4, d6, d8, d10, d12 or d20. Type the
+printed number and press Enter. Use U for unreadable. A printed d10
+zero scores ten. Read a d4 at the top vertex. Check every label.
+
+A adds a box. Arrows move it, Shift + arrows resize, Ctrl makes small
+adjustments. M switches between the die and its scoring mark. Delete
+skips a box. Ctrl + Z undoes an entry. E marks an empty tray.
+F7 edits the set ID and lighting. Ctrl + S saves the labels.
+Press N before the next throw. Use F2 to label from More tools.
+
+The reader can make mistakes. Check the dice before using a total.
+Saved photos may include private details. They stay on this PC in
+%LOCALAPPDATA%\DiceReader\captures.

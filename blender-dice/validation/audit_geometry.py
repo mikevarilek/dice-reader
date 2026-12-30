@@ -1,4 +1,4 @@
-"""Independent acceptance tests for polyhedral dice. See POLY_AUDIT.md.
+"""Independent acceptance tests for polyhedral dice. See docs/guides/mesh-audit.md.
 
 The geometry pass needs only numpy. No generated vertex lists, pose tables or
 face lookup helpers are imported into the oracle. The only generator entrypoint

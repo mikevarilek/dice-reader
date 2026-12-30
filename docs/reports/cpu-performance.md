@@ -2,7 +2,7 @@
 
 These are controlled timing checks on **one** AMD Ryzen 7 5800 machine with 8 cores and 16 logical processors. They show whether the reader keeps up when Windows schedules it on fewer processors. They cannot predict the speed of other CPUs. In particular, Windows ML still detected the full physical machine when the process was restricted. Runtime thread scheduling on a native two- or four-core machine could differ considerably.
 
-[Check the script](../evaluation/benchmark_cpu.ps1) · [Sequence design](SEQUENCE.md) · [Full results](../STUDIO.md)
+[Check the script](../../dice-reader/evaluation/benchmark_cpu.ps1) · [Sequence design](roll-sequences.md) · [Full results](studio-results.md)
 
 ## Inputs
 
@@ -23,11 +23,11 @@ The checker executable comes from the recorded release snapshot. All model files
 
 The single-frame check returned the expected total in all 12 measured attempts per size and mask. The single-processor condition still failed the live lock test with a longest polling gap of 1,609 ms. In this run, the single-frame median time was actually higher with two processors than one. This reinforces the limits of artificially restricting a threaded runtime. Do not treat these figures as hardware rankings. They are from a single repeat series on one computer.
 
-The live check compares full layouts and the expected totals of 40 and 80. A long callback can be mistaken for a stale camera stream. The existing protection discards an unfinished decision across a gap longer than 800 ms. On the two-processor limit the longest observed gaps were already 779 ms and 775 ms. In a separate [contention check](StudioLive/README.md) sustained gaps prevented the reader from locking. A stable decision is separate from an accurate one.
+The live check compares full layouts and the expected totals of 40 and 80. A long callback can be mistaken for a stale camera stream. The existing protection discards an unfinished decision across a gap longer than 800 ms. On the two-processor limit the longest observed gaps were already 779 ms and 775 ms. In a separate [contention check](../../dice-reader/checks/StudioLive/README.md) sustained gaps prevented the reader from locking. A stable decision is separate from an accurate one.
 
-The [original measurements](../out/evaluations/studio/cpu/) are per-process logs. The first script captured the checker output, but its parent PowerShell process failed to retain the exit code after the child ended. The current script caches the handle, checks the exit code explicitly and records a four-minute limit per child. Read the actual result and timeout lines in the logs. Timing varies with background load, scheduling and processor speed.
+The [original measurements](../../dice-reader/out/evaluations/studio/cpu) are per-process logs. The first script captured the checker output, but its parent PowerShell process failed to retain the exit code after the child ended. The current script caches the handle, checks the exit code explicitly and records a four-minute limit per child. Read the actual result and timeout lines in the logs. Timing varies with background load, scheduling and processor speed.
 
-A [second live run](../out/evaluations/studio/cpu-live.log) confirmed the result with exit codes. On 16, four and two logical processors the checker exited successfully. It locked the six-die roll in 1.35, 3.47 and 8.51 seconds respectively and the twelve-die roll in 2.33, 7.73 and 15.48 seconds. On one logical processor it exited with code 1 after 30.54 seconds. The longest polling gap was 1.47 seconds. Both single-processor runs failed on six dice, so neither reached twelve.
+A [second live run](../../dice-reader/out/evaluations/studio/cpu-live.log) confirmed the result with exit codes. On 16, four and two logical processors the checker exited successfully. It locked the six-die roll in 1.35, 3.47 and 8.51 seconds respectively and the twelve-die roll in 2.33, 7.73 and 15.48 seconds. On one logical processor it exited with code 1 after 30.54 seconds. The longest polling gap was 1.47 seconds. Both single-processor runs failed on six dice, so neither reached twelve.
 
 ## Reproduction
 

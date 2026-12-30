@@ -1,6 +1,6 @@
 # Finding dice in a calibrated tray
 
-[Detection.cs](../desktop/Detection.cs) compares an empty tray and the current camera frame. It returns candidate rectangles in the current frame at source resolution. It does this before the user’s expected die count or any model scores enter the decision. [Tray.Analyze](../desktop/Tray.cs) checks the count, size and predictions separately. A good rectangle can still produce a wrong reading or no total.
+[Detection.cs](../../dice-reader/desktop/Detection.cs) compares an empty tray and the current camera frame. It returns candidate rectangles in the current frame at source resolution. It does this before the user’s expected die count or any model scores enter the decision. [Tray.Analyze](../../dice-reader/desktop/Tray.cs) checks the count, size and predictions separately. A good rectangle can still produce a wrong reading or no total.
 
 ## Why six dice on wood were a problem
 
@@ -66,7 +66,7 @@ The correction in `0D3F0C5513A8C926` applies only to a single warning-free box. 
 | dev_leather_control_003 | 211 × 157 → 139 × 140 | 0.583 → 0.965 | d6 showing 5 in both |
 | dev_leather_control_022 | 186 × 149 → 113 × 119 | 0.433 → 0.892 | d6 showing 2 in both |
 
-Only these two rows changed in a serial comparison against `E3FC169E4487DFC4` of ordered boxes and detector warnings on 2,171 scene records. The 25 batches comprised the earlier polyhedral and numbered d6 batches, `poly-challenge/dev`, `poly-challenge/test`, `poly-negatives/train`, `studio-dev`, `studio-dev-camera`, `studio-soft`, all three `studio-close/dev` folders and `studio-guard-dev`. The comparison used the supplied images without adding further camera perturbations. Overlaps use integer label rectangles. We reran the two changed controls with the [mixed models used for the live check](SEQUENCE.md). Numbered d6 mode changed from a refusal to a correct 5 on control 003 and kept the correct 2 on 022. Finding the same number on an oversized box still counted as a localization failure below 0.50 overlap. Both controls were used to develop the change.
+Only these two rows changed in a serial comparison against `E3FC169E4487DFC4` of ordered boxes and detector warnings on 2,171 scene records. The 25 batches comprised the earlier polyhedral and numbered d6 batches, `poly-challenge/dev`, `poly-challenge/test`, `poly-negatives/train`, `studio-dev`, `studio-dev-camera`, `studio-soft`, all three `studio-close/dev` folders and `studio-guard-dev`. The comparison used the supplied images without adding further camera perturbations. Overlaps use integer label rectangles. We reran the two changed controls with the [mixed models used for the live check](roll-sequences.md). Numbered d6 mode changed from a refusal to a correct 5 on control 003 and kept the correct 2 on 022. Finding the same number on an oversized box still counted as a localization failure below 0.50 overlap. Both controls were used to develop the change.
 
 The same before and after predictions held with the additional oriented model (`CFED04915F3B`). The focused checks cover connected shadow streaks, a clipped extension and the corners of a triangular die.
 
@@ -110,7 +110,7 @@ The comparison used isolated builds of the same reader. During detector adjustme
 
 ### Reproducing the checks
 
-Use the [reader build instructions](../README.md) from `dice-reader`. Keep the executable, model files and parity checks together. The focused fixtures in [DetectionTests.cs](DetectionTests.cs) run in the normal self-test. They cover color changes, cast shadows, fragmented faces, adjacent objects, clipping and whole- and half-pixel camera shifts.
+Use the [reader build instructions](../guides/studio-desktop.md) from `dice-reader`. Keep the executable, model files and parity checks together. The focused fixtures in [DetectionTests.cs](../../dice-reader/checks/DetectionTests.cs) run in the normal self-test. They cover color changes, cast shadows, fragmented faces, adjacent objects, clipping and whole- and half-pixel camera shifts.
 
 For a local batch that exists on disk, run the following in PowerShell. Change `$batch` to compare other folders and choose a fresh report directory each time.
 

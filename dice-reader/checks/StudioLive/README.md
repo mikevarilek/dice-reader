@@ -1,6 +1,6 @@
 # Consecutive throws on the frozen Studio reader
 
-From `dice-reader` on Windows x64, run the standalone [driver](Run.ps1) with the [desktop build tools](../../README.md). It needs the existing Studio package, ZIP, local checker, [release catalog](../release.sha256), and the local [Studio Dozen](../../../render-review/studio-dozen/scenes.jsonl) and [demo](../../../render-review/studio-demos/scenes.jsonl) fixtures.
+From `dice-reader` on Windows x64, run the standalone [driver](Run.ps1) with the [desktop build tools](../../../docs/guides/studio-desktop.md). It needs the existing Studio package, ZIP, local checker, [release catalog](../release.sha256), and the local [Studio Dozen](../../../render-review/studio-dozen/scenes.jsonl) and [demo](../../../render-review/studio-demos/scenes.jsonl) fixtures.
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\checks\StudioLive\Run.ps1

@@ -1,8 +1,8 @@
 # Historical numbered d6 evaluation · 2026-12-29
 
-**For the current app see [mixed results and instructions](POLYHEDRAL.md).** This page records the earlier numbered-cube build. A [later review](checks/D6_BOXES.md) changed 12 appearance labels. In the old folds, 223 of 240 test photos had at least one example of their reviewed appearance in training. These counts describe those specific splits. They cannot establish accuracy on new sets. Detection and tracking have also changed.
+**For the current app see [mixed results and instructions](first-mixed-reader.md).** This page records the earlier numbered-cube build. A [later review](reviewed-d6-boxes.md) changed 12 appearance labels. In the old folds, 223 of 240 test photos had at least one example of their reviewed appearance in training. These counts describe those specific splits. They cannot establish accuracy on new sets. Detection and tracking have also changed.
 
-[Regression and evaluation output](out/evaluations/desktop/final.log) · [Real-only predictions](out/evaluations/desktop/real.csv) · [Mixed predictions](out/evaluations/desktop/mixed.csv) · [Second tray replay](out/evaluations/desktop/fresh.csv)
+[Regression and evaluation output](../../dice-reader/out/evaluations/desktop/final.log) · [Real-only predictions](../../dice-reader/out/evaluations/desktop/real.csv) · [Mixed predictions](../../dice-reader/out/evaluations/desktop/mixed.csv) · [Second tray replay](../../dice-reader/out/evaluations/desktop/fresh.csv)
 
 ## Real photo comparison
 
@@ -26,7 +26,7 @@ In the mixed experiment, 47.5% of photos received an answer. Of those answers, 5
 | Speckled | 1 | 1 | 0 | 0 | 0 |
 | Yellow | 68 | 50 | 54 | 44 | 2 |
 
-The desktop model was subsequently evaluated on synthetic trays. It was fit to all 240 real crops and 768 synthetic crops. Do not score the packaged model on those same crops and treat that as independent accuracy. The previous 135/240 and 153/240 comparison in [the generator study](../render-review/CYCLES.md) used a different classifier and no abstention.
+The desktop model was subsequently evaluated on synthetic trays. It was fit to all 240 real crops and 768 synthetic crops. Do not score the packaged model on those same crops and treat that as independent accuracy. The previous 135/240 and 153/240 comparison in [the generator study](../guides/render-numbered-d6.md) used a different classifier and no abstention.
 
 ## Full-frame synthetic replay
 
@@ -39,7 +39,7 @@ The reader is given a fixed empty reference for each setup, the expected count, 
 
 We examined development errors and changed thresholds before rendering the second batch. We kept the numbered-d6 inference settings fixed for that replay. These are single-frame results. With 53 of 80 rolls withheld, the current reader frequently needs a retry. Both batches reuse the same generator, eight die styles and four rigs, and exclude touching dice. Empty views in the original run are compared to themselves. The four new empty views were compared to the original reference images and produced zero detections. No results are available for real trays, mixed polyhedra, moving hands or other hard negatives.
 
-The second batch triggered the generator's strict upright mask overlap check for two slender 1s in [felt 019](out/replay/trays/felt_tray_019.png) and [wood 012](out/replay/trays/wood_tray_012.png), with IoUs 0.684 and 0.720. We visually confirmed the marks and kept the original thresholds and both scenes. The replay uses image pixels, boxes and values. No masks or data from this batch were used for training.
+The second batch triggered the generator's strict upright mask overlap check for two slender 1s in [felt 019](../../dice-reader/out/replay/trays/felt_tray_019.png) and [wood 012](../../dice-reader/out/replay/trays/wood_tray_012.png), with IoUs 0.684 and 0.720. We visually confirmed the marks and kept the original thresholds and both scenes. The replay uses image pixels, boxes and values. No masks or data from this batch were used for training.
 
 ## Runtime and calibration
 
@@ -51,17 +51,17 @@ The optional My dice workflow uses whole-appearance templates. With a single syn
 
 ## Camera settings verification
 
-The [updated run](out/evaluations/desktop/camera-test.log) passed 69 checks including the original 53. The new [camera tests](checks/CameraTests.cs) use simulated formats, driver responses and preview frames. They exercise format ordering and fallback candidates, auto and manual exposure, stepping, received dimensions, refusals, and missing controls. We launched the updated executable from an extracted ZIP in preview mode. Windows camera enumeration returned error 0x80070002 in this session. Physical capture, negotiation and hardware readback are unverified.
+The [updated run](../../dice-reader/out/evaluations/desktop/camera-test.log) passed 69 checks including the original 53. The new [camera tests](../../dice-reader/checks/CameraTests.cs) use simulated formats, driver responses and preview frames. They exercise format ordering and fallback candidates, auto and manual exposure, stepping, received dimensions, refusals, and missing controls. We launched the updated executable from an extracted ZIP in preview mode. Windows camera enumeration returned error 0x80070002 in this session. Physical capture, negotiation and hardware readback are unverified.
 
 The implementation uses [Windows camera controls](https://learn.microsoft.com/en-us/uwp/api/windows.media.devices.videodevicecontroller?view=winrt-26100), [timed exposure](https://learn.microsoft.com/en-us/uwp/api/windows.media.devices.exposurecontrol?view=winrt-26100) and [frame source formats](https://learn.microsoft.com/en-us/uwp/api/windows.media.capture.frames.mediaframesource.setformatasync?view=winrt-26100).
 
 ## Live decision stability
 
-[The roll lock build](out/evaluations/desktop/lock-test.log) passed 97 checks. The earlier test used independent noise and missed the effect of local glare. In a new 55-frame replay we applied a one-pixel horizontal shift and a 6 × 6 patch of glare every tenth frame, starting at frame six. [The previous build](out/evaluations/desktop/before-motion.log) ran 18 full tray analyses and dropped the result for 25 frames after settling. In updated automatic mode the reader ran three analyses and held 19 throughout the remaining frames. A crop with one ivory die held 5. A separate red die crop split into three detections and held a count mismatch after seven analyses. These are synthetic replay results. No change to the classifier was made.
+[The roll lock build](../../dice-reader/out/evaluations/desktop/lock-test.log) passed 97 checks. The earlier test used independent noise and missed the effect of local glare. In a new 55-frame replay we applied a one-pixel horizontal shift and a 6 × 6 patch of glare every tenth frame, starting at frame six. [The previous build](../../dice-reader/out/evaluations/desktop/before-motion.log) ran 18 full tray analyses and dropped the result for 25 frames after settling. In updated automatic mode the reader ran three analyses and held 19 throughout the remaining frames. A crop with one ivory die held 5. A separate red die crop split into three detections and held a count mismatch after seven analyses. These are synthetic replay results. No change to the classifier was made.
 
 The default interface now locks a successful frame and stops polling entirely. The desktop checks verify that the snapshot persists across elapsed time, Read again releases it, disabling the checkbox restores automatic tracking, and changing the count releases a locked roll. The following earlier results describe automatic mode.
 
-[The original stability run](out/evaluations/desktop/stability-test.log) passed 87 checks, including [stationary scene and reroll tests](checks/StabilityTests.cs). The full classifier ran on a 90-frame synthetic replay of the five-die demo with added pixel noise, isolated outliers and brightness drift. Three full tray analyses were sufficient. The displayed total stayed at 19 from frame five through frame 90. Removing the dice cleared the decision on the next frame. Additional checks used scripted conflicting reads, a small changed area within a die in a 3840 × 2160 image, and the desktop Read again action. These checks cover the hold behavior. Live webcam testing is still outstanding.
+[The original stability run](../../dice-reader/out/evaluations/desktop/stability-test.log) passed 87 checks, including [stationary scene and reroll tests](../../dice-reader/checks/StabilityTests.cs). The full classifier ran on a 90-frame synthetic replay of the five-die demo with added pixel noise, isolated outliers and brightness drift. Three full tray analyses were sufficient. The displayed total stayed at 19 from frame five through frame 90. Removing the dice cleared the decision on the next frame. Additional checks used scripted conflicting reads, a small changed area within a die in a 3840 × 2160 image, and the desktop Read again action. These checks cover the hold behavior. Live webcam testing is still outstanding.
 
 The vote requires at least three matches, a strict majority of all observations, and a lead of two over conflicting complete reads combined. A match requires matching die types, values and locations. Invalid frames contribute no positive votes. After seven observations without consensus, a held retry replaces provisional results. In automatic mode, the reader compares the scene and individual regions to stationary references. Large changes trigger immediately. Local changes require three consecutive frames and sufficient coverage. Small or low-contrast motion can escape detection. Use New roll before a throw or Read again to force another vote.
 
@@ -69,7 +69,7 @@ The vote requires at least three matches, a strict majority of all observations,
 
 Developer prerequisites are Visual Studio 2022 C# build tools, .NET Framework reference assemblies, a Windows SDK with Windows.winmd, and Python with NumPy and Pillow. The tested build uses the Windows .NET Framework and [Windows ML CPU session](https://learn.microsoft.com/en-us/uwp/api/windows.ai.machinelearning.learningmodelsession?view=winrt-26100). The small exporter writes a fixed graph per the [ONNX schema](https://github.com/onnx/onnx/blob/main/onnx/onnx.proto). No external model download is required.
 
-Use the existing [batch](../render-review/CYCLES.md), real images and d6_centers.csv. Rebuilding writes generated files under out. The first command requires staged mixed models and sample renders for the current executable. Use a fresh output area. Old appearance folds are retained only for historical comparisons. With existing artifacts, use the second command to rerun the checks. The evaluation executable accepts one or more of test, real, mixed, synthetic, trays and fresh. Bare .onnx paths run numerical parity with their adjacent .check files.
+Use the existing [batch](../guides/render-numbered-d6.md), real images and d6_centers.csv. Rebuilding writes generated files under out. The first command requires staged mixed models and sample renders for the current executable. Use a fresh output area. Old appearance folds are retained only for historical comparisons. With existing artifacts, use the second command to rerun the checks. The evaluation executable accepts one or more of test, real, mixed, synthetic, trays and fresh. Bare .onnx paths run numerical parity with their adjacent .check files.
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File learning/train_d6_models.ps1 -Folds

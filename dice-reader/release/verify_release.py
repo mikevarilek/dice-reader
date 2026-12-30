@@ -56,8 +56,8 @@ def record(path,output):
         f.write("\n".join(lines)+"\n")
 
 
-def pack(path):
-    missing=[name for name in ASSETS if not (APP/name).is_file()]
+def pack(path,app=APP):
+    missing=[name for name in ASSETS if not (app/name).is_file()]
     if missing:
         raise ValueError(f"Build first. Missing {missing}")
     # The output directory can also contain tests, local photos and profiles.
@@ -65,17 +65,17 @@ def pack(path):
     path.parent.mkdir(parents=True,exist_ok=True)
     with ZipFile(path,"x",compression=ZIP_DEFLATED) as z:
         for name in ASSETS:
-            z.write(APP/name,"DiceReader/"+name)
+            z.write(app/name,"DiceReader/"+name)
 
 
-def check(path):
+def check(path,app=APP):
     with TemporaryDirectory(dir=OUT,prefix="verify with spaces ") as work:
         tmp=Path(work)
         with ZipFile(path) as z:
             expected=["DiceReader/"+name for name in ASSETS]
             require(sorted(z.namelist())==sorted(expected),"Unexpected package contents")
             for file,name in zip(expected,ASSETS):
-                require(z.read(file)==(APP/name).read_bytes(),f"Stale packaged file: {name}")
+                require(z.read(file)==(app/name).read_bytes(),f"Stale packaged file: {name}")
             z.extractall(tmp)
         folder=tmp/"DiceReader"
         exe=folder/"DiceReader.exe"

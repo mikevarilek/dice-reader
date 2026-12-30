@@ -1,0 +1,4 @@
+interface:
+  display_name: "Match real dice in Blender"
+  short_description: "Fit a die finish from photos and render labeled examples"
+  default_prompt: "Use $match-dice to approximate these dice in Blender and check the rendered labels."

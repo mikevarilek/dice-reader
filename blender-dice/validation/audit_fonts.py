@@ -1,4 +1,4 @@
-"""Compare ray-tested Blender paint to independent FreeType numerals. See POLY_AUDIT.md."""
+"""Compare ray-tested Blender paint to independent FreeType numerals. See docs/guides/mesh-audit.md."""
 import argparse
 from functools import lru_cache
 import json

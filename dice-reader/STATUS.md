@@ -1,14 +1,32 @@
 # Reader status · 2026-12-30
 
+## Capture
+
+[Capture](README.md) adds keyboard labeling, a simpler home screen and a wait for still camera frames. The [build](release/build_capture.py) passed 51 checks in a fresh source export, including simulated shake, stalled frames, keyboard entry, unreadable marks, proposal corrections and d10 zero. The extracted package opened the demo and read the six-die total of 40. The models are unchanged. A physical camera on a vibrating desk still needs testing.
+
+### A case to label manually
+
+On the [six-die photo match](../render-review/photo-round/trays/carbon_tray_000.png), Capture located all six dice. It correctly accepted d4=4, d8=4, d10=5, d12=7 and d20=12. It rejected d6=2 as **Possible non-die** and withheld the total of 34. The [saved output](../render-review/photo-round/capture-read.json) records the boxes. The cause of the rejection is unknown.
+
+This was one 960 by 640 synthetic development roll on a Ryzen 7 5800 CPU with an empty tray and a supplied count of six. See the [render recipe](../blender-dice/STATUS.md). From the repository root, choose a new JSON filename for a repeat run. Exit code 2 means the total was withheld.
+
+~~~powershell
+$tray = 'render-review/photo-round/trays'
+$reader = 'dice-reader/out/capture/DiceReader/DiceReader.exe'
+Start-Process -FilePath $reader -ArgumentList "--read $tray/carbon_empty.png $tray/carbon_tray_000.png 6 render-review/photo-round/capture-read.json" -Wait -PassThru
+~~~
+
+## Studio
+
 The [source checkout workflow](../DEVELOPMENT.md) passed an isolated Git export on Windows. The checker compiled without data. Restoring 23 inputs from the verified ZIP allowed a full build and fresh package smoke test. The original archive still matches its catalog. The [local archive](../DEVELOPMENT.md#retired-material) includes the checker used for the published results. The current checker isolates temporary profiles and writes reports under `out/evaluations/desktop/`. All 252 checks passed after the migration.
 
-[Windows Studio ZIP](out/releases/DiceReader-Studio-win-x64.zip) · [Quick start](QUICKSTART.txt) · [Results](STUDIO.md) · [Comparison gallery](../render-review/studio-results.html) · [Example pack](out/releases/DiceReader-Tabletop-Trials.zip)
+[Windows Studio ZIP](out/releases/DiceReader-Studio-win-x64.zip) · [Quick start](QUICKSTART.txt) · [Results](../docs/reports/studio-results.md) · [Comparison gallery](../render-review/studio-results.html) · [Example pack](out/releases/DiceReader-Tabletop-Trials.zip)
 
 ## What works locally
 
 Mixed mode detects numbered d4, d6, d8, d10, d12 and d20 dice with an empty reference and expected count. A d4 reads at the tip. A d10 printed 0 scores 10. Pips, base-read d4s, percentile dice and custom symbols are outside its training. An alternative still-image path accepts hand-drawn boxes. Teaching a local profile is optional. Everything runs on the CPU with Windows ML. The Windows x64 archive passed [integrity and startup checks](release/verify_release.py), including missing models, incorrect counts, withheld labels, invalid inputs and overwrite protection. The [core tests](out/evaluations/studio/final-test.log) passed 252 checks.
 
-[Roll lab](checks/ROLL_LAB.md) exercises mixed mode offline on up to 12 dice with repeated types, chosen values, three camera modes and two sizes. **Test 20** compares every location, shape and score. The lab reuses 240 sprites. [Tabletop Trials](out/releases/TabletopTrials/Start.html) offers 27 image pairs from full Blender renders. All 27 replays matched the answer key, including known errors. [Custom rolls](../blender-dice/CUSTOM_ROLLS.md) are a separate developer tool.
+[Roll lab](../docs/guides/roll-lab.md) exercises mixed mode offline on up to 12 dice with repeated types, chosen values, three camera modes and two sizes. **Test 20** compares every location, shape and score. The lab reuses 240 sprites. [Tabletop Trials](out/releases/TabletopTrials/Start.html) offers 27 image pairs from full Blender renders. All 27 replays matched the answer key, including known errors. [Custom rolls](../blender-dice/CUSTOM_ROLLS.md) are a separate developer tool.
 
 ## Measured
 
@@ -22,4 +40,4 @@ The camera settings dialog includes delivered resolution and available controls.
 
 ## Next evidence needed
 
-Use the [physical protocol](checks/CAPTURES.md) to collect new sets and sessions, especially textured d12s, matching dice, printed objects and normal and poor lighting. Preserve wrong totals, empty frames, misses and unreadable labels. Verify 4K delivery, auto exposure and focus with actual hardware. Compare any future model against these regression cases and a newly reserved set.
+Use the [physical protocol](../docs/guides/physical-rolls.md) to collect new sets and sessions, especially textured d12s, matching dice, printed objects and normal and poor lighting. Preserve wrong totals, empty frames, misses and unreadable labels. Verify 4K delivery, auto exposure and focus with actual hardware. Compare any future model against these regression cases and a newly reserved set.

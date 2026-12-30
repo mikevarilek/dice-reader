@@ -1,4 +1,4 @@
-"""Inspect finished Blender meshes in a fresh background process. See POLY_AUDIT.md."""
+"""Inspect finished Blender meshes in a fresh background process. See docs/guides/mesh-audit.md."""
 import argparse
 from collections import defaultdict
 import json
@@ -201,6 +201,16 @@ def main():
     parser.add_argument("--resolution",type=int,default=96,help="Orthographic paint probe resolution (0 skips)")
     parser.add_argument("--batch",type=Path,help="Ray-test every crop and tray in a small render batch")
     args=parser.parse_args(sys.argv[sys.argv.index("--")+1:] if "--" in sys.argv else [])
+    if args.batch and (args.batch/"settings.json").is_file():
+        config=json.loads((args.batch/"settings.json").read_text(encoding="utf8"))
+        if "photo_style" in config:
+            from photo_style import validate_style
+            generator.calibration.register_photo(validate_style(config["photo_style"]))
+            args.calibrated=True
+            args.variant=config["seed"]
+            args.styles=["photo"]
+            args.sides=config["sides"]
+            args.layout=config["layout"]
     if args.calibrated and (args.variant is None or not calibrated):
         parser.error("Use --variant SEED with a calibrated renderer")
     styles=calibrated if args.calibrated else (

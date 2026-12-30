@@ -1,6 +1,6 @@
 # Studio evaluation protocol
 
-Compare the [first Windows preview](../out/releases/DiceReader-win-x64.zip) with [Studio](../out/releases/DiceReader-Studio-win-x64.zip). The detector, default parameters, component models, local agreement and abstention logic are frozen together. Release hashes identify the evaluated versions. Preserve all cases on either side, including failures. The published comparisons become regression inputs after the first reading.
+Compare the [first Windows preview](../../dice-reader/out/releases/DiceReader-win-x64.zip) with [Studio](../../dice-reader/out/releases/DiceReader-Studio-win-x64.zip). The detector, default parameters, component models, local agreement and abstention logic are frozen together. Release hashes identify the evaluated versions. Preserve all cases on either side, including failures. The published comparisons become regression inputs after the first reading.
 
 ## Inputs reserved before scoring
 
@@ -16,8 +16,8 @@ The Windows process receives two images, a count and a fresh output path. It has
 
 An **exact** roll has a total and satisfies every check. A **wrong** roll has a total but fails at least one check, including a bad layout with the same numeric sum. Everything without a total is **withheld**. For each individual die, count missing boxes, withheld labels, wrong type, wrong value and correct labels independently of the roll result. Keep accepted mistakes even inside withheld rolls. Report extra boxes and false empty totals separately.
 
-Run [../evaluation/replay_releases.py](../evaluation/replay_releases.py) on both extracted ZIPs. Independently verify their input and executable archive hashes and the gallery records. As a secondary comparison, run the same threshold rules on the four original and paired groups using the C# checker and the synthetic-only shape-control and token-control checkpoints. All helpers stay fixed. These controls have the same fine-tuning step counts without photo batches. They are a comparison of training recipes. They cannot establish how the physical introduction of other die types would change performance.
+Run [../evaluation/replay_releases.py](../../dice-reader/evaluation/replay_releases.py) on both extracted ZIPs. Independently verify their input and executable archive hashes and the gallery records. As a secondary comparison, run the same threshold rules on the four original and paired groups using the C# checker and the synthetic-only shape-control and token-control checkpoints. All helpers stay fixed. These controls have the same fine-tuning step counts without photo batches. They are a comparison of training recipes. They cannot establish how the physical introduction of other die types would change performance.
 
 ## Before interpreting the results
 
-Use [the data audit](../learning/prepare_datasets.py) and [the photo fold check](../evaluation/audit_splits.py). Inspect [the generation checks](../../blender-dice/STATUS.md). Reserved scenes use distinct roll IDs, seeds and source files. The renderer, meshes, label conventions, shading families and foreground algorithm share assumptions across datasets. Even a perfect held-out score would leave the real-camera question open.
+Use [the data audit](../../dice-reader/learning/prepare_datasets.py) and [the photo fold check](../../dice-reader/evaluation/audit_splits.py). Inspect [the generation checks](../reports/renderer-experiments.md). Reserved scenes use distinct roll IDs, seeds and source files. The renderer, meshes, label conventions, shading families and foreground algorithm share assumptions across datasets. Even a perfect held-out score would leave the real-camera question open.

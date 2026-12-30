@@ -1,7 +1,7 @@
 """Compare exposures and lettering in the paired wood-layout controls.
 
 Run after audit_pixels.py --side-marks on all three layouts. All images
-and manifests are read-only inputs. See POLY_AUDIT.md for the protocol.
+and manifests are read-only inputs. See docs/guides/mesh-audit.md for the protocol.
 """
 import argparse
 from collections import Counter

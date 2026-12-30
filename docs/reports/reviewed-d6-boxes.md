@@ -1,8 +1,8 @@
 # Real numbered d6 boxes
 
-[Review all 240 photos with optional overlays](../../render-review/d6-boxes/index.html) · [Download the manual annotations](d6_boxes.csv) · [Check the data](../evaluation/validate_d6_boxes.py)
+[Review all 240 photos with optional overlays](../../render-review/d6-boxes/index.html) · [Download the manual annotations](../../dice-reader/checks/d6_boxes.csv) · [Check the data](../../dice-reader/evaluation/validate_d6_boxes.py)
 
-These are development photos of one numbered d6 per crop, with 40 examples of each result. The source is the fixed [center-label inventory](../d6_centers.csv) in [real-images/d6](../../dice-image-set/real-images/d6). The labels let us separate die localization, top mark localization and reading with a supplied crop. The photos lack verified set, session and roll IDs. This snapshot contains no pips, other shapes, multi-die scenes or empty trays.
+These are development photos of one numbered d6 per crop, with 40 examples of each result. The source is the fixed [center-label inventory](../../dice-reader/d6_centers.csv) in [real-images/d6](../../dice-image-set/real-images/d6). The labels let us separate die localization, top mark localization and reading with a supplied crop. The photos lack verified set, session and roll IDs. This snapshot contains no pips, other shapes, multi-die scenes or empty trays.
 
 **Important for evaluation.** A second visual grouping changes 12 appearance labels. As a result, 223 of the 240 historical held-out rows have at least one photo of their *reviewed appearance* in the training part of their original fold. The original runs still describe the original splits. They cannot tell us how well the model handles entirely new sets.
 

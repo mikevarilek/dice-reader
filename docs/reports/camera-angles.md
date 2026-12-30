@@ -1,6 +1,6 @@
 # Camera angle diagnostic
 
-[renderer/render_camera_angles.py](renderer/render_camera_angles.py) renders the same 24 six-die rolls at 0°, 15° and 30° off vertical. Each view has one empty reference and 24 occupied frames at 1440 × 960. Use [00](../render-review/studio-angle/00/scenes.jsonl), [15](../render-review/studio-angle/15/scenes.jsonl) and [30](../render-review/studio-angle/30/scenes.jsonl) as three views of one experiment. Every record is synthetic, with group angle and split demo. Keep all three views together and out of training.
+[renderer/render_camera_angles.py](../../blender-dice/renderer/render_camera_angles.py) renders the same 24 six-die rolls at 0°, 15° and 30° off vertical. Each view has one empty reference and 24 occupied frames at 1440 × 960. Use [00](../../render-review/studio-angle/00/scenes.jsonl), [15](../../render-review/studio-angle/15/scenes.jsonl) and [30](../../render-review/studio-angle/30/scenes.jsonl) as three views of one experiment. Every record is synthetic, with group angle and split demo. Keep all three views together and out of training.
 
 Match by pair_id. Each camera image has a unique roll_id. Paths are relative to each angle folder. The usual labels.jsonl is empty because there are no isolated crops. In every roll there is one numbered die of each type. Results vary across rolls and cover all 60 possibilities. The three copies of each roll retain the same results, die IDs, mesh, material, world coordinates, orientation, size, lights, surface, exposure, focus distance and Cycles sample seed. Each of the six finishes appears four times per shape. Read the d4 around the apex and the d10's single 0 as 10.
 
@@ -8,7 +8,7 @@ The perspective camera follows a 36-unit arc radius around a fixed target 0.97 u
 
 ## Reproduce from the workspace root
 
-Use Blender 5.0 in background factory mode, the existing [Studio dependencies](STUDIO_CAPTURE.md) and fresh destinations. Python with NumPy and Pillow is only needed for the independent image audit. The original output used Windows, Blender 5.0.0, Cycles OptiX, an RTX 3080 Ti and 36 samples per pixel. The seeds control the assets and ground, pose sequence, lighting and rendering respectively.
+Use Blender 5.0 in background factory mode, the existing [Studio dependencies](../guides/render-training-data.md) and fresh destinations. Python with NumPy and Pillow is only needed for the independent image audit. The original output used Windows, Blender 5.0.0, Cycles OptiX, an RTX 3080 Ti and 36 samples per pixel. The seeds control the assets and ground, pose sequence, lighting and rendering respectively.
 
 ~~~powershell
 $blender = 'C:\Program Files\Blender Foundation\Blender 5.0\blender.exe'
@@ -25,7 +25,7 @@ foreach ($view in @('00','15','30')) {
 }
 ~~~
 
-The first invocation checks placement and scoring visibility without writing images. The second refuses an existing destination. The final [angles.json](../render-review/studio-angle/angles.json) is written only after the cross-view checks pass.
+The first invocation checks placement and scoring visibility without writing images. The second refuses an existing destination. The final [angles.json](../../render-review/studio-angle/angles.json) is written only after the cross-view checks pass.
 
 ## What the comparison can show
 
@@ -37,9 +37,8 @@ All 75 images have unique roll IDs. After matching on pair IDs, the physical pos
 
 | Camera and report | Angle at d4 center | Smallest scoring mark in pixels | Median pixels across d4 copies | Median pixels in largest d4 copy per die | Minimum mask IoU | Rendered marks matching known stencil |
 |---|---|---:|---:|---:|---:|---:|
-| [0°](../render-review/studio-qa/angle-00/report.json) | 1.51°–9.49° | 124 | 285.5 | 371.5 | 0.99927 | 192/192 |
-| [15°](../render-review/studio-qa/angle-15/report.json) | 10.07°–15.05° | 77 | 252 | 505.5 | 0.99097 | 192/192 |
-| [30°](../render-review/studio-qa/angle-30/report.json) | 25.07°–29.25° | 12 | 75.5 | 741.5 | 0.99543 | 191/192 |
+| [0°](../../render-review/studio-qa/angle-00/report.json) | 1.51°–9.49° | 124 | 285.5 | 371.5 | 0.99927 | 192/192 |
+| [15°](../../render-review/studio-qa/angle-15/report.json) | 10.07°–15.05° | 77 | 252 | 505.5 | 0.99097 | 192/192 |
+| [30°](../../render-review/studio-qa/angle-30/report.json) | 25.07°–29.25° | 12 | 75.5 | 741.5 | 0.99543 | 191/192 |
 
-The pixel counts measure projected paint area before blur. Tilting exposes more of one d4 number and foreshortens the others. The sole stencil mismatch occurred on a 28-pixel copy on the aqua d4 in [roll 007 at 30°](../render-review/studio-angle/30/trays/roll_007.png). Its other copies, covering 100 and 801 pixels, both matched. The stencil comparison uses the known location, orientation and typeface to verify rendering. It gives no estimate of reader accuracy.
-
+The pixel counts measure projected paint area before blur. Tilting exposes more of one d4 number and foreshortens the others. The sole stencil mismatch occurred on a 28-pixel copy on the aqua d4 in [roll 007 at 30°](../../render-review/studio-angle/30/trays/roll_007.png). Its other copies, covering 100 and 801 pixels, both matched. The stencil comparison uses the known location, orientation and typeface to verify rendering. It gives no estimate of reader accuracy.

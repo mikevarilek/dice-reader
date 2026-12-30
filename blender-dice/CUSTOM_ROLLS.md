@@ -2,7 +2,7 @@
 
 [Compare two Windows builds on 16 mixed rolls](../render-review/studio-custom/readings.html) · [Same roll at native 720p, 1080p and 4K](../render-review/studio-native.html) · [Change the veins on a marbled die](../render-review/studio-marble.html)
 
-The [Windows app](../dice-reader/README.md) includes **Roll lab** for immediate local trials without Blender. For a portable set of 24 full 3D scenes, [extract the example pack](../dice-reader/out/releases/DiceReader-Tabletop-Trials.zip) and open Start.html. The developer workflow here renders new physical arrangements. A separate Blender render is required for every view.
+The [Windows app](../docs/guides/studio-desktop.md) includes **Roll lab** for immediate local trials without Blender. For a portable set of 24 full 3D scenes, [extract the example pack](../dice-reader/out/releases/DiceReader-Tabletop-Trials.zip) and open Start.html. The developer workflow here renders new physical arrangements. A separate Blender render is required for every view.
 
 ![Twelve freshly rendered dice with repeat types on felt](../render-review/studio-custom/trays/fc2aab1da4e0_roll_0003.png)
 
@@ -22,11 +22,11 @@ python blender-dice/validation/test_custom_rolls.py
 - Repeat the --dice argument to request different mixes in one batch. --repeat 3 runs the entire list three times. Fixed marks stay fixed. Unspecified values and poses can change.
 - For one matching set use --styles lagoon. A comma-separated list cycles through shuffled colors within a tray. The [finish and surface tables](renderer/dice_materials.py) define the presets. Tip-only fonts require d4s throughout. Ordinary dice are numbered, with 6/9 cues and the d4 read at its apex.
 - Choose diffuse, desk, window, softbox, tent or webcam lighting. Choose 1200x800, 1440x960, 1280x720, 1920x1080 or 3840x2160. Set --tilt to 0–12 degrees off vertical. The two 3:2 modes use a 1200 × 800 placement projection. The 16:9 modes share a 1280 × 720 placement projection. The output is rendered at the requested size. This stops a pixel margin from changing the arrangement. Different aspect ratios can still change a pose.
-- The seed controls separate streams for values, material assignment, lighting, placement and path tracing. Keep seed, recipe, order, layout, collection of finishes and field of view fixed for comparisons. Verify world matrices in scenes.jsonl before treating results as paired. A camera-angle change can alter pose visibility and cause placement to be resampled. Use [the matched angle generator](ANGLE.md) to study angle independently.
+- The seed controls separate streams for values, material assignment, lighting, placement and path tracing. Keep seed, recipe, order, layout, collection of finishes and field of view fixed for comparisons. Verify world matrices in scenes.jsonl before treating results as paired. A camera-angle change can alter pose visibility and cause placement to be resampled. Use [the matched angle generator](../docs/reports/camera-angles.md) to study angle independently.
 
 ## Make an offline comparison
 
-Use [the same Blender and font setup as Studio](STUDIO_CAPTURE.md#start-with-a-small-inspection), with the source workspace and both Windows releases. The launcher looks for BLENDER_EXE, then Blender on PATH, then Blender 5.0 under Program Files. Use a new destination every time. The generator refuses an existing output folder or a saved Blender scene. It runs with factory startup. This workflow needs the two existing Windows ZIPs in dice-reader/out and dice-reader/out/evaluations/studio/baseline. It performs no download or training.
+Use [the same Blender and font setup as Studio](../docs/guides/render-training-data.md#start-with-a-small-inspection), with the source workspace and both Windows releases. The launcher looks for BLENDER_EXE, then Blender on PATH, then Blender 5.0 under Program Files. Use a new destination every time. The generator refuses an existing output folder or a saved Blender scene. It runs with factory startup. This workflow needs the two existing Windows ZIPs in dice-reader/out and dice-reader/out/evaluations/studio/baseline. It performs no download or training.
 
 ~~~powershell
 python blender-dice/renderer/render_custom_rolls.py --read --out render-review/my-first-rolls --seed 812 --dice "2d20 + d8=7 + d10=0" --dice "d4=4 + d6=6 + d8 + d10 + d12=12 + d20" --repeat 2 --styles lagoon,shell --tray flannel
@@ -49,7 +49,7 @@ python evaluation/evaluate_custom_rolls.py ../render-review/new-demo --verify
 Pop-Location
 ~~~
 
-For independent checks of the mesh, projected inscriptions, visibility masks and known-position print, use a new audit folder. These tests require the separate Python packages in [the Studio setup](STUDIO_CAPTURE.md). --rays -1 checks every view.
+For independent checks of the mesh, projected inscriptions, visibility masks and known-position print, use a new audit folder. These tests require the separate Python packages in [the Studio setup](../docs/guides/render-training-data.md). --rays -1 checks every view.
 
 ~~~powershell
 & $blender @flags blender-dice/validation/validate_blender_meshes.py -- --batch render-review/new-demo --output render-review/new-demo-audit --rays -1
