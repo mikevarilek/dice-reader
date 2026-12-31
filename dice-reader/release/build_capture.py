@@ -52,6 +52,7 @@ def compile_app(target, tests=False):
         hooks = {
             "if(missing.Length>0 && missing.Length<required.Length)": "if(missing.Length>0)",
             "if(settings.Changed) {": "if(settings.Changed) { ResetCaptureRoll();",
+            "confirmed_frame=confirmed!=null,": "confirmed_frame=confirmed!=null,live_decision=LiveDecision(),",
             "frame=CameraView(frame);": "frame=CameraView(frame); ObserveAdvanced(frame);",
             'if(!burst.Armed)rollId=Guid.NewGuid().ToString("N");': "ResetCaptureRoll();",
             'File.WriteAllText(Path.Combine(path,"prediction.json"),': 'PublishPrediction(Path.Combine(path,"prediction.json"),',
@@ -62,6 +63,17 @@ def compile_app(target, tests=False):
             code = code.replace(old,new)
         form.write_text(code, encoding="utf-8-sig")
         sources[sources.index(studio)] = form
+        # Preserve Studio's threshold on its normal previews. Capture supplies
+        # a fixed component minimum on larger views to retain small dice.
+        detector = PROJECT / "desktop/Detection.cs"
+        code = detector.read_text(encoding="utf-8-sig")
+        old = "int min=Math.Max(12,Math.Min(w,h)/28);"
+        if code.count(old) != 1:
+            raise ValueError("Review Capture's small-die detection threshold")
+        adapted = Path(work) / detector.name
+        adapted.write_text(code.replace(old, "int min=w>560?12:Math.Max(12,Math.Min(w,h)/28);"),
+                           encoding="utf-8-sig")
+        sources[sources.index(detector)] = adapted
         subprocess.run([compiler, "/nologo", "/langversion:latest", "/optimize+", "/platform:x64",
                         "/target:exe" if tests else "/target:winexe",
                         "/main:Dice.CaptureChecks" if tests else "/main:Dice.CaptureApp",

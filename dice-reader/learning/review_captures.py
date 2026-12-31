@@ -49,6 +49,21 @@ def single_photo(p):
             and p["source"].startswith("CROP"))
 
 
+def check_predictions(p, frame):
+    require(isinstance(p["predictions"], list) and len(p["predictions"]) <= 12, "invalid proposals")
+    require(p.get("total") is None or type(p["total"]) is int, "invalid total")
+    require(isinstance(p["decision"], str) and p["decision"].strip(), "invalid decision")
+    for r in p["predictions"]:
+        require(contains(frame, r["box"]), "prediction outside frame")
+        n, value = r["Sides"], r["Guess"]
+        require(type(r["Accepted"]) is bool and type(n) is int and (n == 0 or n in TYPES.values())
+                and type(value) is int and (1 if r["Accepted"] else 0) <= value <= n,
+                "invalid predicted type, value or acceptance")
+        if r.get("evidence") is not None:
+            require(all(type(r["evidence"][k]) in (int, float) and isfinite(r["evidence"][k])
+                        for k in ("X", "Y")), "invalid scoring center")
+
+
 def check(p, a, width, height, *, allow_unscored=False):
     require(all(isinstance(p[k], str) and p[k].strip() and p[k] == a[k] for k in KEYS),
             "frame and annotation IDs differ")
@@ -67,9 +82,6 @@ def check(p, a, width, height, *, allow_unscored=False):
         # Only the label importer can take this path. Never score it as a miss.
         require(bool(p.get("camera")) and not p["synthetic"], "expected camera snapshot")
         p = dict(p, predictions=[], decision="Unscored")
-    require(isinstance(p["predictions"], list) and len(p["predictions"]) <= 12, "invalid proposals")
-    require(p.get("total") is None or type(p["total"]) is int, "invalid total")
-    require(isinstance(p["decision"], str) and p["decision"].strip(), "invalid decision")
     for key in ("manual_boxes", "confirmed_frame"):
         require(key not in p or type(p[key]) is bool, f"invalid {key}")
     require(p.get("camera") is None or (isinstance(p["camera"], str) and not p["synthetic"]),
@@ -83,15 +95,13 @@ def check(p, a, width, height, *, allow_unscored=False):
         require(p["mode"] == "Numbered d6" and p["expected"] == 1 and
                 len(p["predictions"]) == 1 and p["predictions"][0]["box"] == frame,
                 "invalid whole-photo input")
-    for r in p["predictions"]:
-        require(contains(frame, r["box"]), "prediction outside frame")
-        n, value = r["Sides"], r["Guess"]
-        require(type(r["Accepted"]) is bool and type(n) is int and (n == 0 or n in TYPES.values())
-                and type(value) is int and (1 if r["Accepted"] else 0) <= value <= n,
-                "invalid predicted type, value or acceptance")
-        if r.get("evidence") is not None:
-            require(all(type(r["evidence"][k]) in (int, float) and isfinite(r["evidence"][k])
-                        for k in ("X", "Y")), "invalid scoring center")
+    check_predictions(p, frame)
+    live = p.get("live_decision")
+    if live is not None:
+        require(isinstance(live, dict) and live.get("roll_id") == p["roll_id"]
+                and p["source"].startswith("AUTO    /") and p.get("confirmed_frame") is False,
+                "invalid live decision for snapshot")
+        check_predictions(live, frame)
     origins = a.get("proposal_boxes", [None] * len(a["dice"]))
     require(isinstance(origins, list) and len(origins) == len(a["dice"]), "invalid proposal history")
     for i, d in enumerate(a["dice"]):

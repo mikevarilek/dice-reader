@@ -51,7 +51,7 @@ def patch_priorities(out, rows):
 def plan(root, records):
     seen, pending, missing, lighting, angles = (Counter() for _ in range(5))
     by_die = defaultdict(Counter)
-    errors = Counter()
+    errors, live_errors = Counter(), Counter()
     unreviewed = empty = approved = 0
     recorded = Counter()
     def timestamp(record):
@@ -70,7 +70,14 @@ def plan(root, records):
         angles[a.get("view", "unknown")] += 1
         tags, negatives = failure_tags(p, a)
         errors.update(tags + negatives)
-        for d, tag in zip(a["dice"], tags):
+        # A live failure can guide the next shoot even if the later photo
+        # was easy. Only the photo prediction affects patch sampling weights.
+        retries = [RETRY.get(tag, 0) for tag in tags]
+        if p.get("live_decision") is not None:
+            earlier, rejected = failure_tags(p["live_decision"], a)
+            live_errors.update(earlier + rejected)
+            retries = [max(r, RETRY.get(t, 0)) for r,t in zip(retries, earlier)]
+        for d, tag, retry in zip(a["dice"], tags, retries):
             group = (d.get("set",a["set"]), d["dice_type"], d["die_id"])
             counts = by_die[group]
             if d["readable"]:
@@ -80,8 +87,8 @@ def plan(root, records):
                     continue
                 seen[pair] += 1
                 counts[d["value"]] += 1
-                if tag in RETRY:
-                    missing[pair] = RETRY[tag]
+                if retry:
+                    missing[pair] = retry
                 elif tag=="correct":
                     missing[pair] = max(0,missing[pair]-2)
     # Repeat problematic faces first, then fill gaps across shapes.
@@ -104,7 +111,7 @@ def plan(root, records):
     next_angle = min(("overhead", "oblique"), key=lambda s: angles[s])
     summary = dict(approved=approved, pending=unreviewed, empty=empty, requests=requests, gaps=gaps,
                    recorded_scores=len(recorded), trainable_scores=len(seen),
-                   lighting=lighting, views=angles, failures=errors, next_light=next_light, next_angle=next_angle)
+                   lighting=lighting, views=angles, failures=errors, live_failures=live_errors, next_light=next_light, next_angle=next_angle)
     save_json(root/"review/plan.json", summary)
     page = ['''<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Capture plan · Dice Reader</title><style>
@@ -124,7 +131,7 @@ p,li{max-width:85ch;overflow-wrap:anywhere}small{color:#4b6574}
                     'Keep the scoring face visible. Record lighting and camera angle during review.</p>')
     else:
         page.append('<p>Start with diffuse light and an overhead camera. Include a clear tray and a second frame with a harmless lookalike.</p>')
-    if errors["false accepted"]:
+    if errors["false accepted"] or live_errors["false accepted"]:
         page.append('<p>Photograph a lookalike the reader counted as a die. Mark it as No die. '
                     'Save a clear tray under the same lighting for comparison.</p>')
     page.append('<p>For development, place the indicated face up. Keep natural rolls from separate sets and sessions for testing.</p><ul>')
@@ -149,11 +156,11 @@ p,li{max-width:85ch;overflow-wrap:anywhere}small{color:#4b6574}
         page.append(f'<p><b>{escape(group)} / {typ} / {escape(name)}</b> · Missing scores {", ".join(need) or "none"}.</p>')
     if not by_die:
         page.append('<p>Approve a die with a consistent physical ID to see its missing faces.</p>')
-    page.append('<h2>What the reader struggled with</h2><p>These counts use reviewed development examples and their original predictions. They cannot establish accuracy on new dice.</p>')
-    if errors["missed"]:
+    page.append('<h2>What the reader struggled with</h2><p>The live vote and saved photo can differ. Each can suggest a face to photograph again. Both refer to the same reviewed roll. They cannot establish accuracy on new dice.</p>')
+    if errors["missed"] or live_errors["missed"]:
         page.append("<p>Missed dice need detection checks. Training on labeled crops does not update the detector.</p>")
-    for title, counts in (("Regions",errors),("Lighting",lighting),("Angle",angles)):
+    for title, counts in (("Saved predictions",errors),("Separate live votes",live_errors),("Lighting",lighting),("Angle",angles)):
         line = " · ".join(f"{escape(k)} {v}" for k,v in counts.items())
-        page.append(f'<p><b>{title}</b> &nbsp; {line or "No approvals yet"}</p>')
+        page.append(f'<p><b>{title}</b> &nbsp; {line or "None recorded"}</p>')
     (root/"plan.html").write_text("".join(page)+"</body></html>",encoding="utf8")
     return summary

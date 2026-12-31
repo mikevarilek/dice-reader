@@ -12,6 +12,7 @@ from capture_policy import validate_sources
 from capture_trial import run
 from poly_data import Dice
 from prepare_captures import collect
+from review_captures import check
 from review_jobs import read_json, save_json
 from test_review_captures import die, read, sample
 
@@ -29,6 +30,31 @@ class Plan(unittest.TestCase):
                          (["wrong accepted","withheld","missed","unreadable"],["false accepted","background"]))
         del p["predictions"]
         self.assertEqual(failure_tags(p,a), (["unscored"]*4,["unscored"]*2))
+
+    def test_live_errors_request_another_photo_without_reweighting_a_correct_snapshot(self):
+        folder = self.capture()
+        path = folder/"prediction.json"
+        p = read_json(path)
+        live = dict(roll_id=p["roll_id"], total=5, decision="Total 5", predictions=[read(score=5)])
+        p.update(source="AUTO    /    160 x 80", confirmed_frame=False, live_decision=live)
+        save_json(path, p)
+        card, = self.queue()
+        approve(self.data,[dict(id=card["id"],labels=self.labels)])
+        refresh(self.data)
+        info = read_json(self.data/"review/plan.json")
+        self.assertEqual(info["live_failures"]["wrong accepted"], 1)
+        self.assertEqual(info["failures"]["correct"], 1)
+        self.assertEqual(info["requests"][0]["priority"], 4)
+        export(self.data,self.root/"packed")
+        row, = read_json(self.root/"packed/photos/priorities.json")["entries"]
+        self.assertEqual(row["weight"],1)
+        a = read_json(folder/"annotation.json")
+        live["roll_id"] = "different"
+        with self.assertRaisesRegex(ValueError,"live decision"):
+            check(p,a,160,80)
+        live.update(roll_id=p["roll_id"], predictions=[read(150)])
+        with self.assertRaisesRegex(ValueError,"outside frame"):
+            check(p,a,160,80)
 
     def test_pending_and_approved(self):
         self.capture()

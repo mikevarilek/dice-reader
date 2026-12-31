@@ -8,6 +8,7 @@ namespace Dice {
         long last, since;
         int samples;
         Frame anchor;
+        TrayDetail detail;
         System.Drawing.Size size;
         public StillCapture(long now) { requested=now; }
         public bool Expired(long now) => now-requested>=8000;
@@ -15,7 +16,8 @@ namespace Dice {
         public bool Ready(Frame frame,long now) {
             if(frame==null || Expired(now) || now-requested<800) return false;
             var thumb=frame.Sample(frame.Full,240,160);
-            if(anchor==null || now<=last || now-last>400 || size!=frame.Full.Size || Changed(anchor,thumb)) {
+            if(anchor==null || now<=last || now-last>400 || size!=frame.Full.Size || Changed(anchor,thumb) || detail.Changed(frame)) {
+                detail=new TrayDetail(frame);
                 anchor=thumb;size=frame.Full.Size;since=now;samples=0;
             }
             last=now;

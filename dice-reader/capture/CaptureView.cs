@@ -12,12 +12,13 @@ namespace Dice {
         StillCapture waiting;
         LabelSession lastLabels;
         Frame advancedAnchor;
-        Size advancedSize;
+        TrayDetail advancedDetail;
         internal string CaptureRollId => rollId;
 
         internal void ResetCaptureRoll() {
             rollId=Guid.NewGuid().ToString("N");
             advancedAnchor=null;
+            advancedDetail=null;
             lastLabels=null;
             human=original=null;
         }
@@ -26,11 +27,16 @@ namespace Dice {
         internal void ObserveAdvanced(Frame image) {
             if(compact)return;
             var thumb=image.Sample(image.Full,240,160);
-            if(advancedAnchor!=null && (advancedSize!=image.Full.Size || StillCapture.Changed(advancedAnchor,thumb)))
-                ResetCaptureRoll();
+            if(advancedAnchor!=null) {
+                advancedDetail.Changed(image);
+                if(advancedDetail.Moved) {
+                    ResetCaptureRoll();
+                    burst.Reset();
+                } else if(StillCapture.Changed(advancedAnchor,thumb))ResetCaptureRoll();
+            }
             if(advancedAnchor==null) {
                 advancedAnchor=thumb;
-                advancedSize=image.Full.Size;
+                advancedDetail=new TrayDetail(image);
             }
         }
 
@@ -70,6 +76,7 @@ namespace Dice {
             void Toggle(bool basic) {
                 compact=basic;
                 advancedAnchor=null;
+                advancedDetail=null;
                 captureTimer.Stop();
                 timer.Stop();
                 RestoreMachine();
@@ -278,7 +285,8 @@ namespace Dice {
             }
         }
 
-        internal void ReceiveFrame(Frame raw, long now, Func<bool> timeUp) {
+        internal void ReceiveFrame(Frame raw, long now, Func<bool> timeUp, Func<Frame,Rectangle,Read> predict=null) {
+            if(predict==null)predict=Predict;
             if(waiting!=null && waiting.Expired(now)) {
                 EndWait("No steady image. Nothing saved. Press Space to try again.");
                 return;
@@ -295,7 +303,7 @@ namespace Dice {
             ObserveAdvanced(frame);
             ShowInput(frame,(compact?"AUTO":"LIVE")+"    /    "+frame.W+" x "+frame.H);
             if(compact) {
-                automatic.Observe(frame,now,Predict,timeUp);
+                automatic.Observe(frame,now,predict,timeUp);
                 if(rollId!=automatic.RollId) {
                     lastLabels=null;human=original=null;
                     rollId=automatic.RollId;
@@ -310,12 +318,11 @@ namespace Dice {
             if(waiting==null || !waiting.Ready(frame,now))return;
             EndWait(null);
             if(compact) {
-                var reviewedSource=lastLabels!=null && lastLabels.SameRoll(rollId)?original:null;
+                // Space records a fresh exposure. Score those exact pixels once,
+                // leaving the live vote intact while the editor is open.
                 RestoreMachine();
                 shown=null;
-                var settled=automatic.Decision;
-                DisplayAutomatic(settled??reviewedSource??AutomaticReader.Single(frame,empty,Predict));
-                if(settled!=null)confirmed=frame;
+                DisplayAutomatic(AutomaticReader.Single(frame,empty,predict));
             } else {
                 burst.Reset();
                 ClearResult("Snapshot ready");
@@ -323,6 +330,16 @@ namespace Dice {
             }
             Guard(LabelSnapshot);
             if(Editor==null && !compact)ReadAgain();
+        }
+
+        object LiveDecision() {
+            if(!compact || !source.StartsWith("AUTO") || automatic.RollId!=rollId)return null;
+            var result=automatic.Decision;
+            if(result==null)return null;
+            return new {roll_id=rollId,decision=result.Status,total=result.Total,
+                predictions=result.Dice.Select(d=>new {
+                    box=new[]{d.Box.X,d.Box.Y,d.Box.Width,d.Box.Height},
+                    d.Sides,d.Guess,d.Accepted,d.Score,d.Reason})};
         }
 
         internal string WriteLabelSnapshot(out LabelSession record) {
@@ -366,8 +383,10 @@ namespace Dice {
                 RestoreMachine();
                 lastLabels=record;
                 if(!compact)ObserveAdvanced(record.Image);
-                if(compact && automatic.RollId==rollId)
-                    automatic.HoldReview(record.Image,record.Items.Select(d=>d.Box()).Concat(record.NoDieBoxes).ToArray());
+                if(compact && automatic.RollId==rollId) {
+                    automatic.HoldReview(record.Image,record.Items.Select(d=>d.Box()).ToArray(),record.NoDieBoxes.ToArray());
+                    empty=automatic.Background;
+                }
             }
             Editor=null;
             Controls.Remove(panel);

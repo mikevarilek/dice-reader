@@ -34,6 +34,7 @@ namespace Dice {
         }
         internal static void CaptureSuite(string app) {
             RunIsolated(()=>{
+                CameraScenes();
                 var watch=new StillCapture(0);
                 var f=new Frame(240,160,new byte[240*160*4]);
                 var moved=new Frame(240,160,new byte[240*160*4]);
@@ -65,10 +66,10 @@ namespace Dice {
                     for(int i=0;i<n;i++)reader.Observe(frame,now+=100,ReadDie,()=>false);
                 }
                 Feed(clear);
-                Expect(reader.Clear && reader.Background==clear,"clear reference learned automatically");
+                Expect(reader.Clear && reader.Background==null,"never subtract a tray from its own roll");
                 var emptyId=reader.RollId;
                 Feed(foreground);
-                Expect(reader.RollId!=emptyId && reader.Decision?.Dice.Count==6,"six dice without supplied count");
+                Expect(reader.RollId!=emptyId && reader.Background==clear && reader.Decision?.Dice.Count==6,"previous clear scene used for six dice");
                 int held=calls;
                 var first=reader.RollId;
                 Feed(foreground,40);
@@ -249,7 +250,7 @@ namespace Dice {
                     Expect(form.DisplayedTotal==40,"automatically counted real model replay");
                     form.WaitForPhoto(when);
                     Stream(foreground,13);
-                    Expect(form.Editor!=null && form.Editor.Session.Sides==8 && form.Editor.Session.Score=="3","snapshot uses displayed vote");
+                    Expect(form.Editor!=null && form.Editor.Session.Sides==8 && form.Editor.Session.Score=="3","snapshot predicts the same print on identical pixels");
                     Key(Keys.D5);
                     Key(Keys.Enter);
                     for(int i=0;i<5;i++) Key(Keys.Enter);
@@ -274,6 +275,56 @@ namespace Dice {
                     form.WaitForPhoto(when);
                     Stream(null,74);
                     Expect(form.Editor==null && form.DisplayedRoll==null,"stalled snapshot cancelled");
+                    // Two exposures with identical layout and a small print change.
+                    // The predictor reads a single mark inside the generated die.
+                    var plain=new Frame(1280,720,new byte[1280*720*4]);
+                    var three=Patch(plain,400,300,160,200);
+                    var five=Patch(three,480,380,6,30);
+                    int passes=0;
+                    Read Printed(Frame image,Rectangle box) {
+                        passes++;
+                        int guess=image.Data[(380*image.W+480)*4]==30?5:3;
+                        return new Read {Box=box,Sides=6,Guess=guess,Accepted=true};
+                    }
+                    void Send(Frame image,int n) {
+                        for(int i=0;i<n;i++)form.ReceiveFrame(image,when+=110,()=>false,Printed);
+                    }
+                    Send(plain,14);
+                    form.WaitForPhoto(when);
+                    Send(plain,13);
+                    Expect(!File.Exists(Path.Combine(form.Editor.Session.Folder,"empty.png")),
+                        "automatic reference from this roll is never saved with the photo");
+                    Key(Keys.Escape);
+                    Send(three,14);
+                    int lockedCalls=passes;
+                    var priorId=form.CaptureRollId;
+                    Expect(form.DisplayedTotal==3,"live decision before snapshot");
+                    form.WaitForPhoto(when);
+                    Send(five,13);
+                    var fresh=form.Editor.Session;
+                    var savedPixels=Frame.Load(Path.Combine(fresh.Folder,"frame.png"));
+                    var codec=new System.Web.Script.Serialization.JavaScriptSerializer();
+                    var snapshot=codec.Deserialize<System.Collections.Generic.Dictionary<string,object>>(
+                        File.ReadAllText(Path.Combine(fresh.Folder,"prediction.json")));
+                    var live=(System.Collections.Generic.Dictionary<string,object>)snapshot["live_decision"];
+                    Expect(priorId==form.CaptureRollId && passes==lockedCalls+1 && fresh.Score=="5" &&
+                        savedPixels.Data[(380*five.W+480)*4]==30 && (int)snapshot["total"]==5 &&
+                        !(bool)snapshot["confirmed_frame"] && (int)live["total"]==3 && (string)live["roll_id"]==priorId,
+                        "one fresh read of the saved print, live vote recorded separately");
+                    Expect(File.Exists(Path.Combine(fresh.Folder,"empty.png")),"retain preceding empty tray for replay");
+                    Key(Keys.Escape);
+                    Send(five,2);
+                    Expect(passes==lockedCalls+1 && form.DisplayedTotal==3,"snapshot leaves the live vote intact");
+
+                    // The live vote must not leak into a different roll.
+                    form.WaitForPhoto(when);
+                    Send(plain,13);
+                    var next=form.Editor.Session;
+                    Expect(priorId!=form.CaptureRollId && next.Body.IsEmpty &&
+                        !File.ReadAllText(Path.Combine(next.Folder,"prediction.json")).Contains("\"total\":3"),
+                        "movement during Space cannot attach the old live result");
+                    Key(Keys.Escape);
+
                     var more=form.Controls.OfType<Button>().Single(b=>b.Text=="More tools");
                     more.PerformClick();
                     form.ObserveAdvanced(clear);
@@ -282,6 +333,12 @@ namespace Dice {
                     Expect(form.CaptureRollId==firstAdvanced,"unchanged advanced frame keeps roll");
                     form.ObserveAdvanced(foreground);
                     Expect(form.CaptureRollId!=firstAdvanced,"advanced motion without reference starts new roll");
+                    var wide=new Frame(3840,2160,new byte[3840*2160*4]);
+                    form.ObserveAdvanced(wide);
+                    var emptyAdvanced=form.CaptureRollId;
+                    var tiny=Patch(wide,111,111,48,200);
+                    for(int i=0;i<3;i++)form.ObserveAdvanced(tiny);
+                    Expect(form.CaptureRollId!=emptyAdvanced,"advanced view observes small 4K motion");
                     var advancedId=form.CaptureRollId;
                     form.ResetCaptureRoll();
                     Expect(form.CaptureRollId!=advancedId,"camera setting change invalidates advanced labels");

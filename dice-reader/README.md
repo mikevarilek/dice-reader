@@ -6,14 +6,14 @@ Run [DiceReader.exe](out/capture/DiceReader/DiceReader.exe). Capture automatical
 
 Point the camera down at a plain, contrasting surface. Roll the dice with room between them. The app counts the dice it finds, waits for a stable reading and watches for movement. Roll again when ready. **Ctrl+R** starts a new roll explicitly in either view. In **More tools**, Capture also watches for changes before an empty reference is available.
 
-You can start with dice in view. Capture estimates the surface color and learns a reference when it sees a steady, clear tray. If it misses dice, move them aside briefly or choose **More tools** to select a smaller tray area.
+You can start with dice in view. Capture estimates the surface color at startup. It checks a steady, clear tray for small objects and waits for movement before using that view as a background. If it misses dice, move them aside briefly or choose **More tools** to select a smaller tray area.
 
 **Check the count and values.** A missed die can leave a plausible partial total. A stationary result can still be wrong. Printed numbers on d4, d6, d8, d10, d12 and d20 dice are supported.
 
 ## Label a snapshot
 
 1. Press **Space**, then take your hands off the desk. Capture ignores the first 0.8 seconds and waits for at least four fresh frames spanning half a second without significant motion. **Esc** cancels. After eight seconds without a steady image, nothing is saved.
-2. Check the amber box. **Enter** confirms a suggestion. To correct it, use **Tab** or **Shift+Tab** to change type and type the printed number. Read a d4 at the raised tip. A d10 printed 0 scores 10.
+2. Automatic mode reads the saved photo once. The suggested values can differ from the live result. Check the amber box. **Enter** confirms a suggestion. To correct it, use **Tab** or **Shift+Tab** to change type and type the printed number. Read a d4 at the raised tip. A d10 printed 0 scores 10.
 3. Review every die, including any the reader missed. When all boxes are done, press **Enter** again to save. Choose **Save no dice** only when the photo contains no dice.
 4. Wait for the live view before rolling again. The camera pauses while you edit. **Space** reopens your latest corrections for an unchanged roll. Motion or a stale camera feed clears them.
 
@@ -28,7 +28,7 @@ You can start with dice in view. Capture estimates the surface color and learns 
 | **Ctrl+D** | Enter a default set, an optional **This die** override for the highlighted box and the lighting. **Enter** advances through the fields. |
 | **Ctrl+S** / **Esc** | Save completed labels or exit review. Press **Esc** again to discard edits. |
 
-The app saves the original photo before review. This checkout writes to `local-data/captures/<session>/<frame>/` at the project root. A copy outside the project uses `%LOCALAPPDATA%\DiceReader\captures\`. Keep the entire folder. The photo is `frame.png`, the machine reading is `prediction.json` and your confirmed labels are in `annotation.json`.
+The app saves the original photo before review. This checkout writes to `local-data/captures/<session>/<frame>/` at the project root. A copy outside the project uses `%LOCALAPPDATA%\DiceReader\captures\`. Keep the entire folder. The photo is `frame.png`. Capture stores its reading and any separate live decision in `prediction.json`. Your confirmed labels go in `annotation.json`.
 
 You can also draw a box around a distracting object and press **N**. The app saves those regions in `no_die_boxes`. Saving labels does not retrain the reader. See [an example](out/evaluations/capture/no-die.png).
 

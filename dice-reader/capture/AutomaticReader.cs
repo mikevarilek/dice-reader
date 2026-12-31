@@ -9,7 +9,8 @@ namespace Dice {
         readonly Burst vote = new Burst();
         readonly Burst reviewed = new Burst();
         Roll work;
-        Frame exposure;
+        Frame exposure, candidate;
+        TrayDetail detail;
         Rectangle[] boxes;
         Size size;
         long last;
@@ -18,10 +19,13 @@ namespace Dice {
         internal Frame Background { get; private set; }
         internal string RollId { get; private set; } = Guid.NewGuid().ToString("N");
         internal Roll Decision => vote.Decision;
-        internal bool Clear => Decision != null && Decision.Dice.Count == 0 && clearViews == 7;
+        internal bool Clear => Decision != null && Decision.Dice.Count == 0 && clearViews == 7 &&
+            (Background != null || candidate != null);
 
         internal void Reset(Frame background = null) {
             Background = background;
+            candidate = null;
+            detail = null;
             tracking = false;
             vote.Reset();
             reviewed.Reset();
@@ -32,11 +36,38 @@ namespace Dice {
 
         void DropWork() { work = null; boxes = null; exposure = null; }
 
-        internal void HoldReview(Frame image, Rectangle[] boxes) {
+        void NextScene() {
+            // A candidate is never used to detect or save the scene it came from.
+            // Only observed motion can promote it. Stalls and retries discard it.
+            Reset(Background ?? candidate);
+        }
+
+        internal void HoldReview(Frame image, Rectangle[] dice, Rectangle[] rejected = null) {
             // Track the corrected locations too, including dice missed by the detector.
             DropWork();
             reviewed.Reset();
-            reviewed.Arm(image, boxes);
+            detail = new TrayDetail(image);
+            if (dice.Length > 0) {
+                candidate = null;
+                // A corrected die which is also present in the earlier reference
+                // invalidates it. Keep a clean reference when the die is new.
+                if (Background != null && dice.Any(box => MatchesBackground(image, box)))
+                    Background = null;
+            } else if (Background == null) {
+                // Explicitly confirmed empty, still wait until the next scene.
+                candidate = image;
+            }
+            reviewed.Arm(image, dice.Concat(rejected ?? Array.Empty<Rectangle>()));
+        }
+
+        bool MatchesBackground(Frame image, Rectangle box) {
+            var a = image.Sample(box, 24, 24).Data;
+            var b = Background.Sample(box, 24, 24).Data;
+            int different = 0;
+            for (int i = 0; i < a.Length; i += 4)
+                if (Math.Abs(a[i]-b[i])+Math.Abs(a[i+1]-b[i+1])+Math.Abs(a[i+2]-b[i+2]) > 36)
+                    different++;
+            return different < 24*24/10;
         }
 
         internal bool Stale(long now) {
@@ -60,8 +91,12 @@ namespace Dice {
         }
 
         internal static Rectangle[] Locate(Frame image, Frame reference, out string issue) {
-            var preview = Tray.Preview(image);
-            var background = reference == null ? Estimate(preview) : Tray.Preview(reference);
+            // At 4K a 60 px die falls below the component cutoff in a 560 px view.
+            // Use the larger view only for detection, never during a stationary lock.
+            int width = Math.Min(image.W, Math.Max(560, image.W/4));
+            int height = Math.Max(1, image.H*width/image.W);
+            var preview = image.Sample(image.Full, width, height);
+            var background = reference == null ? Estimate(preview) : reference.Sample(reference.Full, width, height);
             var found = Tray.Detect(background, preview, image.Full.Size, out issue);
             if (found.Count > 12 || found.Any(b => (double)b.Width*b.Height > .55*image.W*image.H)) {
                 issue = "Use a plain mat or select a smaller tray area";
@@ -91,19 +126,23 @@ namespace Dice {
             if (Background != null && Background.Full.Size != frame.Full.Size) Reset();
             if (tracking && size != frame.Full.Size) Reset();
             if (tracking && (now <= last || now-last > Burst.StaleMs)) Reset(Background);
+            bool suspect = detail != null && detail.Changed(frame);
+            if (suspect && detail.Moved) NextScene();
             if (reviewed.Armed) {
                 reviewed.Ready(frame, now);
                 if (reviewed.Armed) {
                     last = now;
                     return;
                 }
-                Reset(Background);
+                NextScene();
             }
             bool ready = vote.Ready(frame, now);
             if (vote.Moved) {
-                Reset(Background);
+                NextScene();
                 vote.Ready(frame, now);
             }
+            if (detail == null) detail = new TrayDetail(frame);
+            else if (suspect) ready = false;
             tracking = true;
             last = now;
             size = frame.Full.Size;
@@ -114,14 +153,12 @@ namespace Dice {
             if (work != null && work.Dice.Count == boxes.Length) {
                 if (boxes.Length == 0 && work.Problem == "") clearViews++;
                 vote.Confirm(work, exposure);
-                DropWork();
-                if (Decision != null) {
-                    if (Clear) {
-                        Background = frame;
-                        Decision.Problem = "";
-                    }
-                    return;
+                if (Decision != null && clearViews == 7) {
+                    if (Background == null && new TrayDetail(exposure).Plain()) candidate = exposure;
+                    Decision.Problem = Clear ? "" : "Check the tray or set an empty reference";
                 }
+                DropWork();
+                if (Decision != null) return;
             }
             if (work == null) {
                 exposure = frame;

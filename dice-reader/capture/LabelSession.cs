@@ -17,6 +17,14 @@ namespace Dice {
             public int Type;
             public string Text = "", Group="";
             public bool Reviewed, NoDie;
+            public Candidate Revisit(Read[] predictions) {
+                if (Origin.IsEmpty) return this;
+                var matches=predictions.Where(r=>Tray.IoU(Origin,r.Box)>.6).ToArray();
+                if (matches.Length!=1) return null;
+                var copy=(Candidate)MemberwiseClone();
+                copy.Origin=matches[0].Box;
+                return copy;
+            }
         }
         readonly List<Candidate> pending = new List<Candidate>();
         internal bool Revisited, Proposed;
@@ -37,12 +45,16 @@ namespace Dice {
             Read[] predictions, string set, string lighting, int sides, LabelSession previous = null) {
             Image = image; Folder = folder; this.session = session; rollId = roll; this.id = id; this.synthetic = synthetic;
             Set = set; Lighting = lighting; Sides = sides;
-            if (previous != null && previous.SameRoll(roll) && previous.Image.Full == image.Full &&
-                previous.reviewed.All(c=>c.Origin.IsEmpty || predictions.Any(r=>r.Box==c.Origin))) {
-                // A rejected region stays crossed out on the same roll. Undo can reopen it.
-                reviewed.AddRange(previous.reviewed.Where(c=>c.NoDie));
-                pending.AddRange(previous.reviewed.Where(c=>!c.NoDie));
-                Empty = previous.Empty;
+            if (previous != null && previous.SameRoll(roll) && previous.Image.Full == image.Full) {
+                // A fresh prediction can jitter by a few pixels. Preserve the
+                // edited box but link it to the matching proposal on this photo.
+                var carried = previous.reviewed.Select(c=>c.Revisit(predictions)).ToArray();
+                if (carried.All(c=>c!=null) &&
+                    carried.Where(c=>!c.Origin.IsEmpty).GroupBy(c=>c.Origin).All(g=>g.Count()==1)) {
+                    reviewed.AddRange(carried.Where(c=>c.NoDie));
+                    pending.AddRange(carried.Where(c=>!c.NoDie));
+                    Empty = previous.Empty;
+                }
             }
             if (pending.Count == 0 && !Empty) {
                 foreach (var read in predictions.OrderBy(r => r.Box.Left).ThenBy(r => r.Box.Top)) {

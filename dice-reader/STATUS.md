@@ -4,11 +4,19 @@
 
 The checkout writes snapshots under `local-data/captures/`. See the [review loop](../docs/guides/review-loop.md) and [architecture map](../docs/architecture/index.html). A portable copy still uses the Windows profile. Camera preferences and calibration stay in place.
 
+### Camera checks
+
+Capture checks for persistent changes outside known boxes as well as within them. At 4K the original detector still missed a 48-pixel test square after the lock released. The larger preview and revised size threshold now pass it to the classifier. [Generated scenes](checks/capture/CameraScenes.cs) cover a second object, brief movement, glare, exposure drift, noise, corrected misses and stale frames. Very low contrast can still fool both checks. A potential empty reference stays out of its own roll and a correction can invalidate it.
+
+In the [snapshot check](checks/capture/CaptureChecks.cs), a controlled predictor read 3 live and 5 from a later exposure with a changed mark. The saved photo and suggested value matched. The live vote remained separate. The [capture plan](learning/test_capture_plan.py) requests another example after either mistake. Only the saved prediction influences sampling weights.
+
+On a Ryzen 7 5800 running Windows, the fresh export build below measured 60 stationary observations of a generated empty tray at each resolution. Average times were 2.05 ms at 1280 × 720, 2.29 ms at 1920 × 1080 and 3.88 ms at 3840 × 2160. These measurements exclude acquisition, display and inference. The small-object tests use a controlled predictor. They establish motion and detection behavior on those fixtures. [Physical camera checks](../TODO.md#physical-webcam-check) remain open.
+
 ### Split and packaging checks
 
-The [camera backlog](../TODO.md#camera-backlog) covers small 4K changes, contaminated references and predictions associated with a later photo. A replay can inherit these problems. The [review procedure](../docs/guides/review-loop.md) explains split checks, bypassing damaged records, individual set overrides and versioned corrections.
+The [review procedure](../docs/guides/review-loop.md) explains split checks, bypassing damaged records, individual set overrides and versioned corrections.
 
-On Windows and a Ryzen 7 5800, a fresh source export plus the recorded Studio ZIP passed `python dice-reader/release/verify_release.py` and `python dice-reader/release/build_capture.py`. The latter staged a new executable, ran 140 Capture checks and verified an extracted copy. Automatic count on the bundled six-die image returned 40. The clear tray returned no total. The incomplete distribution failed as expected with one or all mixed models missing. These checks use local fixtures. They do not establish clean-machine startup or physical webcam performance.
+On Windows and a Ryzen 7 5800, a fresh source export plus the recorded Studio ZIP passed `python dice-reader/release/verify_release.py` and `python dice-reader/release/build_capture.py`. The latter staged a new executable, ran 170 Capture checks and verified an extracted copy. Automatic count on the bundled six-die image returned 40. The clear tray returned no total. The incomplete distribution failed as expected with one or all mixed models missing. These checks use local fixtures. They do not establish clean-machine startup or physical webcam performance.
 
 From `dice-reader/`, `python evaluation/audit_splits.py` found no exact nonempty file or roll/family overlap in the recorded synthetic splits. `python learning/prepare_datasets.py audit a b c tip stone print lab dev blind clean dozen --legacy --packed` also passed. The audits cover the prepared inventories. They cannot establish independence of new personal photos or untracked copies.
 
