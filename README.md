@@ -8,7 +8,7 @@ Use **1080p at 15 fps or higher**. We recommend 1440p and prefer 4K. Aim straigh
 
 1. Run [DiceReader.exe](dice-reader/out/capture/DiceReader/DiceReader.exe) on the development machine. Keep the models and support folders beside it. If you received a ZIP, extract the whole folder first. If you have only the source, follow the build steps below.
 2. Capture starts the first camera Windows lists. Press **C** to stop it or retry. Roll on a plain surface. Capture counts the dice, holds the result and watches for the next throw. Check the count before trusting the total.
-3. Press **Space** to label the current roll. To practice without a camera, choose **More tools** then **Demos**. Let the camera settle. **Enter** confirms a suggestion. **N** marks a box that contains no die. **Tab** changes the die type. Type a number to correct it. Press **Enter** after the last die to save and return to the live view.
+3. Press **Space** to label the exact photo behind the held result. **Shift+Space** takes a fresh photo. To practice without a camera, choose **More tools** then **Demos**. Let the camera settle. **Enter** confirms a suggestion. **N** marks a box that contains no die. **Tab** changes the die type. Type a number to correct it. Press **Enter** after the last die to save and return to the live view.
 
 ## Improve the reader with your rolls
 
@@ -22,7 +22,7 @@ Choose **Capture plan** to find missing scores and difficult faces. Once you hav
 
 [Keyboard and camera guide](dice-reader/README.md) · [Try specific dice in Blender](blender-dice/CUSTOM_ROLLS.md) · [Match a physical die](skills/match-dice/SKILL.md)
 
-Check each result. The only physical study used individual numbered d6 photos with supplied boxes. Mixed rolls have been tested on synthetic scenes. A stable reading can still be wrong. [See the measurements](dice-reader/STATUS.md).
+Check each result. The only physical study used individual numbered d6 photos with supplied boxes. Mixed rolls have synthetic regression tests and a local webcam video replay. A stable reading can still be wrong. [See the measurements](dice-reader/STATUS.md).
 
 ## Build from Git
 

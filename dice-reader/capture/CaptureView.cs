@@ -9,7 +9,12 @@ namespace Dice {
     sealed partial class ReaderForm {
         readonly Timer captureTimer = new Timer { Interval=100 };
         readonly AutomaticReader automatic = new AutomaticReader();
+        // WinML bindings and scratch buffers are mutable. Keep the live worker
+        // independent from manual reads, the label editor and advanced tools.
+        Lazy<PolyReader> liveModel;
+        Read PredictLive(Frame image, Rectangle box) => liveModel.Value.PredictCapture(image,box);
         StillCapture waiting;
+        bool waitForDecision;
         LabelSession lastLabels;
         Frame advancedAnchor;
         TrayDetail advancedDetail;
@@ -56,7 +61,7 @@ namespace Dice {
             }
             if(lastLabels!=null && lastLabels.SameRoll(rollId))
                 throw new InvalidOperationException("This roll has corrections. Press Space to review or Ctrl+R for a new roll.");
-            automatic.ReadNow(current,CaptureTime,Predict);
+            automatic.ReadNow(current,CaptureTime,mixed.PredictCapture);
             DisplayAutomatic(automatic.Decision);
         }
         Roll human, original;
@@ -71,6 +76,8 @@ namespace Dice {
         internal void EnableCapture(bool preview=false, Func<Task<DeviceInformation[]>> enumerate=null,
                                     Func<VideoMode> activeMode=null) {
             Text="Dice Reader";
+            canvas.Paint-=PaintResults;
+            canvas.Paint+=PaintCapture;
             EnableCameraAdvice(activeMode??(()=>camera?.Active));
             var top=Controls.OfType<Button>().ToArray();
             var advanced=sidebar.Controls.Cast<Control>().Where(c=>c.Top>=119 && c!=inspector && c!=teaching).ToArray();
@@ -83,9 +90,9 @@ namespace Dice {
             sessionInfo=TextAt(simple,"Choose a group before saving.",16,94,274,28,14,Teal,true);
             ActionAt(simple,"Set empty tray",16,132,132,()=>ReadCurrent(true));
             ActionAt(simple,"Read now    R",156,132,134,()=>ReadCurrent(false));
-            TextAt(simple,"Clear the tray before setting it. Read now checks one frame without waiting for motion to stop.",16,169,274,76,15,Gray);
+            TextAt(simple,"Start with dice in view. An empty reference is optional. Read now checks one frame immediately.",16,169,274,76,15,Gray);
             TextAt(simple,"Label a photo",16,245,274,30,18,Color.White,true);
-            TextAt(simple,"Press Space, then let the camera settle. Check each die with Tab, the number keys and Enter.",16,275,274,78,15,Gray);
+            TextAt(simple,"Space labels the held reading. Shift+Space takes a fresh photo. Check each die with Tab, numbers and Enter.",16,275,274,84,15,Gray);
             ActionAt(simple,"Open photo",16,365,132,OpenCapturePhoto);
             ActionAt(simple,"Roll lab",156,365,134,OpenRollLab);
             ActionAt(simple,"New roll      Ctrl+R",16,404,274,NextCaptureRoll).Height=34;
@@ -144,7 +151,12 @@ namespace Dice {
             mode.SelectedIndexChanged+=(s,e)=>{if(compact)teaching.Visible=inspector.Visible=false;};
             captureTimer.Tick+=(s,e)=>PollCapture();
             FormClosing+=(s,e)=>{if(Editor!=null && !Editor.AllowClose())e.Cancel=true;};
-            FormClosed+=(s,e)=>captureTimer.Dispose();
+            liveModel = new Lazy<PolyReader>(()=>new PolyReader(Root));
+            FormClosed+=(s,e)=>{
+                captureTimer.Dispose();
+                automatic.Stop();
+                if(liveModel.IsValueCreated)liveModel.Value.Dispose();
+            };
             Toggle(true);
             if(preview) {
                 // Explicit command-line previews must never photograph the user.
@@ -190,7 +202,7 @@ namespace Dice {
                 cropped=false;
                 source="PHOTO    /    "+source.Substring(source.IndexOf('/')+1).Trim();
                 origin.Text=source;
-                DisplayAutomatic(AutomaticReader.Single(current,null,Predict));
+                DisplayAutomatic(AutomaticReader.Single(current,null,mixed.PredictCapture));
                 ShowReviewed();
             }
         }
@@ -212,6 +224,7 @@ namespace Dice {
             if(key==(Keys.Control|Keys.R))act=NextCaptureRoll;
             else if(key==(Keys.Control|Keys.Shift|Keys.R))act=()=>NewSession();
             else if(key==Keys.Space)act=RequestCapture;
+            else if(key==(Keys.Shift|Keys.Space))act=()=>RequestCapture(true);
             else if(compact && key==Keys.C)act=()=>start.PerformClick();
             else if(compact && key==Keys.R)act=()=>ReadCurrent(false);
             else if(compact && key==Keys.O)act=OpenCapturePhoto;
@@ -226,7 +239,7 @@ namespace Dice {
                 string message=automatic.Reading?"Reading dice...":"Waiting for a still roll";
                 if(shown!=null || status.Text!=message) {
                     ClearResult(message);
-                    caption.Text="When the dice are still, press R to read one frame.";
+                    caption.Text=automatic.Reading?"Space to label when ready":"Press R to read one frame.";
                 }
                 return;
             }
@@ -237,9 +250,14 @@ namespace Dice {
             status.Width=footer.Width-30;
             status.Text=result.Dice.Count==0 && result.Problem==""?
                 (camera==null?"No dice found":"Ready to roll"):result.Status;
-            status.ForeColor=result.Total.HasValue || result.Dice.Count==0?Teal:Amber;
+            if(result.Problem=="" && result.Dice.Count>0 && !result.Total.HasValue)
+                status.Text=result.Dice.Count==1?"Check this die":
+                    "Read "+result.Dice.Count(d=>d.Accepted)+" of "+result.Dice.Count+" dice";
+            status.ForeColor=result.Total.HasValue || result.Dice.Count==0 && (result.Problem=="" ||
+                result.Problem=="No dice detected")?Teal:Amber;
             detail.Text=string.Join("     ",result.Dice.Select(d=>d.Accepted?"d"+d.Sides+"   "+d.Guess:"?"));
-            caption.Text=result.Dice.Count==0?"Space to label a photo":result.Dice.Count+" found    /    Check the count and values before use";
+            caption.Text=result.Dice.Count==0?"Space to label this photo":
+                result.Dice.Count+" found    /    Check values    /    Space to label this photo";
             if(automatic.SingleFrame && ReferenceEquals(result,automatic.Decision)) {
                 if(result.Dice.Count==0 && result.Problem=="")status.Text="No dice found";
                 caption.Text="Single frame    /    Check the count and values before use";
@@ -272,19 +290,48 @@ namespace Dice {
             canvas.Invalidate();
         }
 
-        void RequestCapture() {
+        void RequestCapture() => RequestCapture(false);
+        void RequestCapture(bool freshPhoto) {
             if(Editor!=null || waiting!=null)return;
-            if(camera!=null && collection==null && !NewSession())return;
+            // Decide at key-down, before a first-use session dialog. Its
+            // message loop suspends camera polling while the user enters IDs.
+            bool pin=!freshPhoto && camera!=null && CanLabelHeld(CaptureTime);
+            if(camera!=null && collection==null) {
+                long start=clock.ElapsedMilliseconds;
+                if(!NewSession())return;
+                if(pin)pausedDuration+=clock.ElapsedMilliseconds-start;
+            }
+            if(pin) {LabelHeld();return;}
             if(camera==null || (!compact && (locked || paused))) {LabelSnapshot();return;}
             timer.Stop();
-            WaitForPhoto(CaptureTime);
+            WaitForPhoto(CaptureTime,compact && !freshPhoto);
             captureTimer.Start();
         }
 
-        internal void WaitForPhoto(long now) {
+        internal bool CanLabelHeld(long now) => compact && automatic.Fresh(now) &&
+            automatic.RollId==rollId && source.StartsWith("AUTO") &&
+            (automatic.Selected!=null && ReferenceEquals(shown,automatic.Decision) ||
+             human!=null && ReferenceEquals(shown,human) && lastLabels!=null && lastLabels.SameRoll(rollId));
+
+        internal void LabelHeld() {
+            // The best layout and the pixels that produced it travel together.
+            // No new prediction or camera exposure may overwrite either one.
+            var before=confirmed;
+            var preview=current;
+            var visible=shown;
+            bool reviewed=human!=null && ReferenceEquals(shown,human);
+            current=reviewed?lastLabels.Image:automatic.Selected;
+            if(reviewed)shown=lastLabels.Prediction;
+            confirmed=(reviewed?lastLabels.Confirmed:!automatic.SingleFrame)?current:null;
+            try {LabelSnapshot();}
+            finally {confirmed=before;current=preview;shown=visible;}
+        }
+
+        internal void WaitForPhoto(long now,bool useDecision=false) {
+            waitForDecision=useDecision;
             waiting=new StillCapture(now);
             SourceControls(false);footer.Enabled=false;
-            status.Text="Let the camera settle";
+            status.Text=useDecision?"Waiting for the reading":"Let the camera settle";
             detail.Text="Esc cancels the snapshot.";
             caption.Text="";
         }
@@ -304,9 +351,8 @@ namespace Dice {
             if(camera==null || Editor!=null) {captureTimer.Stop();return;}
             if(!Enabled || Application.OpenForms.Cast<Form>().Any(f=>f.Modal))return;
             try {
-                long startTime=CaptureTime;
                 var raw=camera.Latest();
-                ReceiveFrame(raw,CaptureTime,()=>CaptureTime-startTime>=80);
+                ReceiveFrame(raw,CaptureTime,asynchronous:true);
             } catch(Exception ex) {
                 if(waiting!=null)EndWait(null);
                 captureTimer.Stop();
@@ -315,8 +361,8 @@ namespace Dice {
             }
         }
 
-        internal void ReceiveFrame(Frame raw, long now, Func<bool> timeUp, Func<Frame,Rectangle,Read> predict=null) {
-            if(predict==null)predict=Predict;
+        internal void ReceiveFrame(Frame raw, long now, Func<Frame,Rectangle,Read> predict=null, bool asynchronous=false) {
+            if(predict==null)predict=mixed.PredictCapture;
             if(waiting!=null && waiting.Expired(now)) {
                 EndWait("No steady image. Nothing saved. Press Space to try again.");
                 return;
@@ -333,7 +379,7 @@ namespace Dice {
             ObserveAdvanced(frame);
             ShowInput(frame,(compact?"AUTO":"LIVE")+"    /    "+frame.W+" x "+frame.H);
             if(compact) {
-                automatic.Observe(frame,now,predict,timeUp);
+                automatic.Observe(frame,now,asynchronous ? (Func<Frame,Rectangle,Read>)PredictLive : predict,asynchronous);
                 if(rollId!=automatic.RollId) {
                     lastLabels=null;human=original=null;
                     rollId=automatic.RollId;
@@ -343,12 +389,19 @@ namespace Dice {
                     DisplayAutomatic(automatic.Decision);
                     return;
                 }
+                if(waitForDecision) {
+                    if(automatic.Decision==null) {shown=null;return;}
+                    EndWait(null);
+                    DisplayAutomatic(automatic.Decision);
+                    Guard(LabelHeld);
+                    return;
+                }
                 if(automatic.Decision==null && human==null)shown=null;
             }
             if(waiting==null || !waiting.Ready(frame,now))return;
             EndWait(null);
             if(compact) {
-                // Space records a fresh exposure. Score those exact pixels once,
+                // Shift+Space records a fresh exposure. Score those exact pixels once,
                 // leaving the live vote intact while the editor is open.
                 RestoreMachine();
                 shown=null;
@@ -363,9 +416,9 @@ namespace Dice {
         }
 
         object LiveDecision() {
-            if(!compact || !source.StartsWith("AUTO") || automatic.RollId!=rollId)return null;
+            if(confirmed!=null || !compact || !source.StartsWith("AUTO") || automatic.RollId!=rollId)return null;
             var result=automatic.Decision;
-            if(result==null)return null;
+            if(result==null || ReferenceEquals(result,shown))return null;
             return new {roll_id=rollId,single_frame=automatic.SingleFrame,decision=result.Status,total=result.Total,
                 predictions=result.Dice.Select(d=>new {
                     box=new[]{d.Box.X,d.Box.Y,d.Box.Width,d.Box.Height},
@@ -390,7 +443,7 @@ namespace Dice {
                 var path=WriteSnapshot(out Frame frame,out string id);
                 record=new LabelSession(frame,path,session,rollId,id,demo,
                     shown?.Dice.ToArray()??Array.Empty<Read>(),setName,lighting,lastType,lastLabels,
-                    camera==null?null:collection);
+                    camera==null?null:collection) { Prediction=shown, Confirmed=confirmed!=null };
                 return path;
             } finally {shown=visible;}
         }
@@ -399,7 +452,13 @@ namespace Dice {
             if(current==null)throw new InvalidOperationException("Open a photo or start the camera first.");
             if(Editor!=null)return;
             editingStarted=clock.ElapsedMilliseconds;
-            WriteLabelSnapshot(out LabelSession record);
+            LabelSession record;
+            string message=status.Text;
+            try {
+                status.Text="Saving photo...";
+                status.Refresh();
+                WriteLabelSnapshot(out record);
+            } finally {status.Text=message;}
             var editor=new LabelEditor(record,ClientSize,FinishLabels) {Dock=DockStyle.Fill};
             captureTimer.Stop();timer.Stop();
             Editor=editor;

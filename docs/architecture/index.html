@@ -86,7 +86,7 @@ button:hover {border-color:var(--teal)}
 button:disabled {opacity:.55; cursor:default}
 .actions button:first-child {background:var(--teal); color:white}
 .demo p {color:var(--dim); font-size:15px}
-.samples {margin:11px 0; display:grid; grid-template-columns:repeat(7,1fr); gap:6px; list-style:none; padding:0}
+.samples {margin:11px 0; display:grid; grid-template-columns:repeat(3,1fr); gap:6px; list-style:none; padding:0}
 .samples li {border-radius:6px; text-align:center; padding:10px 0; font:700 16px/1 var(--mono); background:#f1f2ec; color:var(--dim)}
 .samples .a {background:#bfedd5; color:#004238}
 .samples .b {background:#fbe0c3; color:#823917}
@@ -243,7 +243,7 @@ footer {border-top:1px solid var(--line); padding:21px 0 42px}
       </article>
       <article id="detect">
         <h3>Find what changed</h3>
-        <p>Capture compares a preview with an empty tray or an estimated mat color. For a 3840-pixel-wide frame it uses a 960-pixel-wide preview. After seven clear observations it checks for small patches of contrast. A clear view becomes a reference only after movement. Adding a missed die discards the pending reference.</p>
+        <p>On a dark mat, Capture can find bodies and colored ink in a 480-pixel preview of a single photo. Other surfaces use an estimated mat color. A matching empty reference helps when contrast is low. After three clear observations Capture checks for small patches of contrast. A clear view becomes a reference only after movement. Adding a missed die discards the pending reference.</p>
         <dl><dt>In</dt><dd>Tray pixels and an estimated or saved background</dd><dt>Out</dt><dd>Up to 12 boxes in the original image coordinates</dd></dl>
         <p>Connected patches of changed pixels become candidate objects. The detector tries to split some touching pairs. A shadow can add a box. Similar colors can hide a die. The classifier sees only the boxes it receives.</p>
         <p>Aim for at least 100 pixels across the shorter side of each die box. Check the count, even if the total looks plausible. A clear tray and space between dice help separate objects.</p>
@@ -254,22 +254,22 @@ footer {border-top:1px solid var(--line); padding:21px 0 42px}
         <p>Windows ML runs trained models on the CPU. The first model checks 16 rotations of the object. It estimates the die type and the position and size of the number that counts. A second model checks for lookalikes.</p>
         <dl><dt>In</dt><dd>One candidate box and the original pixels</dd><dt>Out</dt><dd>A type, a score and an acceptance decision</dd></dl>
         <p>A closer view refines the center. The main numeral reader compares 32 views. Other readers check the surrounding face, the d4 tip or the orientation of ambiguous marks. They share pixels and can make the same mistake.</p>
-        <p>The reader can withhold a score if the print is too small, the type is uncertain or the number falls outside its range.</p>
+        <p>For weak readings on colored dice, Capture can separate two color channels and check the print again. The reader can withhold a score if the print is too small, the type is uncertain or the number falls outside its range.</p>
         <div class="links"><a href="#models">All 12 model files</a><a href="../../dice-reader/desktop/PolyReader.cs">PolyReader.cs</a><a href="../../dice-reader/desktop/FaceReader.cs">FaceReader.cs</a><a href="../../dice-reader/desktop/Network.cs">Network.cs</a></div>
       </article>
       <article id="hold">
         <h3>Wait for a consistent roll</h3>
         <p>Capture reads each layout from one exposure. It checks the next fresh frame for motion before counting that reading. The vote compares locations, types and scores. Two layouts can have the same sum and disagree.</p>
-        <dl><dt>In</dt><dd>Up to seven observations of a still scene</dd><dt>Out</dt><dd>A held total, an empty tray or a request to check the dice</dd></dl>
-        <p>While a roll stays put, Capture checks the whole tray and close-ups of known dice. Overlapping tiles catch small objects outside existing boxes. A persistent change in a tile over three frames releases the hold. Confirmed movement, a size change or a gap over 800 milliseconds clears the old decision. A stable reading can still be wrong.</p>
+        <dl><dt>In</dt><dd>Up to three observations of a still scene</dd><dt>Out</dt><dd>A held total, an empty tray or a request to check the dice</dd></dl>
+        <p>While a roll stays put, Capture checks the whole tray and close-ups of known dice. Overlapping tiles catch small objects outside existing boxes. Small changes need to persist for three frames. A large movement can release the hold immediately. Confirmed movement, a size change or a gap over 800 milliseconds clears the old decision. A stable reading can still be wrong.</p>
         <p>Studio’s manual lock behaves differently. It stops camera polling until you release the frame.</p>
         <div class="links"><a href="#blender">Blender</a><a href="#vote">Try a vote</a><a href="../../dice-reader/desktop/Tray.cs">Tray.cs</a><a href="../../dice-reader/capture/AutomaticReader.cs">AutomaticReader.cs</a><a href="../../dice-reader/capture/TrayDetail.cs">TrayDetail.cs</a><a href="../reports/roll-sequences.md">Sequence tests</a></div>
       </article>
       <article id="save">
         <h3>Preserve the evidence</h3>
-        <p>Press <kbd>Space</kbd> to start a review. Capture waits out the keypress and checks several fresh frames for a steady view. If the camera stays unsteady for eight seconds, the request expires without saving a photo.</p>
+        <p>Press <kbd>Space</kbd> to label the selected exposure as soon as the reader decides. <kbd>Shift+Space</kbd> waits for a fresh, steady exposure. If the camera stays unsteady for eight seconds, the request expires without saving a photo.</p>
         <dl><dt>In</dt><dd>The selected exposure and the machine decision</dd><dt>Out</dt><dd><code>local-data/captures/&lt;session&gt;/&lt;frame&gt;/</code> in this checkout</dd></dl>
-        <p><code>frame.png</code> keeps pixels without overlays. In automatic mode, <code>prediction.json</code> stores a fresh reading of those pixels. When a live vote exists for the same roll, <code>live_decision</code> keeps it separately. <code>empty.png</code> records the background when available.</p>
+        <p><code>frame.png</code> keeps pixels without overlays. In automatic mode, <code>prediction.json</code> stores the reading from those pixels. When a fresh photo has a separate live vote for the same roll, <code>live_decision</code> keeps it separately. <code>empty.png</code> records the background when available.</p>
         <p>Canceling the editor keeps these files. Each snapshot gets a new folder. Outside the checkout, Capture saves under <code>%LOCALAPPDATA%&#92;DiceReader&#92;captures</code>. Back up private data separately from Git.</p>
         <div class="links"><a href="../../dice-reader/capture/StillCapture.cs">StillCapture.cs</a><a href="../../dice-reader/capture/CaptureApp.cs">Storage selection</a><a href="../../dice-reader/desktop/ReaderForm.cs">Snapshot files</a></div>
       </article>
@@ -659,7 +659,7 @@ footer {border-top:1px solid var(--line); padding:21px 0 42px}
           <button data-read="B">B &nbsp; 3 + 7</button>
           <button data-read="?">Unclear</button>
         </div>
-        <p>Try B, then A three times. Next, reset and alternate A and B for seven observations.</p>
+        <p>Try B, then A twice. Next, reset and try A, B and Unclear.</p>
       </div>
       <div>
         <div class="bar"><span class="label">Vote history</span><button id="reset">Reset</button></div>
@@ -670,12 +670,12 @@ footer {border-top:1px solid var(--line); padding:21px 0 42px}
         </div>
       </div>
     </div>
-    <noscript>The app needs three matching observations and a clear majority. Enable JavaScript to try the vote here.</noscript>
+    <noscript>Two strong matching observations can settle the roll. Enable JavaScript to try the vote here.</noscript>
     <details>
       <summary>How the live vote works</summary>
       <p>A match needs the same number of dice and a unique partner for every accepted die. Its type and value must agree. The overlapping area of the two boxes must exceed 60% of their combined area, counting the overlap only once.</p>
-      <p>The latest observation must match the leading layout. That layout needs at least three votes, more than half of all observations and a lead of at least two over all other complete layouts combined. An unclear reading counts toward the seven-observation limit.</p>
-      <p>The example uses the decision rules from <a href="../../dice-reader/desktop/Tray.cs">Burst.Confirm</a> with fixed boxes. The real camera also checks movement, stale frames and clear trays. A held decision stops new votes until the scene changes.</p>
+      <p>Two matching complete layouts can finish early if every die scored at least 0.65 in both. Otherwise the reader checks a third photo. It keeps the highest scoring exposure supporting the majority. Without a majority, it withholds the total.</p>
+      <p>The example uses <a href="../../dice-reader/capture/LiveVote.cs">LiveVote</a> with fixed boxes and strong readings. The real camera also checks movement, stale frames and clear trays. A held decision stops new votes until the scene changes.</p>
     </details>
   </section>
 
@@ -976,11 +976,11 @@ const samples = document.querySelector(".samples");
 function vote() {
   const count = value => reads.filter(read => read === value).length;
   const a = count("A"), b = count("B");
-  const best = Math.max(a,b), other = Math.min(a,b), leader = a > b ? "A" : "B";
-  const held = best >= 3 && best * 2 > reads.length && best - other >= 2 && reads[reads.length - 1] === leader;
-  const done = held || reads.length === 7;
+  const best = Math.max(a,b), leader = a > b ? "A" : "B";
+  const held = best >= 2;
+  const done = held || reads.length === 3;
   samples.replaceChildren();
-  for (let i = 0; i < 7; i++) {
+  for (let i = 0; i < 3; i++) {
     const value = reads[i];
     const entry = document.createElement("li");
     entry.className = value === "?" ? "unknown" : (value || "").toLowerCase();

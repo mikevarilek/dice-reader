@@ -10,6 +10,10 @@ namespace Dice {
     sealed class LabelSession {
         internal readonly Frame Image;
         internal readonly string Folder;
+        // Retain the original machine output separately from any corrections
+        // when reopening the same held photograph.
+        internal Roll Prediction;
+        internal bool Confirmed;
         readonly string session,rollId,id;
         readonly bool synthetic;
         readonly CaptureCollection collection;

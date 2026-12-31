@@ -18,7 +18,7 @@ namespace Dice {
 
         static object Read(PolyReader reader,Frame image,Frame reference) {
             var watch=Stopwatch.StartNew();
-            Roll roll=AutomaticReader.Single(image,reference,reader.Predict);
+            Roll roll=AutomaticReader.Single(image,reference,reader.PredictCapture);
             watch.Stop();
             return new {
                 latency_ms=watch.Elapsed.TotalMilliseconds, decision=roll.Status, total=roll.Total,

@@ -1,45 +1,66 @@
 using System;
 using System.Drawing;
 using System.Linq;
+using System.Threading.Tasks;
 
 namespace Dice {
     // Monitor fresh frames after a decision. Only movement, a source change
     // or a stale stream reopens the vote. The first frame may contain dice.
     sealed class AutomaticReader {
-        readonly Burst vote = new Burst();
-        readonly Burst reviewed = new Burst();
-        Roll work;
+        readonly LiveVote vote = new LiveVote();
+        // One inference at a time. Discard abandoned work even if a camera
+        // change or a manual retry happens to reuse the same frame object.
+        sealed class Job {
+            internal volatile bool Cancelled;
+            internal Task<Roll> Result;
+        }
+        Job work;
+        Task active;
         Frame exposure, candidate;
         Roll single;
         TrayDetail detail;
-        Rectangle[] boxes;
         Size size;
-        long last;
-        bool tracking;
-        int clearViews;
+        long last, exposureAt;
+        bool tracking,holding;
+        int clearViews,still;
         internal Frame Background { get; private set; }
         internal string RollId { get; private set; } = Guid.NewGuid().ToString("N");
         internal Roll Decision => single ?? vote.Decision;
+        internal Frame Selected {get;private set;}
         internal bool Reading => work != null || vote.Reading;
         internal bool SingleFrame => single != null;
         internal bool Fresh(long now) => tracking && now >= last && now - last <= Burst.StaleMs;
-        internal bool Clear => Decision != null && Decision.Dice.Count == 0 && clearViews == 7 &&
+        internal bool Clear => Decision != null && Decision.Dice.Count == 0 && clearViews == 3 &&
             (Background != null || candidate != null);
 
         internal void Reset(Frame background = null) {
             Background = background;
             candidate = null;
             detail = null;
-            tracking = false;
+            tracking = holding = false;
+            Selected = null;
+            still = 0;
             vote.Reset();
             single = null;
-            reviewed.Reset();
             clearViews = 0;
             DropWork();
             RollId = Guid.NewGuid().ToString("N");
         }
 
-        void DropWork() { work = null; boxes = null; exposure = null; }
+        void DropWork() {
+            if (work != null) work.Cancelled = true;
+            work = null;
+            exposure = null;
+        }
+
+        internal void Stop() {
+            DropWork();
+            if (active != null) {
+                try { active.GetAwaiter().GetResult(); }
+                catch (Exception) when (active.IsFaulted) { /* The camera has closed. */ }
+                active = null;
+            }
+        }
 
         // Explicit one-frame read. Monitor the same scene for movement without
         // promoting this exposure to an empty reference or adding a vote.
@@ -48,8 +69,9 @@ namespace Dice {
             Reset(Background?.Full.Size == frame.Full.Size ? Background : null);
             RollId = roll;
             single = Single(frame, Background, predict);
+            Selected = frame;
             detail = new TrayDetail(frame);
-            reviewed.Arm(frame, single.Dice.Select(d => d.Box));
+            detail.Track(frame, single.Dice.Select(d => d.Box).ToArray());
             tracking = true;
             size = frame.Full.Size;
             last = now;
@@ -64,7 +86,8 @@ namespace Dice {
         internal void HoldReview(Frame image, Rectangle[] dice, Rectangle[] rejected = null) {
             // Track the corrected locations too, including dice missed by the detector.
             DropWork();
-            reviewed.Reset();
+            if (Decision == null) vote.Reset();
+            holding = true;
             detail = new TrayDetail(image);
             if (dice.Length > 0) {
                 candidate = null;
@@ -76,7 +99,7 @@ namespace Dice {
                 // Explicitly confirmed empty, still wait until the next scene.
                 candidate = image;
             }
-            reviewed.Arm(image, dice.Concat(rejected ?? Array.Empty<Rectangle>()));
+            detail.Track(image, dice.Concat(rejected ?? Array.Empty<Rectangle>()).ToArray());
         }
 
         bool MatchesBackground(Frame image, Rectangle box) {
@@ -145,18 +168,21 @@ namespace Dice {
         }
 
         internal static Rectangle[] Locate(Frame image, Frame reference, out string issue) {
-            // At 4K a 60 px die falls below the component cutoff in a 560 px view.
-            // Use the larger view only for detection, never during a stationary lock.
-            int width = Math.Min(image.W, Math.Max(560, image.W/4));
-            int height = Math.Max(1, image.H*width/image.W);
-            var preview = image.Sample(image.Full, width, height);
-            var background = reference == null ? Estimate(preview) : reference.Sample(reference.Full, width, height);
-            if (width > 560) {
-                preview = Smooth(preview);
-                if (reference == null) ReduceShading(preview);
-                else background = Smooth(background);
+            var found = Tray.OnDarkMat(image, reference, out issue);
+            if (found == null) {
+                // At 4K a 60 px die falls below the component cutoff in a 560 px view.
+                // Use the larger view only for detection, never during a stationary lock.
+                int width = Math.Min(image.W, Math.Max(560, image.W/4));
+                int height = Math.Max(1, image.H*width/image.W);
+                var preview = image.Sample(image.Full, width, height);
+                var background = reference == null ? Estimate(preview) : reference.Sample(reference.Full, width, height);
+                if (width > 560) {
+                    preview = Smooth(preview);
+                    if (reference == null) ReduceShading(preview);
+                    else background = Smooth(background);
+                }
+                found = Tray.Detect(background, preview, image.Full.Size, out issue);
             }
-            var found = Tray.Detect(background, preview, image.Full.Size, out issue);
             if (found.Count > 12 || found.Any(b => (double)b.Width*b.Height > .55*image.W*image.H)) {
                 issue = "Use a plain mat or select a smaller tray area";
                 return Array.Empty<Rectangle>();
@@ -180,57 +206,71 @@ namespace Dice {
             return roll;
         }
 
-        internal void Observe(Frame frame, long now, Func<Frame,Rectangle,Read> predict, Func<bool> timeUp) {
+        internal void Observe(Frame frame, long now, Func<Frame,Rectangle,Read> predict, bool asynchronous = false) {
             if (frame == null) { Stale(now); return; }
             if (Background != null && Background.Full.Size != frame.Full.Size) Reset();
             if (tracking && size != frame.Full.Size) Reset();
             if (tracking && (now <= last || now-last > Burst.StaleMs)) Reset(Background);
             bool suspect = detail != null && detail.Changed(frame);
-            if (suspect && detail.Moved) NextScene();
-            if (reviewed.Armed) {
-                reviewed.Ready(frame, now);
-                if (reviewed.Armed) {
-                    last = now;
-                    return;
-                }
+            if (suspect && (detail.Large || detail.Moved || (!holding && Decision==null && !Reading)))
                 NextScene();
-            }
-            bool ready = vote.Ready(frame, now);
-            if (vote.Moved) {
-                NextScene();
-                vote.Ready(frame, now);
-            }
-            if (detail == null) detail = new TrayDetail(frame);
             tracking = true;
             last = now;
             size = frame.Full.Size;
-            if (!ready) { DropWork(); return; }
-            if (Decision != null) return;
+            if (detail == null) { detail = new TrayDetail(frame); return; }
+            if (holding || Decision != null) return;
             // A transient local disturbance cannot confirm a vote. Keep work
             // on the original exposure until it clears or movement resets it.
             if (suspect) return;
+            if (still < 2) still++;
+            if (still < 2) return;
 
             // Confirm only after the following exposure passed the motion check.
-            if (work != null && work.Dice.Count == boxes.Length) {
-                if (boxes.Length == 0 && work.Problem == "") clearViews++;
-                vote.Confirm(work, exposure);
-                if (Decision != null && clearViews == 7) {
+            if (active != null) {
+                if (!active.IsCompleted) return;
+                var finished = active;
+                active = null;
+                if (work == null) {
+                    // Observe exceptions from a discarded job without applying
+                    // its result to another roll.
+                    _ = finished.Exception;
+                }
+            }
+            if (work != null) {
+                var result = work.Result.GetAwaiter().GetResult();
+                // Blur and focus changes last longer than one camera tick.
+                // Space out retries on unclear dice without delaying a lock.
+                if (vote.Count < 2 && result.Problem == "" && result.Dice.Count > 0 &&
+                    !result.Total.HasValue && now - exposureAt < 180) return;
+                if (result.Dice.Count == 0 && result.Problem == "") clearViews++;
+                vote.Confirm(result, exposure);
+                if (Decision != null && clearViews == 3) {
                     if (Background == null && new TrayDetail(exposure).Plain()) candidate = exposure;
-                    Decision.Problem = Clear ? "" : "Check the tray or set an empty reference";
+                    Decision.Problem = Clear ? "" : "No dice detected";
                 }
                 DropWork();
-                if (Decision != null) return;
+                if (Decision != null) {
+                    Selected = vote.Image;
+                    detail.Track(Selected, Decision.Dice.Select(d => d.Box).ToArray());
+                    return;
+                }
             }
-            if (work == null) {
-                exposure = frame;
-                boxes = Locate(frame, Background, out string issue);
-                work = new Roll { Problem = issue };
-                if (timeUp()) return;
+
+            exposure = frame;
+            exposureAt = now;
+            var boxes = Locate(frame, Background, out string issue);
+            if (vote.Count == 0) detail.Track(frame, boxes);
+            var job = work = new Job();
+            Roll Infer() {
+                var roll = new Roll { Problem = issue };
+                foreach (var box in boxes) {
+                    if (job.Cancelled) break;
+                    roll.Dice.Add(ReadBox(frame, box, predict));
+                }
+                return roll;
             }
-            while (work.Dice.Count < boxes.Length) {
-                work.Dice.Add(ReadBox(exposure, boxes[work.Dice.Count], predict));
-                if (timeUp()) break;
-            }
+            job.Result = asynchronous && boxes.Length > 0 ? Task.Run((Func<Roll>)Infer) : Task.FromResult(Infer());
+            active = job.Result;
         }
     }
 }

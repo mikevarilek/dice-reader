@@ -6,31 +6,68 @@ The checkout writes snapshots under `local-data/captures/`. See the [review loop
 
 ### Session and review checks
 
-On Windows x64, an isolated source copy built with `python dice-reader/release/build_capture.py` passed 199 Capture checks and the extracted package checks. The [session fixtures](checks/capture/CollectionChecks.cs) cover conflicts between groups, older labels, camera controls and skipped boxes. The tests used simulated controls and generated or bundled images. They cannot establish which settings a physical camera reports.
+On Windows x64, an isolated source copy built with `python dice-reader/release/build_capture.py` passed 231 Capture checks and the extracted package checks. The [session fixtures](checks/capture/CollectionChecks.cs) cover conflicts between groups, older labels, camera controls and skipped boxes. The tests used simulated controls and generated or bundled images. They cannot establish which settings a physical camera reports.
 
 From `dice-reader/learning/`, `python -B -m unittest test_capture_loop test_prepare_captures test_review_captures` passed 37 tests with temporary records. They include a stale split file, physical IDs after an agent changes box order, explicit draft approval and exclusion of incomplete rolls from scoring and raw exports.
 
 ### Camera checks
 
-On Windows x64 with a Ryzen 7 5800, a clean export built with `python dice-reader/release/build_capture.py` passed 205 Capture checks and the extracted package checks. [Noisy startup](checks/capture/CameraScenes.cs) varies 16-pixel blocks from the first 4K frame and forces a yield after each detection and prediction. The earlier motion check could restart repeatedly before a vote. The revised check completed three predictions and held one result. The fixture uses a controlled classifier. Other checks cover the manual **Read now** command, a new die entering a locked tray and stale input.
+One 27.57 s BRIO recording served as development data. We marked 26 intervals before scoring, including hands entering, releases, shadows, three clipped layouts, removals and two partial repositionings. The reader had no expected count, empty reference or labels. The [timed check](checks/capture/VideoReplay.cs) on Windows x64, Ryzen 7 5800, used 276 samples of the 3840 × 2160 video. The observations below are related views of one session. Only numbered d6, d12 and d20 dice appear.
 
-In a local development replay of one labeled BRIO photo of two d20s, `DiceReader.exe --auto-read FRAME OUTPUT` found both boxes without an empty reference. It accepted the 2 and withheld the 18. The same command still proposed background regions on an empty textured mat. **Set empty tray** provides an explicit reference. A live webcam check remains open.
+| Observed stop | First held result | Delay | Held reading |
+|---|---|---|---|
+| 3.010 s | 3.820 s | 810 ms | 35 from 3, 13, 11, 2, 6 |
+| 9.299 s | 9.829 s | 530 ms | 6 on a single d20 |
+| 15.796 s | 16.336 s | 540 ms | 32 from 3, 5, 14, 6, 4 |
+| 23.316 s | 24.236 s | 920 ms | 11 and 4 read. One oblique d20 withheld |
+
+The held frames never changed and generated zero further predictions before the next grab or the end. None of the three clipped intervals produced a total. The short right-edge stop produced no decision before repositioning. The installed EXE reproduced all four decisions on the selected PNGs with `--auto-read`. A 50 ms offset, a paired downsample to 1080p and a separately supplied first-frame reference gave the same held outcomes. These times include the preview resize, motion, live model startup and voting. They exclude the webcam driver and display painting. The stop times have roughly one sample of uncertainty. Physical camera validation remains open.
+
+In a preliminary replay of the previous source with a simulated 80 ms work budget the detector proposed 10 regions for one d20, or 22 with an initial reference. No complete layouts settled. Median per-box prediction time across 108 calls was 37.2 ms. In the timed run above it was 13.4 ms across 55 calls. A previous pass on the same clip measured 12.4 ms. Other local CPU tests overlapped part of the final run. The mix of proposals and scheduling changed. The end-to-end improvement also depends on direct detection, fewer votes and moving model calls off the UI thread. A color check recovered weak turquoise and red markings. There was no retraining. See the [replay instructions](README.md#replay-a-camera-recording). The local report and VTT are in `out/evaluations/capture/motion-video-01/` alongside `checked-samples.jsonl`. The MP4 and all derivatives stay outside version control.
+
+### Automatic count on development renders
+
+Single-frame regression on the same Windows CPU, 128 rolls with 488 dice and 12 empty controls per row. The camera variation uses the same underlying rolls. No count, type, box or personal calibration was supplied. Greedy matches use box IoU of at least 0.5. A complete roll needs the right type and value at every location and no missing or extra boxes.
+
+| Input | Matched | Right type | Right type and value before rejection | Correct / accepted matches | Missed / extra | Exact / issued rolls |
+|---|---:|---:|---:|---:|---:|---:|
+| Earlier studio-dev, no reference | 427 | 424 | 424 | 414 / 414 | 61 / 142 | 34 / 34 |
+| Current studio-dev, no reference | 482 | 481 | 481 | 473 / 474 | 6 / 12 | 113 / 113 |
+| studio-dev, matching reference, both versions | 488 | 488 | 488 | 482 / 482 | 0 / 0 | 122 / 122 |
+| Current studio-dev-camera, no reference | 479 | 477 | 475 | 470 / 470 | 9 / 22 | 107 / 109 |
+| Current studio-dev-camera, matching reference | 488 | 488 | 486 | 480 / 480 | 0 / 0 | 120 / 120 |
+
+The two unmatched camera-variation totals had the right type and value lists but failed the location check. No empty control produced a total. Without a reference the earlier reader missed every die on one roll. The current reader always proposed at least one region on the nonempty studio-dev rolls. The first direct detector missed dim red dice, giving 12 incorrect accepted layouts. The revised color mask and reference selection corrected those cases.
+
+On the separate studio-guard-dev challenge, without a reference Capture accepted 5 of 87 negative or empty scenes, including keycaps and a tile. It returned 36 exact rolls out of 84 positive controls and missed all 28 controls on the flecked mat. A supplied reference produced 82 exact controls and 6 false accepts, the same results as the earlier reader with a reference. Use a plain mat. These development inputs were used for iteration.
+
+Run from the repository root with an unused output name. Local input manifests follow `render-review/<suite>/scenes.jsonl` order, one row each without and with the scene's empty file. Each row holds index, frame and empty paths. The scorer uses the installed side only.
+
+```powershell
+$app = "dice-reader/out/capture/DiceReader"
+$d = "dice-reader/out/evaluations/capture/motion-video-01"
+foreach ($suite in "studio-dev","studio-dev-camera","studio-guard-dev") {
+    & dice-reader/out/evaluations/capture/CaptureChecks.exe --replay $app $app "$d/$suite.jsonl" "$d/$suite-repeat.jsonl"
+}
+```
+
+### Camera controls and snapshots
 
 Capture uses a [provisional minimum](README.md#webcam-controls) of 1920 × 1080 at 15 fps and warns about detected boxes under 100 pixels on the shorter side. Tests cover saved low-resolution choices, the delivered dimensions, unknown or low reported rates, a 4K sensor with a small box and removal of the warning on disconnect. These checks use simulated modes.
 
 On Windows with a Ryzen 7 5800, `python dice-reader/evaluation/smoke_capture_trial.py --webcam-profiles` exercised the [training mix and paired replay](../docs/guides/capture-trials.md#train-for-other-webcams). Two updates each for shape, guard and token used a synthetic training cache, one generated d6 and one background patch. The comparison treated the bundled mixed roll and empty tray as tray selections from a 4K sensor. At native detail, simulated 1440p and simulated 1080p, both readers accepted all six dice correctly, returned the exact roll and gave the empty control no total. These were three views of the same two fixtures with automatic count and an empty reference for the positive roll. They provide no estimate of cross-camera accuracy.
 
-Capture checks for persistent changes outside known boxes as well as within them. At 4K the original detector still missed a 48-pixel test square after the lock released. The larger preview and revised size threshold now pass it to the classifier. [Generated scenes](checks/capture/CameraScenes.cs) cover a second object, brief movement, glare, exposure drift, noise, corrected misses and stale frames. Very low contrast can still fool both checks. A potential empty reference stays out of its own roll and a correction can invalidate it.
+Capture checks for persistent changes outside known boxes as well as within them. At 4K the original detector still missed a 48-pixel test square after the lock released. The revised size thresholds now pass it to the classifier. [Generated scenes](checks/capture/CameraScenes.cs) cover a second object, brief movement, glare, exposure drift, noise, corrected misses and stale frames. Very low contrast can still fool both checks. A potential empty reference stays out of its own roll and a correction can invalidate it.
 
-In the [snapshot check](checks/capture/CaptureChecks.cs), a controlled predictor read 3 live and 5 from a later exposure with a changed mark. The saved photo and suggested value matched. The live vote remained separate. The [capture plan](learning/test_capture_plan.py) requests another example after either mistake. Only the saved prediction influences sampling weights.
+In the [snapshot check](checks/capture/CaptureChecks.cs), a controlled predictor read 3 live and 5 from a later exposure with a changed mark. Space kept the original 3 and its exact photo without another prediction. Shift+Space saved the newer 5 with the live vote recorded separately. The [capture plan](learning/test_capture_plan.py) requests another example after either mistake. Only the saved prediction influences sampling weights.
 
-On a Ryzen 7 5800 running Windows, the fresh export build below measured 60 stationary observations of a generated empty tray at each resolution. Average times were 2.00 ms at 1280 × 720, 2.53 ms at 1920 × 1080 and 4.10 ms at 3840 × 2160. These measurements exclude acquisition, display and inference. The small-object tests use a controlled predictor. They establish motion and detection behavior on those fixtures. [Physical camera checks](../TODO.md#physical-webcam-check) remain open.
+On a Ryzen 7 5800 running Windows, the fresh export build below measured 60 stationary observations of a generated empty tray at each resolution. Average times were 0.21 ms at 1280 × 720, 0.48 ms at 1920 × 1080 and 2.39 ms at 3840 × 2160. These measurements exclude acquisition, display and inference. The small-object tests use a controlled predictor. They establish motion and detection behavior on those fixtures. [Physical camera checks](../TODO.md#physical-webcam-check) remain open.
 
 ### Split and packaging checks
 
 The [review procedure](../docs/guides/review-loop.md) explains split checks, bypassing damaged records, individual set overrides and versioned corrections.
 
-On Windows and a Ryzen 7 5800, a fresh source export plus the recorded Studio ZIP passed `python dice-reader/release/verify_release.py` and `python dice-reader/release/build_capture.py`. The latter staged a new executable, ran 180 Capture checks and verified an extracted copy. Automatic count on the bundled six-die image returned 40. The clear tray returned no total. The incomplete distribution failed as expected with one or all mixed models missing. These checks use local fixtures. They do not establish clean-machine startup or physical webcam performance.
+On Windows and a Ryzen 7 5800, a fresh source export plus the recorded Studio ZIP passed `python dice-reader/release/verify_release.py` and `python dice-reader/release/build_capture.py`. The latter staged a new executable, ran 231 Capture checks and verified an extracted copy. Automatic count on the bundled six-die image returned 40. The clear tray returned no total. The incomplete distribution failed as expected with one or all mixed models missing. These checks use local fixtures. They do not establish clean-machine startup or physical webcam performance.
 
 From `dice-reader/`, `python evaluation/audit_splits.py` found no exact nonempty file or roll/family overlap in the recorded synthetic splits. `python learning/prepare_datasets.py audit a b c tip stone print lab dev blind clean dozen --legacy --packed` also passed. The audits cover the prepared inventories. They cannot establish independence of new personal photos or untracked copies.
 

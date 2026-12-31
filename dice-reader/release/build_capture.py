@@ -68,6 +68,10 @@ def compile_app(target, tests=False):
             'if(!burst.Armed)rollId=Guid.NewGuid().ToString("N");': "ResetCaptureRoll();",
             'File.WriteAllText(Path.Combine(path,"prediction.json"),': 'PublishPrediction(Path.Combine(path,"prediction.json"),',
         })
+        adapt("Network.cs", {
+            "new LearningModelSession(model, new LearningModelDevice(LearningModelDeviceKind.Cpu))":
+                "CpuSession.Create(model)",
+        })
         adapt("Detection.cs", {
             "int min=Math.Max(12,Math.Min(w,h)/28);": "int min=w>560?12:Math.Max(12,Math.Min(w,h)/28);",
         })

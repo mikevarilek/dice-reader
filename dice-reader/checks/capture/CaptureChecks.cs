@@ -13,6 +13,7 @@ namespace Dice {
             Application.EnableVisualStyles();
             try {
                 if(args.Length==4 && args[0]=="--d4-dev")ReplayCapture.ScoreTips(args[1],args[2],args[3]);
+                else if(args.Length>0 && args[0]=="--video-replay")VideoReplay.Run(args);
                 else if(args.Length>0 && args[0]=="--replay")ReplayCapture.Run(args);
                 else if(args.Length>1 && args[0]=="--check-models")Check.TrialParity(args.Skip(1).ToArray());
                 else Check.CaptureSuite(args.Length>1?args[1]:"out/capture/DiceReader");
@@ -26,14 +27,18 @@ namespace Dice {
         internal static void TrialParity(string[] paths) {
             foreach(var path in paths) {
                 switch(Path.GetFileNameWithoutExtension(path)) {
-                    case "shape": case "guard": Parity(path,16,2,48,10); break;
-                    case "token": Parity(path,32,1,32,26); break;
+                    case "shape": case "guard": case "refine": case "interior": Parity(path,16,2,48,10); break;
+                    case "token": case "alternate": Parity(path,32,1,32,26); break;
+                    case "face": case "oriented": Parity(path,16,2,48,36); break;
+                    case "apex": Parity(path,16,2,48,8); break;
+                    case "arms": case "small": Parity(path,24,2,32,5); break;
                     default: throw new ArgumentException("Unknown trial model");
                 }
             }
         }
         internal static void CaptureSuite(string app) {
             RunIsolated(()=>{
+                LiveChecks();
                 CameraScenes();
                 CollectionChecks();
                 var watch=new StillCapture(0);
@@ -64,7 +69,7 @@ namespace Dice {
                     return new Read{Box=box,Accepted=true,Sides=6,Guess=3};
                 }
                 void Feed(Frame frame,int n=15) {
-                    for(int i=0;i<n;i++)reader.Observe(frame,now+=100,ReadDie,()=>false);
+                    for(int i=0;i<n;i++)reader.Observe(frame,now+=100,ReadDie);
                 }
                 Feed(clear);
                 Expect(reader.Clear && reader.Background==null,"never subtract a tray from its own roll");
@@ -244,7 +249,7 @@ namespace Dice {
                     form.Demo(true);
                     long when=0;
                     void Stream(Frame image, int n) {
-                        for(int i=0;i<n;i++)form.ReceiveFrame(image,when+=110,()=>false);
+                        for(int i=0;i<n;i++)form.ReceiveFrame(image,when+=110);
                     }
                     Stream(foreground,12);
                     Console.WriteLine("Cold-start sample with installed models: "+form.DisplayedRoll?.Status+" "+string.Join(", ",form.DisplayedRoll.Dice.Select(d=>d.Text)));
@@ -263,6 +268,12 @@ namespace Dice {
                     Expect(form.DisplayedTotal==42,"reviewed values shown after saving");
                     Stream(foreground,5);
                     Expect(form.DisplayedTotal==42,"stationary corrections held");
+                    Expect(form.CanLabelHeld(when),"reviewed roll can reopen without taking a new photo");
+                    form.LabelHeld();
+                    Expect(form.Editor.Session.Revisited && form.Editor.Session.Score=="5" &&
+                        form.Editor.Session.Prediction.Total==40 && !form.Editor.Session.Confirmed,
+                        "review uses the same fresh exposure with the machine output kept separate");
+                    Key(Keys.Escape);
                     Screen("reviewed");
                     form.WaitForPhoto(when);
                     Stream(foreground,13);
@@ -292,7 +303,7 @@ namespace Dice {
                         return new Read {Box=box,Sides=6,Guess=guess,Accepted=true};
                     }
                     void Send(Frame image,int n) {
-                        for(int i=0;i<n;i++)form.ReceiveFrame(image,when+=110,()=>false,Printed);
+                        for(int i=0;i<n;i++)form.ReceiveFrame(image,when+=110,Printed);
                     }
                     // The negotiated mode reports 4K. Use the delivered 720p
                     // dimensions for advice even if that mode changed in flight.
@@ -311,6 +322,19 @@ namespace Dice {
                     int lockedCalls=passes;
                     var priorId=form.CaptureRollId;
                     Expect(form.DisplayedTotal==3,"live decision before snapshot");
+                    Send(five,1);
+                    Expect(form.CanLabelHeld(when) && !form.CanLabelHeld(when+901),"pin only a fresh held reading");
+                    form.LabelHeld();
+                    var pinned=form.Editor.Session;
+                    var originalPixels=Frame.Load(Path.Combine(pinned.Folder,"frame.png"));
+                    var pinnedData=new System.Web.Script.Serialization.JavaScriptSerializer()
+                        .Deserialize<System.Collections.Generic.Dictionary<string,object>>(
+                            File.ReadAllText(Path.Combine(pinned.Folder,"prediction.json")));
+                    Expect(passes==lockedCalls && pinned.Score=="3" && ReferenceEquals(pinned.Image,three) &&
+                        originalPixels.Data[(380*five.W+480)*4]==200 && (int)pinnedData["total"]==3 &&
+                        (bool)pinnedData["confirmed_frame"] && pinnedData["live_decision"]==null,
+                        "Space immediately saves the chosen exposure and its exact vote without re-reading");
+                    Key(Keys.Escape);
                     form.WaitForPhoto(when);
                     Send(five,13);
                     var fresh=form.Editor.Session;
@@ -341,6 +365,13 @@ namespace Dice {
                         "movement during Space cannot attach the old live result");
                     Key(Keys.Escape);
 
+                    int beforePending=passes;
+                    Send(three,1);
+                    form.WaitForPhoto(when,true);
+                    for(int i=0;i<9 && form.Editor==null;i++)Send(three,1);
+                    Expect(form.Editor!=null && passes==beforePending+3 && form.Editor.Session.Score=="3" &&
+                           form.Editor.Session.Confirmed,"Space during acquisition uses the first decision without a fourth read");
+                    Key(Keys.Escape);
                     simulatedMode=null;
                     Send(plain,1);
                     Expect(!advisory.Visible,"no camera warnings after disconnect");

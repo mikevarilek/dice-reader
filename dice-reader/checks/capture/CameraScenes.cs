@@ -18,7 +18,7 @@ namespace Dice {
 
         static void NoisyStartup() {
             // Every exposure has different block noise, including the first
-            // image. Yield after detection and after each classifier call.
+            // image. A vote still needs multiple stable exposures.
             var rng=new Random(12);
             var reader=new AutomaticReader();
             var still=new StillCapture(0);
@@ -42,7 +42,7 @@ namespace Dice {
                     }
                 }
                 var frame=new Frame(w,h,pixels);
-                reader.Observe(frame,time,Predict,()=>true);
+                reader.Observe(frame,time,Predict);
                 ready|=still.Ready(frame,time);
             }
             Expect(reader.Decision?.Total==2 && calls==3 && id==reader.RollId,
@@ -82,7 +82,7 @@ namespace Dice {
                 return new Read{Box=box,Sides=6,Guess=2,Accepted=true};
             }
             void Feed(Frame frame,int count=14) {
-                for(int i=0;i<count;i++)reader.Observe(frame,time+=100,Predict,()=>false);
+                for(int i=0;i<count;i++)reader.Observe(frame,time+=100,Predict);
             }
             var clear=new Frame(3840,2160,new byte[3840*2160*4]);
             var die=Patch(clear,1190,838,60,200);

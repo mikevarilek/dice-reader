@@ -35,7 +35,7 @@ namespace Dice {
             if(args.Length!=3)return 1;
             var image=Frame.Load(args[1]);
             using(var reader=new PolyReader(AppDomain.CurrentDomain.BaseDirectory)) {
-                var roll=AutomaticReader.Single(image,null,reader.Predict);
+                var roll=AutomaticReader.Single(image,null,reader.PredictCapture);
                 var result=new {total=roll.Total,dice=roll.Dice.Select(d=>new {
                     dice_type=d.Accepted?"d"+d.Sides:null,value=d.Accepted?(int?)d.Guess:null})};
                 using(var file=new StreamWriter(new FileStream(args[2],FileMode.CreateNew,FileAccess.Write)))

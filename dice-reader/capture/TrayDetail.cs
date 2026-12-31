@@ -10,6 +10,37 @@ namespace Dice {
         readonly int width,height,stride;
         readonly byte[] anchor,current,counts,streak;
         public bool Moved {get;private set;}
+        internal bool Large {get;private set;}
+        Rectangle[] regions=Array.Empty<Rectangle>();
+        Frame[] prints=Array.Empty<Frame>();
+        int[] disturbed=Array.Empty<int>();
+
+        // Keep a small view of each die interior. Bright letter edges move
+        // several sensor pixels when a desk flexes. Correlation distinguishes
+        // that shift from a new face, even when overall illumination changes.
+        internal void Track(Frame f,Rectangle[] boxes) {
+            regions=boxes;
+            prints=new Frame[regions.Length];
+            disturbed=new int[regions.Length];
+            for(int i=0;i<boxes.Length;i++)prints[i]=Interior(f,boxes[i]);
+        }
+        static Frame Interior(Frame f,Rectangle box) {
+            box.Inflate(-box.Width/7,-box.Height/7);
+            return f.Sample(box,32,32);
+        }
+        static bool SamePrint(Frame first,Frame next) {
+            double sx=0,sy=0,xx=0,yy=0,xy=0;
+            for(int i=0;i<first.Data.Length;i+=4) {
+                int x=first.Data[i]+2*first.Data[i+1]+first.Data[i+2];
+                int y=next.Data[i]+2*next.Data[i+1]+next.Data[i+2];
+                sx+=x;sy+=y;xx+=x*x;yy+=y*y;xy+=x*y;
+            }
+            const int n=32*32;
+            double vx=xx-sx*sx/n,vy=yy-sy*sy/n;
+            if(Math.Min(vx,vy)<n*16*16)
+                return Math.Max(vx,vy)<n*32*32 && Math.Abs(sx-sy)<n*4*24;
+            return xy-sx*sy/n>.68*Math.Sqrt(vx*vy);
+        }
 
         internal TrayDetail(Frame frame) {
             size=frame.Full.Size;
@@ -89,21 +120,65 @@ namespace Dice {
             return minimum;
         }
 
+        // A desk bump shifts many sharp edges at once. Treat a change as
+        // evidence only if a nearby sample cannot explain the new color.
+        bool Nearby(int x,int y,int b,int g,int r,int tolerance) {
+            for(int v=Math.Max(0,y-1);v<=Math.Min(height-1,y+1);v++)
+                for(int u=Math.Max(0,x-1);u<=Math.Min(width-1,x+1);u++) {
+                    int j=3*(v*width+u);
+                    if(Math.Abs(b-anchor[j])+Math.Abs(g-anchor[j+1])+Math.Abs(r-anchor[j+2])<=tolerance)
+                        return true;
+                }
+            return false;
+        }
+
         internal bool Changed(Frame frame) {
             if(frame.Full.Size!=size) {Moved=true;return true;}
             Sample(frame,current);
             int floor=NoiseFloor(anchor,current,3,48,out int blue,out int green,out int red);
             Array.Clear(counts,0,counts.Length);
-            int k=0;
+            int k=0,strong=0;
             for(int y=0;y<height;y++) {
                 int row=(y/4)*stride;
                 for(int x=0;x<width;x++,k+=3) {
-                    int delta=Math.Abs(current[k]-anchor[k]-blue)+Math.Abs(current[k+1]-anchor[k+1]-green)
-                              +Math.Abs(current[k+2]-anchor[k+2]-red);
-                    if(delta>floor)counts[row+x/4]+=(byte)(delta>96?2:1);
+                    int b=current[k]-blue,g=current[k+1]-green,r=current[k+2]-red;
+                    int delta=Math.Abs(b-anchor[k])+Math.Abs(g-anchor[k+1])+Math.Abs(r-anchor[k+2]);
+                    if(delta<=floor || Nearby(x,y,b,g,r,Math.Max(floor,delta/2)))continue;
+                    counts[row+x/4]+=(byte)(delta>96?2:1);
+                    if(delta>150)strong++;
                 }
             }
-            return Clusters(true);
+            Large=strong>Math.Max(48,width*height/80);
+            bool changed=Clusters(true);
+            if(Large || regions.Length==0)return changed || Large;
+            bool faceChanged=false;
+            for(int i=0;i<regions.Length;i++) {
+                if(SamePrint(prints[i],Interior(frame,regions[i])))disturbed[i]=0;
+                else {
+                    faceChanged=true;
+                    if(++disturbed[i]>=3)Moved=true;
+                }
+            }
+            if(!changed || faceChanged)return changed || faceChanged;
+            // Discount edge flicker only inside identified dice. A second
+            // die elsewhere in the frame must still release the lock.
+            bool outside=false;
+            Moved=false;
+            for(int i=stride+1;i<streak.Length;i++) {
+                if(streak[i]==0)continue;
+                int x=i%stride*4*Pitch,y=i/stride*4*Pitch;
+                bool inside=false;
+                foreach(var r in regions) {
+                    if(x>=r.Left-2*Pitch && x<=r.Right+2*Pitch &&
+                       y>=r.Top-2*Pitch && y<=r.Bottom+2*Pitch) {inside=true;break;}
+                }
+                if(inside)streak[i]=0;
+                else {
+                    outside=true;
+                    if(streak[i]>=3)Moved=true;
+                }
+            }
+            return outside;
         }
 
         // Check the candidate itself, independently of the box detector.

@@ -6,9 +6,9 @@ Run [DiceReader.exe](out/capture/DiceReader/DiceReader.exe). Capture automatical
 
 Point the camera down at a plain, contrasting surface. Roll the dice with room between them. The app counts the dice it finds, waits for a stable reading and watches for movement. Roll again when ready. **Ctrl+R** starts a new roll explicitly in either view. In **More tools**, Capture also watches for changes before an empty reference is available.
 
-You can start with dice in view. Capture estimates the surface color at startup. It checks a steady, clear tray for small objects and waits for movement before using that view as a background. If the mat itself gets boxes, remove all dice and hands, wait for the image to settle and click **Set empty tray**. You can also choose **More tools** to select a smaller tray area.
+You can start with dice in view. On dark mats, Capture looks for dice and printed marks directly. On other surfaces it estimates the mat color. An empty reference is optional and can help separate low-contrast dice. Capture checks a steady, clear tray for small objects and waits for movement before using that view as a background. If the mat itself gets boxes, remove all dice and hands, wait for the image to settle and click **Set empty tray**. You can also choose **More tools** to select a smaller tray area.
 
-**Waiting for a still roll** means Capture is checking movement. **Reading dice** means it is collecting votes. If the dice are stationary and the reader keeps waiting, press **R** or click **Read now**. This checks one fresh frame without saving a photo. Check the result carefully because it has no confirming votes. Movement restarts automatic reading.
+**Waiting for a still roll** means Capture is checking movement. **Reading dice** means it is checking up to three photos in the background. Two strong, matching layouts can finish early. Capture keeps the strongest photo supporting the winning layout. It monitors movement without repeatedly classifying a held result. If the dice are stationary and the reader keeps waiting, press **R** or click **Read now**. This checks one fresh frame without saving a photo. Check the result carefully because it has no confirming votes. Movement restarts automatic reading.
 
 **Check the count and values.** A missed die can leave a plausible partial total. A stationary result can still be wrong. Printed numbers on d4, d6, d8, d10, d12 and d20 dice are supported.
 
@@ -20,8 +20,8 @@ Enter all set or tray IDs for this session, separated by commas. For example, `j
 
 ## Label a snapshot
 
-1. Press **Space**, then take your hands off the desk. Capture ignores the first 0.8 seconds and waits for at least four fresh frames spanning half a second without significant motion. **Esc** cancels. After eight seconds without a steady image, nothing is saved.
-2. Automatic mode reads the saved photo once. The suggested values can differ from the live result. Check the amber box. **Enter** confirms a suggestion. To correct it, use **Tab** or **Shift+Tab** to change type and type the printed number. Read a d4 at the raised tip. A d10 printed 0 scores 10.
+1. In automatic mode press **Space** to label the exact photo behind the result. If a read is still in progress, Capture waits for the decision. Use **Shift+Space** for a fresh photo. This ignores the first 0.8 seconds after the keypress and waits for at least four frames spanning half a second without significant motion. **Esc** cancels either wait. Both time out after eight seconds.
+2. A held photo keeps its suggestions. A fresh photo gets its own reading and may differ from the live result. Check the amber box. **Enter** confirms a suggestion. To correct it, use **Tab** or **Shift+Tab** to change type and type the printed number. Read a d4 at the raised tip. A d10 printed 0 scores 10.
 3. Review every die, including any the reader missed. When all boxes are done, press **Enter** again to save. Choose **Save no dice** only when the photo contains no dice.
 4. Wait for the live view before rolling again. The camera pauses while you edit. **Space** reopens your latest corrections for an unchanged roll. Motion or a stale camera feed clears them.
 
@@ -68,3 +68,14 @@ Press **C** to stop the camera, choose another from the list and press **C** aga
 For a saved image use **O**. **More tools** offers manual reference and count controls, tray selection, locking and personal calibration. A locked or paused frame stays fixed when you press **Space**. **Back** returns to automatic mixed dice.
 
 [Original Studio controls](../docs/guides/studio-desktop.md) · [Build instructions](../README.md#build-from-git) · [Test results](STATUS.md)
+
+## Replay a camera recording
+
+After building Capture, run this from the repository root with a local progressive BT.709 recording. Choose a new output filename on each run.
+
+```powershell
+$video = Read-Host "Path to a local camera video"
+python dice-reader/evaluation/replay_video.py $video dice-reader/out/evaluations/capture/replay.jsonl
+```
+
+The [Windows replay tool](evaluation/replay_video.py) uses Media Foundation and the Capture checker. It samples about ten frames per second, temporarily using about 119 MiB per second of 4K footage. It removes the temporary frames after replay. The log records input and selected frame times, decisions, processing delays and completed predictions. Check peak lag before interpreting a timing result. Use `--offset-ms 50` for another sampling phase. Use `--reference` only if the first sampled frame is a clear tray. The video and logs stay local.
