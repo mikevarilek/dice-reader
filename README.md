@@ -12,6 +12,8 @@ Read numbered d4, d6, d8, d10, d12 and d20 dice with an overhead webcam on Windo
 
 Open [Review Dice.cmd](Review%20Dice.cmd) to compare the original camera photos with your corrections. For a first pass in Codex, ask “Review my new dice captures with agents.” Check the highlighted differences, approve the rolls you trust and drag the downloaded decisions file onto the launcher. The [review guide](docs/guides/review-loop.md) explains how to keep test dice separate and turn different views of one die into Blender references.
 
+Use **Ctrl+R** to start a new roll. In label review, **Ctrl+D** lets you override the default set for an individual die. If a damaged file blocks review, follow the [recovery steps](docs/guides/review-loop.md#damaged-records).
+
 Choose **Capture plan** to find missing scores and difficult faces. Once you have approved examples and separate comparison rolls, [run a trial](docs/guides/capture-trials.md) to compare a new reader with the installed one.
 
 [Explore the interactive architecture guide](docs/architecture/index.html) to follow a roll, inspect [Blender labels](docs/architecture/index.html#blender) and [compare the models](docs/architecture/index.html#models) that read the dice.

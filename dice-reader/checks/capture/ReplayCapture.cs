@@ -1,5 +1,6 @@
 using System;
 using System.Diagnostics;
+using System.Drawing;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -28,6 +29,30 @@ namespace Dice {
                         d.Evidence.TypeScore,d.Evidence.TokenScore,d.Evidence.BackgroundScore}
                 }).ToArray()
             };
+        }
+
+        // Fixed development body boxes. Center, scale, type and branch come
+        // entirely from the deployed reader. No annotated tip is supplied.
+        public static void ScoreTips(string models,string input,string output) {
+            var codec=new JavaScriptSerializer();
+            using(var reader=new PolyReader(models))
+            using(var file=new StreamWriter(new FileStream(output,FileMode.CreateNew,FileAccess.Write),new UTF8Encoding(false))) {
+                foreach(string line in File.ReadLines(input)) {
+                    var row=codec.Deserialize<TipInput>(line);
+                    var f=Frame.Load(row.image);
+                    int[] b=row.box;
+                    var box=new Rectangle(b[0],b[1],b[2],b[3]);
+                    if(!f.Full.Contains(box))throw new InvalidDataException("Bad development box");
+                    var result=reader.Predict(f,box);
+                    var vote=result.Evidence?.Arms;
+                    file.WriteLine(codec.Serialize(new {result.Sides,result.Guess,result.Accepted,
+                        branch=vote==null?"other":vote.Span<27?"small":"arms"}));
+                }
+            }
+        }
+        sealed class TipInput {
+            public string image {get;set;}
+            public int[] box {get;set;}
         }
 
         public static void Run(string[] args) {

@@ -35,7 +35,10 @@ def failure_tags(p, annotation):
     return positive, negative
 
 
-WEIGHT = {"wrong accepted": 4, "false accepted": 4, "missed": 3, "withheld": 2}
+# A missed detection needs detector work. Increasing the frequency of an
+# already cropped classifier example cannot teach the detector to find it.
+WEIGHT = {"wrong accepted": 4, "false accepted": 4, "withheld": 2}
+RETRY = dict(WEIGHT, missed=3)
 
 
 def patch_priorities(out, rows):
@@ -50,7 +53,10 @@ def plan(root, records):
     by_die = defaultdict(Counter)
     errors = Counter()
     unreviewed = empty = approved = 0
-    for _, p, original, _, decision in records.values():
+    recorded = Counter()
+    def timestamp(record):
+        return int(record[1]["time"][6:-2])
+    for _, p, original, _, decision in sorted(records.values(),key=timestamp):
         if not decision:
             unreviewed += 1
             for d in (original or {}).get("dice", []):
@@ -65,28 +71,39 @@ def plan(root, records):
         tags, negatives = failure_tags(p, a)
         errors.update(tags + negatives)
         for d, tag in zip(a["dice"], tags):
-            group = (a["set"], d["dice_type"], d["die_id"])
+            group = (d.get("set",a["set"]), d["dice_type"], d["die_id"])
             counts = by_die[group]
             if d["readable"]:
                 pair = d["dice_type"], d["value"]
+                recorded[pair] += 1
+                if d["dice_type"]=="d10" and d["text"]=="10":
+                    continue
                 seen[pair] += 1
                 counts[d["value"]] += 1
-                if tag in WEIGHT:
-                    missing[pair] += WEIGHT[tag]
+                if tag in RETRY:
+                    missing[pair] = RETRY[tag]
+                elif tag=="correct":
+                    missing[pair] = max(0,missing[pair]-2)
     # Repeat problematic faces first, then fill gaps across shapes.
     starter = {"d4": 1, "d6": 6, "d8": 7, "d10": 10, "d12": 12, "d20": 18}
     requests = []
+    gaps = {}
     for typ, sides in TYPES.items():
         candidates = sorted(range(1, sides+1),
                             key=lambda n: (-missing[typ,n], seen[typ,n], bool(pending[typ,n]),
                                            n != starter[typ], n not in (6,9,1,7), n))
         n = candidates[0]
+        if missing[typ,n]:
+            gap=next((v for v in candidates if not seen[typ,v]),None)
+            if gap is not None:
+                gaps[typ]=gap
         requests.append(dict(type=typ, score=n, count=seen[typ,n], priority=missing[typ,n],
                              covered=sum(bool(seen[typ,x]) for x in candidates)))
     requests.sort(key=lambda r: (-r["priority"], r["covered"]/TYPES[r["type"]], r["count"]))
     next_light = min(("diffuse", "side", "dim"), key=lambda s: lighting[s])
     next_angle = min(("overhead", "oblique"), key=lambda s: angles[s])
-    summary = dict(approved=approved, pending=unreviewed, empty=empty, requests=requests,
+    summary = dict(approved=approved, pending=unreviewed, empty=empty, requests=requests, gaps=gaps,
+                   recorded_scores=len(recorded), trainable_scores=len(seen),
                    lighting=lighting, views=angles, failures=errors, next_light=next_light, next_angle=next_angle)
     save_json(root/"review/plan.json", summary)
     page = ['''<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -115,7 +132,11 @@ p,li{max-width:85ch;overflow-wrap:anywhere}small{color:#4b6574}
         value = '0 (scores 10)' if (r['type'],r['score']) == ('d10',10) else r['score']
         reason = 'retry a difficult face' if r['priority'] else 'add a missing face' if not r['count'] else 'add a new angle'
         page.append(f'<li><b>{r["type"]} · {value}</b> to {reason}. {r["covered"]} of {TYPES[r["type"]]} scores covered.</li>')
-    page.append('</ul></section><h2>Coverage by score</h2><p>Each tile shows a score and its approved count. Green means observed. Amber means a saved label awaits review. Rust marks a reading problem. Gray means no approved example.</p>')
+        if r["type"] in gaps:
+            gap = gaps[r["type"]]
+            face = "0 (scores 10)" if r["type"]=="d10" and gap==10 else str(gap)
+            page.append(f'<li>Also photograph <b>{r["type"]} &middot; {face}</b> to fill a gap.</li>')
+    page.append(f'</ul></section><h2>Coverage by score</h2><p>{len(recorded)} recorded scores, {len(seen)} eligible for training. The d10 needs a printed 0 for ten. Each tile shows a score and its trainable count. Green means observed. Amber means a saved label awaits review. Rust marks a reading problem. Gray means no approved example.</p>')
     for typ, sides in TYPES.items():
         page.append(f'<section><b>{typ}</b><div>')
         for n in range(1,sides+1):
@@ -129,6 +150,8 @@ p,li{max-width:85ch;overflow-wrap:anywhere}small{color:#4b6574}
     if not by_die:
         page.append('<p>Approve a die with a consistent physical ID to see its missing faces.</p>')
     page.append('<h2>What the reader struggled with</h2><p>These counts use reviewed development examples and their original predictions. They cannot establish accuracy on new dice.</p>')
+    if errors["missed"]:
+        page.append("<p>Missed dice need detection checks. Training on labeled crops does not update the detector.</p>")
     for title, counts in (("Regions",errors),("Lighting",lighting),("Angle",angles)):
         line = " · ".join(f"{escape(k)} {v}" for k,v in counts.items())
         page.append(f'<p><b>{title}</b> &nbsp; {line or "No approvals yet"}</p>')

@@ -267,7 +267,7 @@ def reason(error):
     return str(error)
 
 
-def audit(folder, frames=False, by_type=None, sessions=()):
+def audit(folder, frames=False, by_type=None, sessions=(), *, skip_corrupt=False):
     skipped = Counter()
     breakdown = defaultdict(Counter)
     candidates = []
@@ -291,6 +291,8 @@ def audit(folder, frames=False, by_type=None, sessions=()):
             require(time is not None, "invalid timestamp")
             candidates.append((int(time[1]), path, p))
         except errors as exc:
+            if not skip_corrupt:
+                raise ValueError(f"Damaged record {path.parent.name}: {reason(exc)}. Use --skip-corrupt to omit it.") from exc
             skipped[reason(exc)] += 1
 
     seen = set()
@@ -320,6 +322,8 @@ def audit(folder, frames=False, by_type=None, sessions=()):
             breakdown[key].update(counts)
             breakdown[key]["roll_ids"] = len(unique[key])
         except errors as exc:
+            if not skip_corrupt:
+                raise ValueError(f"Damaged record {path.parent.name}: {reason(exc)}. Use --skip-corrupt to omit it.") from exc
             skipped[reason(exc)] += 1
     return breakdown, skipped
 
@@ -331,11 +335,15 @@ if __name__ == "__main__":
     parser.add_argument("--session", action="append", help="Include just this session ID. Repeat to combine sessions.")
     parser.add_argument("--frames", action="store_true", help="Include retries as correlated frames")
     parser.add_argument("--by-type", action="store_true", help="Break down the matched and missed dice")
+    parser.add_argument("--skip-corrupt", action="store_true", help="Report and omit damaged records")
     args = parser.parse_args()
     if not args.folder.is_dir():
         parser.error("No capture directory")
     details = {}
-    groups, skipped = audit(args.folder, args.frames, details, args.session)
+    try:
+        groups, skipped = audit(args.folder, args.frames, details, args.session,skip_corrupt=args.skip_corrupt)
+    except ValueError as exc:
+        parser.error(str(exc))
     print("All saved decisions including retries" if args.frames else "First saved decision per roll ID")
     for key, counts in sorted(groups.items()):
         result = dict(zip(GROUP, key), counts=counts)

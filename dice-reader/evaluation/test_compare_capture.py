@@ -67,9 +67,20 @@ class CompareCapture(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     replay.split(self.root,self.manifest)
 
+    def test_skip_damage_preserves_first_view_selection(self):
+        bad=self.frame()
+        (bad/"annotation.json").write_text("{")
+        self.frame(frame="retry",time=200,color="green")
+        self.frame(frame="second",roll="ii",color="blue")
+        with self.assertRaisesRegex(ValueError,"skip-corrupt"):
+            replay.select(self.root,self.manifest)
+        rows,skips=replay.select(self.root,self.manifest,skip_corrupt=True)
+        self.assertEqual([r["frame_id"] for r in rows],["second"])
+        self.assertEqual(skips["damaged record"],1)
+
     def test_training_overlap(self):
         folder = self.frame()
-        for change in [dict(session="SESSION-A"),dict(set="Sample"),
+        for change in [dict(session="SESSION-A"),dict(set="Sample"),dict(dice=[dict(set="sample")]),
                        dict(image_sha256=replay.digest(folder/"frame.png"))]:
             save_json(self.manifest,[dict(self.training,**change)])
             with self.assertRaisesRegex(ValueError,"training"):

@@ -1,0 +1,139 @@
+"""Shared camera eligibility. Standard library only, also imported inside Blender."""
+from collections import Counter, defaultdict
+from hashlib import sha256
+import json
+from pathlib import Path
+import re
+import sys
+
+DATA = Path(__file__).resolve().parents[2]/"local-data"
+INPUTS = ("frame.png", "prediction.json", "annotation.json", "empty.png")
+SAFE = re.compile(r"[a-zA-Z0-9_-]{1,96}")
+BAD_DATA = (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, OverflowError, SyntaxError)
+
+
+def read(path):
+    data=json.loads(path.read_text(encoding="utf-8-sig"))
+    if not isinstance(data,dict):
+        raise ValueError(f"Expected a JSON object in {path.name}")
+    return data
+
+
+def identifiers(labels):
+    values = [labels.get("set",""), *(d.get("set","") for d in labels.get("dice",[]))]
+    return {v.strip().casefold() for v in values if v.strip()}
+
+
+def rules(root):
+    raw = read(root/"splits.json")
+    def names(key):
+        values = raw.get(key, []) if key.startswith("comparison") else raw[key]
+        if not isinstance(values,list) or not all(isinstance(s,str) and s.strip() for s in values):
+            raise ValueError(f"Invalid {key} in splits.json")
+        return {s.strip().casefold() for s in values}
+    return names("reserved_sessions") | names("comparison_sessions"), names("reserved_sets") | names("comparison_sets")
+
+
+def fingerprint(folder):
+    digest = sha256()
+    for name in INPUTS:
+        file = folder/name
+        if file.exists():
+            digest.update(name.encode())
+            digest.update(sha256(file.read_bytes()).digest())
+    return digest.hexdigest()
+
+
+def damaged(folder, error, skip):
+    message = f"Damaged record {folder}: {error}"
+    if not skip:
+        raise ValueError(message+" (use --skip-corrupt to exclude affected records)") from error
+    print("WARNING: skipped",message,file=sys.stderr)
+
+
+def eligible(root, sessions, sets, *, skip_corrupt=False, validate=None):
+    """Exclude connected rolls before choosing a view, across all sessions."""
+    counts = Counter()
+    rows, blocked = [], set()
+    by_image, by_roll = defaultdict(set), defaultdict(set)
+    for folder in sorted((root/"captures").glob("*/*")):
+        if not folder.is_dir():
+            continue
+        key = (folder.parent.name,folder.name)
+        digest = None
+        try:
+            image = folder/"frame.png"
+            if image.is_file():
+                digest = sha256(image.read_bytes()).digest()
+            p = read(folder/"prediction.json")
+            if p["synthetic"] or not p.get("camera") or p.get("manual_boxes"):
+                counts["non-camera"] += 1
+                continue
+            ids = [p[k] for k in ("session","roll_id","frame_id")]
+            if (not all(SAFE.fullmatch(k) for k in ids) or ids[0]!=folder.parent.name
+                    or ids[2]!=folder.name or not re.fullmatch(r"/Date\((\d+)\)/",p["time"])):
+                raise ValueError("Invalid capture identity or time")
+            key = tuple(ids[:2])
+            if digest is None:
+                raise ValueError("Missing frame.png")
+            a = read(folder/"annotation.json") if (folder/"annotation.json").exists() else None
+            groups = identifiers(a or {})
+            decision = root/"review"/fingerprint(folder)[:20]/"approved.json"
+            if decision.exists():
+                record = read(decision)
+                if record["id"] != decision.parent.name:
+                    raise ValueError("Approval ID mismatch")
+                groups.update(identifiers(record["labels"]))
+                groups.update(identifiers(record["annotation"]))
+            if key[0].casefold() in sessions or groups & sets:
+                blocked.add(key)
+            if validate:
+                validate(folder,p,a)
+            rows.append((folder,p,a,key))
+        except BAD_DATA as exc:
+            damaged(folder,exc,skip_corrupt)
+            blocked.add(key)
+            counts["corrupt"] += 1
+        finally:
+            if digest is not None:
+                by_image[digest].add(key)
+                by_roll[key].add(digest)
+    queue = list(blocked)
+    while queue:
+        for digest in by_roll[queue.pop()]:
+            for key in by_image.pop(digest, set())-blocked:
+                blocked.add(key)
+                queue.append(key)
+    if blocked:
+        counts["reserved"] += sum(key in blocked for *_,key in rows)
+    return [(f,p,a) for f,p,a,key in rows if key not in blocked], counts
+
+
+def active_references(root=DATA,skip_corrupt=False):
+    """Resolve current approved views without trusting a cached library index."""
+    rows,_ = eligible(root,*rules(root),skip_corrupt=skip_corrupt)
+    latest = {}
+    for folder,p,a in rows:
+        key = (p["session"],p["roll_id"])
+        stamp = (a is not None,int(p["time"][6:-2]),p["frame_id"])
+        if key not in latest or stamp>latest[key][0]:
+            latest[key] = stamp,folder
+    for _,folder in latest.values():
+        job = fingerprint(folder)[:20]
+        path = root/"review"/job/"approved.json"
+        if path.exists():
+            yield folder, job, read(path), sha256(path.read_bytes()).hexdigest()
+
+
+def validate_sources(style,root=DATA,skip_corrupt=False):
+    if "raw_sources" in style:
+        rows,_=eligible(root,*rules(root),skip_corrupt=skip_corrupt)
+        active={fingerprint(f) for f,_,_ in rows}
+        if not set(style["raw_sources"])<=active:
+            raise ValueError("Camera training data is stale or reserved. Export the labels again.")
+    if "capture_sources" not in style:
+        return
+    current = {job:revision for _,job,_,revision in active_references(root,skip_corrupt)}
+    sources = style["capture_sources"]
+    if not sources or any(s["job"] not in current or current[s["job"]]!=s["revision"] for s in sources):
+        raise ValueError("Photo style uses a reserved, superseded or missing camera approval. Refit the style.")

@@ -1,63 +1,71 @@
 """Immutable camera inputs and small, prediction-blind tasks for local review."""
 from collections import Counter
-from hashlib import sha256
 import json
 import os
-from pathlib import Path
-import re
 import shutil
-from tempfile import TemporaryDirectory
+from tempfile import NamedTemporaryFile, TemporaryDirectory
+from pathlib import Path
 
 from PIL import Image
 
 from review_captures import check, contains, read_json, require
+from capture_policy import BAD_DATA, damaged, DATA, INPUTS, SAFE, eligible, fingerprint, rules
 
-REPO = Path(__file__).resolve().parents[2]
-DATA = REPO / "local-data"
-INPUTS = ("frame.png", "prediction.json", "annotation.json", "empty.png")
-SAFE = re.compile(r"[a-zA-Z0-9_-]{1,96}")
+REPO = DATA.parent
 
 
 def save_json(path, data):
-    path.write_text(json.dumps(data, indent=2, ensure_ascii=False)+"\n", encoding="utf8")
+    payload = json.dumps(data, indent=2, ensure_ascii=False, allow_nan=False)+"\n"
+    with NamedTemporaryFile(dir=path.parent,delete=False) as f:
+        temp = Path(f.name)
+    try:
+        temp.write_text(payload, encoding="utf8")
+        os.replace(temp,path)
+    finally:
+        temp.unlink(missing_ok=True)
 
 
 def policy(root):
     file = root/"splits.json"
     if not file.exists():
+        # A vanished policy must never turn a previously partitioned collection into training data.
+        require(not (root/"review").exists(), "Restore missing splits.json before reviewing data")
         save_json(file, dict(reserved_sessions=[], reserved_sets=[], comparison_sessions=[], comparison_sets=[]))
-    rules = read_json(file)
-    rules.setdefault("comparison_sessions", [])
-    rules.setdefault("comparison_sets", [])
-    for key in ("reserved_sessions", "reserved_sets", "comparison_sessions", "comparison_sets"):
-        require(isinstance(rules[key], list) and all(isinstance(s, str) and s.strip() for s in rules[key]),
-                f"Check {key} in splits.json")
-    sessions = rules["reserved_sessions"] + rules["comparison_sessions"]
-    sets = rules["reserved_sets"] + rules["comparison_sets"]
-    return {s.strip().casefold() for s in sessions}, {s.strip().casefold() for s in sets}
+    return rules(root)
 
 
-def fingerprint(folder):
-    digest = sha256()
-    for name in INPUTS:
-        file = folder/name
-        if file.exists():
-            digest.update(name.encode())
-            digest.update(sha256(file.read_bytes()).digest())
-    return digest.hexdigest()
+def validate_input(folder,p,a):
+    if a is None:
+        a = dict(p, schema=2, dice=[], empty=True)
+    check(p,a,p["width"],p["height"],allow_unscored=True)
+    for name in ("frame.png","empty.png"):
+        path=folder/name
+        if name=="empty.png" and not path.exists():
+            continue
+        with Image.open(path) as im:
+            require(im.format=="PNG" and im.size==(p["width"],p["height"]), "Wrong PNG size or type")
+            im.verify()
 
 
-def import_legacy(root, source):
+def import_legacy(root, source,skip_corrupt=False):
     """Copy complete snapshots once. Never update or remove an original."""
     require(source.is_dir(), "No previous capture directory found")
     counts = Counter()
     for path in sorted(source.glob("*/*/prediction.json")):
         frame = path.parent
-        p = read_json(path)
-        require(p["frame_id"] == frame.name and p["session"] == frame.parent.name, "Capture ID mismatch")
         target = root/"captures"/frame.parent.name/frame.name
+        if target.exists() and fingerprint(frame)!=fingerprint(target):
+            raise ValueError(f"Different snapshot already exists at {target}")
+        try:
+            p = read_json(path)
+            require(p["frame_id"] == frame.name and p["session"] == frame.parent.name, "Capture ID mismatch")
+            if not p["synthetic"] and p.get("camera"):
+                validate_input(frame,p,read_json(frame/"annotation.json") if (frame/"annotation.json").exists() else None)
+        except BAD_DATA as exc:
+            damaged(frame,exc,skip_corrupt)
+            counts["corrupt"]+=1
+            continue
         if target.exists():
-            require(fingerprint(frame) == fingerprint(target), f"Different snapshot already exists at {target}")
             counts["already copied"] += 1
             continue
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -73,49 +81,18 @@ def import_legacy(root, source):
     return counts
 
 
-def inventory(root):
-    """Prefer the latest labeled view, otherwise the latest raw view. Group before review."""
+def inventory(root,skip_corrupt=False):
+    """Prefer the latest labeled view after excluding every protected roll."""
     selected = {}
-    counts = Counter()
-    sessions, sets = policy(root)
-    held = set()
-    views = {}
-    have_decisions = bool(sets) and (root/"review").exists()
-    for path in sorted((root/"captures").glob("*/*/prediction.json")):
-        folder = path.parent
-        p = read_json(path)
-        if p["synthetic"] or not p.get("camera") or p.get("manual_boxes"):
-            counts["non-camera"] += 1
-            continue
-        ids = [p[k] for k in ("session", "roll_id", "frame_id")]
-        require(all(SAFE.fullmatch(k) for k in ids) and ids[0] == folder.parent.name and ids[2] == folder.name,
-                f"Invalid IDs in {path}")
-        time = re.fullmatch(r"/Date\((\d+)\)/", p["time"])
-        require(time, f"Invalid timestamp in {path}")
-        a = read_json(folder/"annotation.json") if (folder/"annotation.json").exists() else None
-        stamp = (a is not None, int(time[1]), ids[2])
-        key = tuple(ids[:2])
-        views.setdefault(key, []).append(folder)
-        if ids[0].casefold() in sessions or (a or {}).get("set","").strip().casefold() in sets:
-            held.add(key)
-        elif have_decisions and key not in held:
-            decision = root/"review"/fingerprint(folder)[:20]/"approved.json"
-            if decision.is_file() and read_json(decision)["labels"]["set"].casefold() in sets:
-                held.add(key)
+    rows,counts = eligible(root,*policy(root),skip_corrupt=skip_corrupt,validate=validate_input)
+    for folder,p,a in rows:
+        stamp = (a is not None,int(p["time"][6:-2]),p["frame_id"])
+        key = (p["session"],p["roll_id"])
         if key in selected:
             counts["repeated views"] += 1
-            if stamp <= selected[key][0]:
+            if stamp<=selected[key][0]:
                 continue
-        selected[key] = stamp, folder, p, a
-    if held:
-        # Reserve every view of a roll, including superseded labels and renamed copies.
-        def image_id(folder):
-            return sha256((folder/"frame.png").read_bytes()).digest()
-        protected = {image_id(folder) for key in held for folder in views[key]}
-        for key, folders in views.items():
-            if key in held or any(image_id(f) in protected for f in folders):
-                counts["reserved"] += 1
-                del selected[key]
+        selected[key] = stamp,folder,p,a
     return list(selected.values()), counts
 
 
@@ -127,6 +104,10 @@ def packet(root, folder, p, a):
     task = job/"task.json"
     if task.is_file():
         require(read_json(task)["digest"] == digest, "Task fingerprint collision")
+        for name in ("draft","check","resolution"):
+            response=job/(name+".json")
+            if response.is_file():
+                read_json(response)
         return job
     with Image.open(folder/"frame.png") as im:
         require(im.format == "PNG" and im.size == (p["width"], p["height"]), f"Invalid image {folder}")

@@ -19,6 +19,13 @@ def stream(args,rng):
     model=Model(args.kind,rng)
     if args.start is not None:
         model.load(args.start)
+    if getattr(args,"verify_start",None):
+        if args.start is None or model.onnx_bytes()!=args.verify_start.read_bytes():
+            raise ValueError("Loaded checkpoint does not reproduce the installed ONNX model")
+    # Keep archived recipes unchanged. Both trial arms draw class slots from
+    # the original stream and use a separate stream for choosing real patches.
+    membership=(np.random.default_rng([args.seed,9327])
+                if getattr(args,"paired_sampling",False) or getattr(args,"focus_errors",False) else None)
     is_shape=args.kind!="token"
     sources=[Dice(path,"train",args.robust) for path in ([args.dataset]+args.extra) if path]
     train=sources[0] if sources else None
@@ -32,9 +39,10 @@ def stream(args,rng):
     glyphs=None
     if not is_shape and (args.glyph_ratio or not train):
         glyphs=Glyphs(PRINT_FONTS,True) if getattr(args,"engraved",False) else Glyphs()
-    photo=Dice(args.photos,"development",True,args.holdout) if args.photos else None
+    skip_corrupt=getattr(args,"skip_corrupt",False)
+    photo=Dice(args.photos,"development",True,args.holdout,skip_corrupt) if args.photos else None
     paths=[path for path in [args.negatives,*getattr(args,"extra_negative",[])] if path]
-    hard=[Dice(path,"negative",True) for path in paths]
+    hard=[Dice(path,"negative",True,getattr(args,"holdout",None),skip_corrupt=skip_corrupt) for path in paths]
     if getattr(args,"focus_errors",False):
         focused=False
         for dataset,path in [(photo,args.photos),*zip(hard,paths)]:
@@ -125,14 +133,14 @@ def stream(args,rng):
                 ids[:k]=rng.choice(train.groups[1],k)
             a,y,loc=getattr(train,args.kind)(ids,rng)
             if photo:
-                indices=photo.sample(rng,nphoto,not is_shape)
+                indices=photo.sample(rng,nphoto,not is_shape,membership)
                 x,z,b=getattr(photo,args.kind)(indices,rng)
                 a,y=np.concatenate([a,x]),np.concatenate([y,z])
                 if is_shape:
                     loc=np.concatenate([loc,b])
             if hard:
                 rejects=hard[0] if len(hard)==1 else hard[rng.integers(len(hard))]
-                x,z,b=rejects.hard_examples(rng,nhard)
+                x,z,b=rejects.hard_examples(rng,nhard,membership)
                 a,y,loc=np.concatenate([a,x]),np.concatenate([y,z]),np.concatenate([loc,b])
             if paired:
                 # Each minibatch includes both sides of a pair. Apply the
@@ -195,6 +203,9 @@ if __name__=="__main__":
     p.add_argument("--engraved",action="store_true",help="Extra typefaces and simulated engraving edges")
     p.add_argument("--robust",action="store_true",help="Use stronger crop and camera variations")
     p.add_argument("--start",type=Path)
+    p.add_argument("--verify-start",type=Path,help="Require the loaded NPZ to export to this ONNX before training")
+    p.add_argument("--skip-corrupt",action="store_true",help="Omit damaged camera records when checking approvals")
+    p.add_argument("--paired-sampling",action="store_true",help="Separate sampling from image augmentation")
     p.add_argument("--steps",type=int,default=8500)
     p.add_argument("--batch",type=int,default=64)
     p.add_argument("--seed",type=int,default=4279)

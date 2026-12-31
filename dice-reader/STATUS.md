@@ -4,6 +4,14 @@
 
 The checkout writes snapshots under `local-data/captures/`. See the [review loop](../docs/guides/review-loop.md) and [architecture map](../docs/architecture/index.html). A portable copy still uses the Windows profile. Camera preferences and calibration stay in place.
 
+### Split and packaging checks
+
+The [camera backlog](../TODO.md#camera-backlog) covers small 4K changes, contaminated references and predictions associated with a later photo. A replay can inherit these problems. The [review procedure](../docs/guides/review-loop.md) explains split checks, bypassing damaged records, individual set overrides and versioned corrections.
+
+On Windows and a Ryzen 7 5800, a fresh source export plus the recorded Studio ZIP passed `python dice-reader/release/verify_release.py` and `python dice-reader/release/build_capture.py`. The latter staged a new executable, ran 140 Capture checks and verified an extracted copy. Automatic count on the bundled six-die image returned 40. The clear tray returned no total. The incomplete distribution failed as expected with one or all mixed models missing. These checks use local fixtures. They do not establish clean-machine startup or physical webcam performance.
+
+From `dice-reader/`, `python evaluation/audit_splits.py` found no exact nonempty file or roll/family overlap in the recorded synthetic splits. `python learning/prepare_datasets.py audit a b c tip stone print lab dev blind clean dozen --legacy --packed` also passed. The audits cover the prepared inventories. They cannot establish independence of new personal photos or untracked copies.
+
 ### Review trial
 
 On this Windows machine, `python dice-reader/learning/capture_loop.py import` copied six 3840 × 2160 camera frames from three sessions. Running `& ".\Review Dice.cmd" --refresh` grouped three repeated views into one of four rolls. A low-effort GPT-6 Luna pass labeled all four. Three went to an independent medium-effort GPT-6.1 Terra check. One reviewer confused a speckled d12 with a d20. The other flagged the top number on a yellow d20. One large rejected region intersected a real die. The proposed correction omitted that region and preserved the saved 18 for human review. No personal approvals or training runs came from this trial. Four rolls cannot establish reviewer accuracy or the cheapest reliable configuration.
@@ -19,15 +27,29 @@ python dice-reader/learning/train_mixed.py token "$checkpoints/token" --dataset 
 
 The [trial launcher](../docs/guides/capture-trials.md) compares a temporary reader with the installed one. On Windows with a Ryzen 7 5800, run `python dice-reader/evaluation/smoke_capture_trial.py --report dice-reader/out/evaluations/trials/demo-synthetic` after building Capture. Use a new folder to preserve the [synthetic comparison](out/evaluations/trials/demo-synthetic/index.html). Two updates each for shape, guard and token used the existing synthetic training cache, a generated d6 patch and one background patch. The largest Windows ML output difference from the export checks was below 0.000012. Each reader accepted six of six dice correctly on one familiar synthetic roll and sent no total on one empty tray. The roll used its saved empty reference and automatic count. This verifies the training and replay path only. No personal rolls were approved, trained on or scored. Physical identity suggestions and error weighting still need real comparisons.
 
+The extended exercise `python dice-reader/evaluation/smoke_capture_trial.py --pairs` also ran three weighted and uniform pairs with two updates per model. All six candidates read the demo roll and empty control correctly. Only one positive and one negative patch were available, so this checks the comparison machinery and gives no evidence favoring either sampler.
+
+### D4 checkpoint selection
+
+The Capture checker now runs the full recognition path on development crops with supplied body boxes. It estimates mark positions, chooses a size branch and combines the model votes. From `dice-reader/` on the same CPU, use an unused output directory.
+
+~~~powershell
+$dir = "out/checkpoints/trials/d4-smoke-"+[Guid]::NewGuid().ToString("N")
+python learning/train_d4_arms.py "$dir/arms" --datasets out/cache/poly/train out/cache/studio/a-sensor --dev out/cache/poly/dev --steps 2 --report 1 --start out/checkpoints/studio/arms3.npz
+python learning/train_d4_arms.py "$dir/small" --datasets out/cache/poly/train out/cache/studio/a-sensor --dev out/cache/poly/dev --steps 2 --report 1 --start out/checkpoints/studio/arms3.npz --webcam
+~~~
+
+Both trials sampled 360 synthetic train crops and 480 sensor variants. The normal branch took 72 of 72 development crops, accepted 71 correctly and withheld one. With simulated webcam resizing, 25 of those 72 crops reached the small branch. It accepted 22 correctly and withheld three. Both updates tied on each branch, so the earlier checkpoint remained selected. The `.selection.jsonl` files include companion model hashes and the routed counts. This checks selection on paired synthetic examples with supplied boxes. No release weights changed.
+
 ### Reader checks
 
 [Capture](README.md) now estimates the dice count, watches for new throws and opens label review inside the reader. The models and the original Studio app are unchanged. The window requests the first camera on startup. A [missing camera](out/evaluations/capture/no-camera.png) leaves the preview blank and offers a retry. See the [optional demo](out/evaluations/capture/main.png) and [label editor](out/evaluations/capture/labels.png).
 
-From the repository root, `python dice-reader/release/build_capture.py` built the Windows executable and passed 135 [Capture checks](checks/capture/CaptureChecks.cs) on the Ryzen 7 5800. The tests simulated a delayed camera lookup returning no devices, then explicitly opened the bundled synthetic mixed sample with the installed models. They covered a start with dice already visible, a clear tray, a repeat throw at the same positions, keyboard review, stale frames and simulated shake.
+From the repository root, `python dice-reader/release/build_capture.py` built the Windows executable and passed 140 [Capture checks](checks/capture/CaptureChecks.cs) on the Ryzen 7 5800. The tests simulated a delayed camera lookup returning no devices, then explicitly opened the bundled synthetic mixed sample with the installed models. They covered a start with dice already visible, a clear tray, a repeat throw at the same positions, keyboard review, stale frames and simulated shake.
 
 **No die** or **N** records a [rejected region](out/evaluations/capture/no-die.png) separately from skipped boxes and unreadable dice. The checks covered mixed and all-rejected rolls, undo, repeated review and a drawn background box. The original machine decisions remain available for comparison.
 
-`python -B -m unittest discover -s dice-reader/learning` passed 46 tests. The [optional negative export](../docs/guides/physical-rolls.md#training-the-type-classifier-on-false-detections) was also checked with a generated camera fixture and two shape training updates using `out/cache/poly/train`, `--extra-negative`, `--negative-ratio 0.25 --batch 16 --steps 2`. A temporary ONNX model exported successfully. This checks compatibility only. No camera photos or installed weights were changed.
+`python -B -m unittest discover -s dice-reader/learning` passed 51 tests. The [optional negative export](../docs/guides/physical-rolls.md#training-the-type-classifier-on-false-detections) was also checked with a generated camera fixture and two shape training updates using `out/cache/poly/train`, `--extra-negative`, `--negative-ratio 0.25 --batch 16 --steps 2`. A temporary ONNX model exported successfully. This checks compatibility only. No camera photos or installed weights were changed.
 
 On the bundled mixed sample the automatic reader found all six dice and returned 40 without a supplied count or clear reference. The test deliberately changed a 3 to a 5. The displayed total stayed at 42 during repeated stationary frames and Space reopened the correction. After a clear frame sequence and the original throw, the total returned to 40.
 

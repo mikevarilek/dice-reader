@@ -59,8 +59,7 @@ class IdentityTests(unittest.TestCase):
         self.card("approved", "ocean", "a")
         query = self.card(print_text="6")
         match, = self.suggestions(query)
-        self.assertEqual(match["die_id"], "a")
-        self.assertNotIn("numeral shape", match["reason"])
+        self.assertIsNone(match)
 
     def test_similar_identity_or_conflicting_set_withholds(self):
         self.card("approved", "ocean", "a")

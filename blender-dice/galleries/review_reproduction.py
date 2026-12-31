@@ -42,7 +42,10 @@ def approved_views(root, group):
         labels = decision["labels"]
         require(type(number) is int and 1 <= number <= len(labels["dice"]), "Stale reference position")
         die = labels["dice"][number-1]
-        require((labels["set"], die["type"], die["die_id"], die["text"]) ==
+        if row.get("revision"):
+            require(sha256((records[job][3]/"approved.json").read_bytes()).hexdigest()==row["revision"],
+                    "Approval changed. Refresh the die library.")
+        require((die.get("set",labels["set"]), die["type"], die["die_id"], die["text"]) ==
                 (set_id, typ, die_id, row["text"]), "Reference and approval differ")
         if die["text"] is not None:
             views.append((die["text"], folder/"frame.png", die["box"], job, number, None))

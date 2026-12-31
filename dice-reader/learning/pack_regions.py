@@ -12,6 +12,7 @@ from PIL import Image
 import numpy as np
 
 from poly_data import targets
+from capture_policy import validate_sources
 
 
 def d6_rows(folder):
@@ -26,11 +27,15 @@ def d6_rows(folder):
 
 
 def trays(folder):
+    style=json.loads((folder/"settings.json").read_text(encoding="utf8")).get("photo_style",{})
+    validate_sources(style)
     with (folder/"scenes.jsonl").open(encoding="utf8") as stream:
         for line in stream:
             row=json.loads(line)
             if row["source"]!="synthetic" or row["split"]!="train":
                 raise ValueError("Only training renders are eligible")
+            if "capture_sources" in style:
+                row["capture_sources"]=style["capture_sources"]
             row["file"]=folder/row["file"]
             yield row
 
@@ -77,6 +82,13 @@ def store(out,rows,source):
     marks=[]
     index=dict(source=source,split={"synthetic":"train","real":"development","negative":"negative"}[source],
                rolls=[],styles=[],rigs=[])
+    if any("sets" in row for row in rows):
+        index["roll_sets"]={row["roll_id"]:row["sets"] for row in rows}
+    if any("raw_source" in row for row in rows):
+        index["raw_sources"]=[row["raw_source"] for row in rows]
+    sources={s["job"]:s for r in rows for s in r.get("capture_sources",[])}
+    if sources:
+        index["capture_sources"]=list(sources.values())
     for row in rows:
         with Image.open(row["file"]) as im:
             image=im.convert("RGB")

@@ -15,7 +15,7 @@ namespace Dice {
         sealed class Candidate {
             public Rectangle Box, Origin, Mark;
             public int Type;
-            public string Text = "";
+            public string Text = "", Group="";
             public bool Reviewed, NoDie;
         }
         readonly List<Candidate> pending = new List<Candidate>();
@@ -29,7 +29,7 @@ namespace Dice {
         internal Rectangle Body,Mark;
         internal bool Suggested,EditingMark,Empty;
         internal int Sides;
-        internal string Score="",Set,Lighting;
+        internal string Score="",Set,Lighting,DieSet="";
         internal int Remaining => pending.Count;
         internal IEnumerable<Rectangle> Upcoming => pending.Select(p => p.Box);
 
@@ -61,7 +61,7 @@ namespace Dice {
         Candidate current;
         void Next() {
             Body = Mark = Rectangle.Empty;
-            Score = "";
+            Score = DieSet = "";
             Suggested = EditingMark = Revisited = Proposed = false;
             current = null;
             if (pending.Count == 0) return;
@@ -71,7 +71,7 @@ namespace Dice {
             proposal = current.Origin;
             Suggested = !proposal.IsEmpty;
             if (current.Type != 0) Sides = current.Type;
-            Score = current.Text;
+            Score = current.Text; DieSet=current.Group;
             Proposed = Score.Length > 0;
             Revisited = current.Reviewed;
         }
@@ -98,7 +98,7 @@ namespace Dice {
             if(!Image.Full.Contains(box) || Math.Min(box.Width,box.Height)<4)
                 throw new ArgumentException("The die box must fit inside the photo.");
             current = null; Proposed = Revisited = false;
-            Empty=false;Body=box;Mark=Rectangle.Empty;Score="";Suggested=EditingMark=false;
+            Empty=false;DieSet="";Body=box;Mark=Rectangle.Empty;Score="";Suggested=EditingMark=false;
         }
         internal void ToggleMark() {
             if(Body.IsEmpty)throw new ArgumentException("Add a die box first.");
@@ -144,7 +144,7 @@ namespace Dice {
                 throw new ArgumentException("This overlaps a box already labeled.");
             // Preserve the previous input for undo, but never export a rejected number.
             reviewed.Add(new Candidate {
-                Box=Body, Origin=Suggested?proposal:Rectangle.Empty, Type=Sides,
+                Box=Body, Group=DieSet.Trim(), Origin=Suggested?proposal:Rectangle.Empty, Type=Sides,
                 Mark=item!=null && !item.readable?Rectangle.Empty:Mark,
                 Text=item==null?Score:item.text??"?", Reviewed=item!=null, NoDie=item==null
             });
@@ -164,8 +164,13 @@ namespace Dice {
         internal void Save() {
             if (!Body.IsEmpty) throw new ArgumentException("Confirm with Enter, mark No die with N or skip with Delete.");
             Empty = Items.Count == 0;
+            var accepted=reviewed.Where(c=>!c.NoDie).ToArray();
+            var dice=Items.Select((d,i)=>new {
+                d.die_xywh,d.mark_xywh,d.dice_type,d.value,d.text,d.readable,d.suggested,d.convention,
+                set=accepted[i].Group
+            }).ToArray();
             var json=new JavaScriptSerializer().Serialize(new {session,roll_id=rollId,frame_id=id,
-                set=Set.Trim(),lighting=Lighting.Trim(),synthetic,actual="",empty=Empty,dice=Items.ToArray(),schema=2,
+                set=Set.Trim(),lighting=Lighting.Trim(),synthetic,actual="",empty=Empty,dice,schema=2,
                 proposal_boxes=reviewed.Where(c=>!c.NoDie).Select(c=>BoxArray(c.Origin)).ToArray(),
                 no_die_boxes=reviewed.Where(c=>c.NoDie).Select(c=>new {
                     box_xywh=BoxArray(c.Box), suggested=!c.Origin.IsEmpty, proposal_xywh=BoxArray(c.Origin)

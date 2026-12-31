@@ -1,5 +1,7 @@
 """Build Capture from the published Studio assets without changing Studio."""
 import argparse
+import shutil
+from uuid import uuid4
 from hashlib import sha256
 from pathlib import Path
 import subprocess
@@ -46,6 +48,18 @@ def compile_app(target, tests=False):
         # Route only snapshot files to the checkout. Camera settings and
         # personal calibration still use their existing Windows location.
         code = code.replace(demo, "").replace(captures, "Path.Combine(CaptureRoot,session,id)")
+        # Keep the frozen Studio build byte-identical. Capture owns these hooks.
+        hooks = {
+            "if(missing.Length>0 && missing.Length<required.Length)": "if(missing.Length>0)",
+            "if(settings.Changed) {": "if(settings.Changed) { ResetCaptureRoll();",
+            "frame=CameraView(frame);": "frame=CameraView(frame); ObserveAdvanced(frame);",
+            'if(!burst.Armed)rollId=Guid.NewGuid().ToString("N");': "ResetCaptureRoll();",
+            'File.WriteAllText(Path.Combine(path,"prediction.json"),': 'PublishPrediction(Path.Combine(path,"prediction.json"),',
+        }
+        for old, new in hooks.items():
+            if code.count(old)!=1:
+                raise ValueError("Review Capture integration with Studio at "+old)
+            code = code.replace(old,new)
         form.write_text(code, encoding="utf-8-sig")
         sources[sources.index(studio)] = form
         subprocess.run([compiler, "/nologo", "/langversion:latest", "/optimize+", "/platform:x64",
@@ -61,24 +75,60 @@ def build(archive, package):
         raise ValueError("Expected the published Studio ZIP.")
     if package and package.exists():
         raise FileExistsError("Choose a new ZIP name.")
-    with ZipFile(archive) as studio:
-        for name in ASSETS:
-            if name == "DiceReader.exe":
-                continue
-            path = APP / name
-            path.parent.mkdir(parents=True, exist_ok=True)
-            data = studio.read("DiceReader/" + name)
-            if name == "QUICKSTART.txt":
-                data = (PROJECT / "capture" / name).read_bytes()
-            path.write_bytes(data)
-    compile_app(APP / "DiceReader.exe")
-    runner = REPORT / "CaptureChecks.exe"
-    compile_app(runner, tests=True)
-    subprocess.run([runner, "capture"], cwd=PROJECT, check=True)
-    if package:
-        pack(package, APP)
-        check(package, APP)
-    print(APP / "DiceReader.exe")
+    APP.parent.mkdir(parents=True,exist_ok=True)
+    REPORT.mkdir(parents=True,exist_ok=True)
+    with TemporaryDirectory(dir=APP.parent,prefix="build-") as stage:
+        work=Path(stage)
+        app=work/"DiceReader"
+        with ZipFile(archive) as studio:
+            for name in ASSETS:
+                if name == "DiceReader.exe":
+                    continue
+                path=app/name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                data=studio.read("DiceReader/"+name)
+                if name=="QUICKSTART.txt":
+                    data=(PROJECT/"capture"/name).read_bytes()
+                path.write_bytes(data)
+        compile_app(app/"DiceReader.exe")
+        runner=work/"CaptureChecks.exe"
+        compile_app(runner,tests=True)
+        subprocess.run([runner,"capture",app],cwd=PROJECT,check=True)
+        # Exercise the extracted distribution even for a normal EXE build.
+        bundle=work/"Capture.zip"
+        pack(bundle,app)
+        check(bundle,app,capture=True)
+        if package:
+            package.parent.mkdir(parents=True,exist_ok=True)
+            with bundle.open("rb") as src, package.open("xb") as dest:
+                shutil.copyfileobj(src,dest)
+        publish([(app,APP),(runner,REPORT/runner.name)])
+    print(APP/"DiceReader.exe")
+
+
+def publish(pairs):
+    # Keep existing builds (including any extra local files) outside the
+    # temporary directory so an interrupted rollback cannot delete them.
+    backup=OUT/"capture"/"previous"/uuid4().hex
+    backup.mkdir(parents=True)
+    saved=[]
+    installed=[]
+    try:
+        for source,target in pairs:
+            if target.exists():
+                old=backup/target.name
+                target.rename(old)
+                saved.append((old,target))
+            source.rename(target)
+            installed.append((target,source))
+    except OSError:
+        for new,source in reversed(installed):
+            new.rename(source)
+        for old,target in reversed(saved):
+            old.rename(target)
+        raise
+    if saved:
+        print("Previous build retained in",backup)
 
 
 if __name__ == "__main__":

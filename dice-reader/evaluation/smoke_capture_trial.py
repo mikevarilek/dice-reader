@@ -10,13 +10,13 @@ PROJECT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT/"learning"))
 from test_capture_loop import Loop
 from test_review_captures import die, sample
-from capture_trial import run
+from capture_trial import run, paired_trials
 from compare_capture import write_summary
 from capture_loop import approve
 from review_jobs import read_json, save_json
 
 
-def exercise(t, output=None):
+def exercise(t, output=None, pairs=False):
     # The test folder mimics camera capture records so the real selection code runs.
     # Keep these synthetic fixtures entirely separate from the camera collection.
     f=t.capture()
@@ -52,6 +52,10 @@ def exercise(t, output=None):
         raise AssertionError("Missing comparison page")
 
 
+    if pairs:
+        scores=paired_trials(t.data,t.root/"scratch","controls",2,3)
+        if len(scores)!=6:
+            raise AssertionError("Missing control trials")
     if output:
         output.mkdir(parents=True, exist_ok=False)
         report["protocol"] = ("Synthetic demonstration only. Two training updates per model on generated "
@@ -71,10 +75,11 @@ def exercise(t, output=None):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--report",type=Path,help="Keep a demo report in a new folder")
+    parser.add_argument("--pairs",action="store_true",help="Also exercise three matched pairs")
     args = parser.parse_args()
     fixture = Loop()
     fixture.setUp()
     try:
-        exercise(fixture,args.report)
+        exercise(fixture,args.report,args.pairs)
     finally:
         fixture.doCleanups()

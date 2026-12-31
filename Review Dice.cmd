@@ -11,18 +11,23 @@ if errorlevel 1 (
     pause
     exit /b 1
 )
+set "SKIP="
+if /i "%~1"=="--skip-corrupt" (
+    set "SKIP=--skip-corrupt"
+    shift
+)
 if /i "%~1"=="--refresh" (
-    "%PY%" -B dice-reader\learning\capture_loop.py
+    "%PY%" -B dice-reader\learning\capture_loop.py %SKIP%
 ) else if /i "%~1"=="--trial" (
-    "%PY%" -B dice-reader\learning\capture_trial.py "%~2"
+    "%PY%" -B dice-reader\learning\capture_trial.py "%~2" %SKIP%
 ) else if /i "%~1"=="--export" (
-    "%PY%" -B dice-reader\learning\capture_loop.py export "%~2"
+    "%PY%" -B dice-reader\learning\capture_loop.py export "%~2" %SKIP%
 ) else if /i "%~1"=="--import" (
-    "%PY%" -B dice-reader\learning\capture_loop.py import
+    "%PY%" -B dice-reader\learning\capture_loop.py import %SKIP%
 ) else if "%~1"=="" (
-    "%PY%" -B dice-reader\learning\capture_loop.py --open
+    "%PY%" -B dice-reader\learning\capture_loop.py --open %SKIP%
 ) else (
-    "%PY%" -B dice-reader\learning\capture_loop.py approve "%~f1" --open
+    "%PY%" -B dice-reader\learning\capture_loop.py approve "%~f1" --open %SKIP%
 )
 if errorlevel 1 (
     pause

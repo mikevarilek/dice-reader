@@ -13,7 +13,7 @@ Reading a roll only needs the extracted Windows package. These are developer ins
 
 ## Developer prerequisites
 
-Run from `dice-reader` with a Python environment providing NumPy and Pillow, and the Windows build tools described in [the project README](studio-desktop.md). For the source images, see the separate Blender, GPU and font requirements. The training uses a single OpenBLAS thread per process. Run stages in sequence for lower memory use. Each consumes its own memory-mapped RGB archives and may use several GB of cache. Concurrent training, renderer and Windows ML processes can slow the machine considerably.
+Run from `dice-reader` with 64-bit Python, NumPy and Pillow, and the Windows build tools described in [the project README](studio-desktop.md). For the source images, see the separate Blender, GPU and font requirements. The training uses a single OpenBLAS thread per process. Run stages in sequence for lower memory use. Each process reads its own memory-mapped RGB archives and may use several GB of cache. Concurrent training, renderer and Windows ML processes can slow the machine considerably.
 
 ### Prepare the first inputs
 
@@ -61,6 +61,8 @@ python learning/run_training.py --run shape-all token-all
 ~~~
 
 ### Optional comparisons
+
+New d4 training runs require the [Capture build and checker](../../DEVELOPMENT.md#build-capture). They score each candidate in the installed mixed reader, replacing just the corresponding d4 network in a temporary directory. Development images supply body boxes. The reader predicts print location, size, type and result and decides whether to accept the read. The trainer selects fewer wrong accepted results first, then more correct results, keeping the earlier checkpoint on a tie. The separate 24-angle crop diagnostic cannot select a checkpoint. The published Studio run used a different criterion and remains historical evidence.
 
 The two `-all` stages train on all 240 d6 photos for deployment. Use the following commands to prepare the synthetic controls and seven excluded appearance groups for each model. Run the last command after staging and building Studio. It checks the selection and refuses an existing comparison.
 

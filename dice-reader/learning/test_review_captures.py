@@ -236,7 +236,9 @@ class CaptureReview(unittest.TestCase):
         self.saved(*sample("i", "i")).joinpath("frame.png").write_bytes(b"not an image")
         self.saved(*sample("ii", "ii")).joinpath("prediction.json").write_text("{", encoding="utf-8")
         self.saved(*sample("iii", "iii")).joinpath("annotation.json").write_text("[]", encoding="utf-8")
-        groups, skipped = audit.audit(self.root)
+        with self.assertRaisesRegex(ValueError,"skip-corrupt"):
+            audit.audit(self.root)
+        groups, skipped = audit.audit(self.root,skip_corrupt=True)
         self.assertFalse(groups)
         self.assertEqual(sum(skipped.values()), 3)
         self.assertNotIn(str(self.root), str(skipped))
@@ -264,7 +266,9 @@ class CaptureReview(unittest.TestCase):
             p, a = sample(str(i), str(i))
             mutate(p, a)
             self.saved(p, a)
-        groups, skipped = audit.audit(self.root)
+        with self.assertRaisesRegex(ValueError,"skip-corrupt"):
+            audit.audit(self.root)
+        groups, skipped = audit.audit(self.root,skip_corrupt=True)
         self.assertFalse(groups)
         self.assertEqual(sum(skipped.values()), i+1)
 

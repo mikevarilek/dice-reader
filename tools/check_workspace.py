@@ -17,6 +17,7 @@ TESTS = (
     "blender-dice/validation/test_photo_style.py",
     "dice-reader/evaluation/test_roll_gallery.py",
     "dice-reader/learning/test_training_workflows.py",
+    "dice-reader/learning/test_pixel_sampling.py",
     "dice-reader/learning/test_prepare_captures.py",
     "dice-reader/learning/test_review_captures.py",
     "dice-reader/learning/test_capture_loop.py",

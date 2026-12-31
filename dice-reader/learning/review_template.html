@@ -149,7 +149,8 @@ details p{margin-top:7px;font-size:.91rem}
   <aside class="panel" id="edit">
     <h2>Review the whole photo</h2>
     <a href="#details" id="alerts" style="display:block;color:#874508;margin-top:8px"></a>
-    <label>Physical set ID<input id="set" maxlength="48" placeholder="e.g. jade" autocomplete="off"></label>
+    <button id="revise" hidden>Revise approval</button>
+    <label>Default set or tray ID<input id="set" maxlength="48" placeholder="e.g. jade" autocomplete="off"></label>
     <div class="row">
       <label>Lighting<input id="lighting" maxlength="128" list="lights" placeholder="Optional"></label>
       <datalist id="lights"><option value="diffuse"><option value="side"><option value="dim"></datalist>
@@ -166,6 +167,7 @@ details p{margin-top:7px;font-size:.91rem}
       <label id="readField"><input type="checkbox" id="unreadable">I can’t read the value</label>
       <p id="convention" class="hint"></p>
       <div id="match" hidden><p class="hint" id="evidence"></p><button type="button" id="acceptID" style="white-space:normal;overflow-wrap:anywhere"></button></div>
+      <label id="groupField">Set for this die<input id="group" maxlength="48" placeholder="Use default set" autocomplete="off"></label>
       <label id="dieField">Physical die ID<input id="die" maxlength="48" placeholder="e.g. jade-d20" autocomplete="off"></label>
       <div class="row"><button id="body">Redraw box</button><button id="mark">Draw mark</button></div>
     </fieldset>
@@ -186,9 +188,9 @@ const jobs=/*DATA*/null;
 
 const $=id=>document.getElementById(id);
 const photo=$('photo'), stage=$('stage'), viewport=$('viewport'), overlay=$('overlay');
-const staged=new Set(), held=new Set(), emptyChecked=new Set();
+const unsaved=new Set(), staged=new Set(), held=new Set(), emptyChecked=new Set();
 const names={waiting:'Waiting',check:'Check',ready:'Ready',approved:'Approved',reserved:'Reserved'};
-let job, index, entries=[], selected=-1, drawing='', drag=null, scale=1, loaded=false, dirty=false;
+let job, index, entries=[], selected=-1, drawing='', drag=null, scale=1, loaded=false;
 const current=()=>entries[selected];
 const locked=()=>['approved','reserved'].includes(job.status);
 const neg=d=>d.type==='none';
@@ -228,6 +230,7 @@ function openRoll(i){
   $('alerts').textContent=job.reasons.length?'Check review notes before approving \u2193':'';
   $('reason').textContent=job.reasons.join(' · ');
   $('notes').textContent=job.notes || '';
+  $('revise').hidden=job.status!=='approved';
   $('set').disabled=locked();
   $('noDice').disabled=locked();
   $('hold').disabled=locked();
@@ -262,18 +265,19 @@ for(const j of jobs) j.labels.dice.forEach((item,i)=>{
 function matchHint(){
   const item=current(), m=matches.get(item);
   $('match').hidden=true;
-  if(locked()||!m||m.signature!==signature(item)||(job.labels.set && job.labels.set!==m.set)||
-     (job.labels.set===m.set && item.die_id===m.die_id)||
-     entries.some(e=>e!==item&&e.die_id===m.die_id))return;
+  const group=item?.set||job.labels.set;
+  if(locked()||!m||m.signature!==signature(item)||(item.set && item.set!==m.set)||
+     (group===m.set && item.die_id===m.die_id)||
+     entries.some(e=>e!==item&&(e.set||job.labels.set)===m.set&&e.die_id===m.die_id))return;
   $('match').hidden=false;
   $('evidence').textContent=m.reason;
   $('acceptID').textContent='Use '+m.set+' / '+m.die_id;
   $('acceptID').onclick=()=>{
-    $('set').value=m.set;item.die_id=m.die_id;changed();render();
+    item.set=m.set;item.die_id=m.die_id;changed();render();
   };
 }
 function changed(){
-  staged.delete(job);held.delete(job);dirty=true;
+  staged.delete(job);held.delete(job);unsaved.add(job);
   job.labels={set:$('set').value.trim(),lighting:$('lighting').value.trim(),view:$('view').value,dice:entries.filter(d=>!neg(d)),no_die:entries.filter(neg).map(d=>d.box)};
   $('result').textContent=describe(job.labels);
   $('issue').textContent='';
@@ -288,11 +292,12 @@ function render(){
   $('fields').disabled=locked();
   $('remove').hidden=!item||locked();
   $('confirmEmpty').hidden=job.labels.dice.length>0;
-  for(const id of ['readField','valueField','dieField','mark'])$(id).hidden=none;
+  for(const id of ['readField','valueField','dieField','groupField','mark'])$(id).hidden=none;
   $('type').value=item?.type || '';
   $('text').value=item?.text || '';
   $('text').disabled=none||item.text===null;
   $('unreadable').checked=!none&&item.text===null;
+  $('group').value=item?.set || '';
   $('die').value=item?.die_id || '';
   $('mark').disabled=none||item.text===null;
   $('mark').textContent=item?.mark?'Redraw mark':'Draw mark';
@@ -426,8 +431,11 @@ function validate(){
     if(neg(item))continue;
     if(!['d4','d6','d8','d10','d12','d20'].includes(item.type))return prefix+'Choose the die type.';
     if(!idPattern.test(item.die_id))return prefix+'Enter a physical die ID, such as jade-d20.';
-    if(ids.has(item.die_id))return prefix+'Give each physical die a distinct ID.';
-    ids.add(item.die_id);
+    const group=item.set||job.labels.set;
+    if(!idPattern.test(group))return prefix+'Enter a valid physical set.';
+    const identity=group+'/'+item.die_id;
+    if(ids.has(identity))return prefix+'Give each physical die a distinct ID.';
+    ids.add(identity);
     if(item.text===null)continue;
     const zero=item.type==='d10'&&item.text==='0';
     if(!zero&&(!/^[1-9][0-9]?$/.test(item.text)||Number(item.text)>Number(item.type.slice(1))))return prefix+'Check the printed value or mark it unreadable.';
@@ -437,6 +445,18 @@ function validate(){
   return '';
 }
 $('set').oninput=$('lighting').oninput=$('view').onchange=changed;
+$('revise').onclick=()=>{
+  if(job.status!=='approved')return;
+  job.status='ready';
+  job.notes='Revising a previous approval. Import the new decision to keep both versions.';
+  if(!job.labels.dice.length)emptyChecked.add(job);
+  openRoll(index);
+};
+$('group').oninput=()=>{
+  const value=$('group').value.trim();
+  if(value)current().set=value;else delete current().set;
+  changed();
+};
 $('die').oninput=()=>{current().die_id=$('die').value.trim();changed();};
 $('text').oninput=()=>{current().text=$('text').value.trim();changed();crops();};
 $('type').onchange=()=>{
@@ -477,22 +497,23 @@ $('approve').onclick=()=>{
     if(error){$('issue').textContent=error;return;}
     staged.add(job);held.delete(job);
   }else staged.delete(job);
-  dirty=true;queue();render();
+  unsaved.add(job);queue();render();
   if(staged.has(job))nextPending();
 };
 $('hold').onclick=()=>{
   if(locked())return;
-  staged.delete(job);held.add(job);queue();render();nextPending();
+  staged.delete(job);held.add(job);unsaved.add(job);queue();render();nextPending();
 };
 $('download').onclick=()=>{
-  const decisions=Array.from(staged,j=>({id:j.id,labels:j.labels}));
+  const decisions=Array.from(staged,j=>({id:j.id,revision:j.revision,labels:j.labels}));
   const url=URL.createObjectURL(new Blob([JSON.stringify(decisions,null,2)],{type:'application/json'}));
   const link=document.createElement('a');link.href=url;link.download='decisions.json';
   link.click();setTimeout(()=>URL.revokeObjectURL(url),30000);
-  dirty=false;
+  for(const j of staged)unsaved.delete(j);
   $('notice').hidden=false;
   $('notice').textContent='To import '+decisions.length+' approved roll'+(decisions.length===1?'':'s')+
-    ', drag the downloaded JSON file onto Review Dice.cmd in the project folder. The updated review page opens automatically.';
+    ', drag the downloaded JSON file onto Review Dice.cmd in the project folder.'+
+    (unsaved.size?' This tab still has unsaved edits or holds.':'');
 };
 if(!jobs?.length){
   document.querySelector('main').hidden=true;$('empty').hidden=false;
@@ -508,7 +529,7 @@ if(!jobs?.length){
   openRoll(Math.max(0,jobs.findIndex(j=>!['approved','reserved'].includes(j.status))));
   window.addEventListener('resize',fit);
   window.addEventListener('keydown',e=>{if(e.key==='Escape'){drag=null;setDraw('');}});
-  window.addEventListener('beforeunload',e=>{if(dirty&&staged.size){e.preventDefault();e.returnValue='';}});
+  window.addEventListener('beforeunload',e=>{if(unsaved.size){e.preventDefault();e.returnValue='';}});
 }
 </script>
 </body>

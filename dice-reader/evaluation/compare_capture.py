@@ -21,6 +21,7 @@ sys.path.insert(0, str(PROJECT/"learning"))
 import review_captures as audit
 from review_captures import read_json, require
 from review_jobs import SAFE
+from capture_policy import BAD_DATA, damaged, identifiers as physical_sets
 
 INSTALLED = PROJECT/"out/capture/DiceReader"
 RUNNER = PROJECT/"out/evaluations/capture/CaptureChecks.exe"
@@ -55,13 +56,13 @@ def split(root, manifest):
     for row in training:
         require(row["schema"] == 2 and row["session"].strip() and row["set"].strip() and row["id"]
                 and re.fullmatch("[0-9a-fA-F]{64}", row["image_sha256"]), "Invalid training provenance")
-        require(row["session"].strip().casefold() not in sessions and row["set"].strip().casefold() not in sets,
+        require(row["session"].strip().casefold() not in sessions and not physical_sets(row) & sets,
                 "Comparison overlaps a training session or set")
         hashes.add(row["image_sha256"].lower())
     return sessions, sets, hashes
 
 
-def select(root, manifest):
+def select(root, manifest,skip_corrupt=False):
     """Select by saved time before inspecting labels. A retry cannot replace an unlabeled first view."""
     sessions, sets, training = split(root, manifest)
     captures = root.resolve()/"captures"
@@ -73,11 +74,16 @@ def select(root, manifest):
         first = {}
         for file in sorted(session.glob("*/prediction.json")):
             require(file.resolve() == file, "Linked prediction file")
-            p = read_json(file)
-            require(p["session"] == session.name and p["frame_id"] == file.parent.name
-                    and SAFE.fullmatch(p["frame_id"]) and SAFE.fullmatch(p["roll_id"]), "Mismatched IDs")
-            stamp = re.fullmatch(r"/Date\((\d+)\)/", p["time"])
-            require(stamp, "Invalid timestamp")
+            try:
+                p = read_json(file)
+                require(p["session"] == session.name and p["frame_id"] == file.parent.name
+                        and SAFE.fullmatch(p["frame_id"]) and SAFE.fullmatch(p["roll_id"]), "Mismatched IDs")
+                stamp = re.fullmatch(r"/Date\((\d+)\)/", p["time"])
+                require(stamp, "Invalid timestamp")
+            except BAD_DATA as exc:
+                damaged(file.parent,exc,skip_corrupt)
+                skipped["damaged record"] += 1
+                continue
             item = (int(stamp[1]), file, p)
             if p["roll_id"] in first:
                 skipped["repeated frame"] += 1
@@ -89,21 +95,31 @@ def select(root, manifest):
                 skipped["not a labeled camera frame"] += 1
                 continue
             require(label.resolve() == label, "Linked annotation file")
-            a = read_json(label)
-            if a.get("assisted") or a.get("synthetic") or a.get("set", "").strip().casefold() not in sets:
-                skipped["outside comparison sets or assisted"] += 1
+            try:
+                a = read_json(label)
+                if a.get("assisted") or a.get("synthetic") or a.get("set", "").strip().casefold() not in sets or not physical_sets(a)<=sets:
+                    skipped["outside comparison sets or assisted"] += 1
+                    continue
+                frame, empty = file.with_name("frame.png"), file.with_name("empty.png")
+                require(frame.resolve() == frame and empty.resolve() == empty, "Linked image file")
+                audit.check(p, a, p["width"], p["height"], allow_unscored=True)
+                hashes = {x.name:digest(x) for x in (file, label, frame, empty) if x.is_file()}
+            except BAD_DATA as exc:
+                damaged(file.parent,exc,skip_corrupt)
+                skipped["damaged record"] += 1
                 continue
-            frame, empty = file.with_name("frame.png"), file.with_name("empty.png")
-            require(frame.resolve() == frame and empty.resolve() == empty, "Linked image file")
-            audit.check(p, a, p["width"], p["height"], allow_unscored=True)
-            hashes = {x.name:digest(x) for x in (file, label, frame, empty) if x.is_file()}
             require(not set(hashes.values()) & training, "Comparison image overlaps training data")
             require(hashes["frame.png"] not in seen, "Duplicate image under different comparison roll IDs")
             seen.add(hashes["frame.png"])
-            for image in [frame] + ([empty] if empty.is_file() else []):
-                with Image.open(image) as im:
-                    require(im.format == "PNG" and im.size == (p["width"], p["height"]), "Wrong image dimensions")
-                    im.verify()
+            try:
+                for image in [frame] + ([empty] if empty.is_file() else []):
+                    with Image.open(image) as im:
+                        require(im.format == "PNG" and im.size == (p["width"], p["height"]), "Wrong image dimensions")
+                        im.verify()
+            except BAD_DATA as exc:
+                damaged(file.parent,exc,skip_corrupt)
+                skipped["damaged record"] += 1
+                continue
             selected.append(dict(session=p["session"], frame_id=p["frame_id"], roll_id=p["roll_id"],
                                  time_ms=time, set=a["set"], reference=audit.tag(p,a)[4],
                                  hashes=hashes, truth=a, width=p["width"], height=p["height"]))
@@ -234,10 +250,10 @@ def write_summary(report, root, folder):
     (folder/"index.html").write_text(body, encoding="utf8")
 
 
-def compare(root, candidate, manifest, output):
+def compare(root, candidate, manifest, output,skip_corrupt=False):
     root, candidate, manifest = root.resolve(), candidate.resolve(), manifest.resolve()
     require(not output.exists(), "Choose a fresh comparison directory")
-    selected, skipped = select(root, manifest)
+    selected, skipped = select(root, manifest,skip_corrupt)
     provenance = dict(training_manifest_sha256=digest(manifest), splits_sha256=digest(root/"splits.json"),
                       runner_sha256=digest(RUNNER), installed=model_hashes(INSTALLED),
                       candidate=model_hashes(candidate), cpu=os.environ.get("PROCESSOR_IDENTIFIER",platform.processor()),
@@ -268,9 +284,10 @@ if __name__ == "__main__":
     parser.add_argument("--root",type=Path,default=PROJECT.parent/"local-data")
     for option in ("--candidate", "--manifest", "--output"):
         parser.add_argument(option,type=Path,required=True)
+    parser.add_argument("--skip-corrupt",action="store_true",help="Omit damaged camera records and count exclusions")
     args = parser.parse_args()
     try:
-        report = compare(args.root,args.candidate,args.manifest,args.output)
+        report = compare(args.root,args.candidate,args.manifest,args.output,args.skip_corrupt)
     except (KeyError,ValueError,TypeError,OSError,subprocess.SubprocessError) as exc:
         parser.error(str(exc))
     print(json.dumps({role:report[role] for role in ROLES},indent=2))

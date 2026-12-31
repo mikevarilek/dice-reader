@@ -16,7 +16,7 @@ def original_labels(a):
     if not a:
         return None
     return dict(set=a.get("set", ""), dice=[
-        dict(type=d["dice_type"], text=d["text"], box=d["die_xywh"], mark=d["mark_xywh"], die_id="")
+        dict(**({"set":d["set"]} if d.get("set") else {}), type=d["dice_type"], text=d["text"], box=d["die_xywh"], mark=d["mark_xywh"], die_id="")
         for d in a["dice"]], no_die=[d["box_xywh"] for d in a.get("no_die_boxes", [])])
 
 
@@ -31,8 +31,10 @@ def annotation(p, labels, *, approved=False):
         typ, text, identifier = d["type"], d["text"], d["die_id"]
         require(typ in TYPES and isinstance(identifier, str), "Invalid die type or ID")
         if approved:
-            require(valid_name(identifier) and identifier not in ids, "Use a unique physical ID for each die")
-            ids.add(identifier)
+            group = d.get("set",labels["set"])
+            require(valid_name(group) and valid_name(identifier) and (group,identifier) not in ids,
+                    "Use a unique set and physical ID for each die")
+            ids.add((group,identifier))
         zero = typ == "d10" and text == "0"
         require(text is None or (isinstance(text, str) and text.isascii() and text.isdecimal()),
                 "Use printed digits or null")
@@ -40,7 +42,7 @@ def annotation(p, labels, *, approved=False):
         if approved:
             require(text is None or d["mark"] is not None, "Box the readable scoring mark")
         value = None if text is None else 10 if zero else int(text)
-        dice.append(dict(die_xywh=d["box"], mark_xywh=d["mark"], dice_type=typ, die_id=identifier,
+        dice.append(dict(**({"set":d["set"]} if "set" in d else {}), die_xywh=d["box"], mark_xywh=d["mark"], dice_type=typ, die_id=identifier,
                          value=value, text=text, readable=text is not None,
                          convention="apex" if typ == "d4" else "zero-ten" if zero else "top"))
     # Retain original proposal geometry for negative labels when it is known.
@@ -102,6 +104,12 @@ def assess(job, p, human):
     notes = "\n".join(r["agent"]+" \u2014 "+r["notes"] for r in (draft, second, resolution) if r)
     base = (resolution or second or draft or {}).get("labels") or human or dict(set="", dice=[], no_die=[])
     labels = dict(base, set=(human or {}).get("set") or base["set"])
+    if human and base is not human:
+        # Associate original set overrides by geometry, never by agent box order.
+        for d in labels["dice"]:
+            candidates=[h for h in human["dice"] if h.get("set") and iou(h["box"],d["box"])>.5]
+            if len(candidates)==1:
+                d["set"]=candidates[0]["set"]
     if not draft:
         reasons.append("Needs a first reading")
     if not human:

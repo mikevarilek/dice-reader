@@ -8,6 +8,7 @@ Read [README](README.md), the [d6 investigation](dice-reader/INVESTIGATION.md) a
 - Preserve photos, annotations, projects, weights and experiment evidence. Use new output folders. Never run a blanket clean of ignored files. Keep retired material and a recovery inventory in `.local/retired/`. Some ignored files are the only copies.
 - Keep inference, frames, profiles and corrections on the device. Target consumer CPUs and cameras. Keep developer dependencies out of the package. No runtime downloads, remote inference, LLMs or telemetry.
 - Build small experiments autonomously. Update the affected README and STATUS when behavior or evidence changes. Put procedures in [docs/guides](docs/guides/) and results in [docs/reports](docs/reports/). Include negative results, exact commands, hardware, corpus, split and limitations. Preserve paths inside historical logs.
+- Remove Markdown and other documentation files when they no longer serve a purpose. Keep any still-needed instructions in the relevant existing guide, remove stale links and check the remaining links in the same change.
 
 ## Where changes belong
 
@@ -42,7 +43,7 @@ For the [numbered d6 workflow](docs/guides/render-numbered-d6.md) run the valida
 
 When the user requests agent review of new captures, follow [the review procedure](docs/guides/review-loop.md#agent-review). Use the queue and assigned visual tasks only. Preserve original labels. Keep agent responses separate from explicit user approvals. Never import an agent response as a human decision. Read the current die library index before matching a physical die. Only approved development references can supply training styles. Use [independent proof review](docs/guides/review-reproduction.md) to check the artwork and finish.
 
-For [capture trials](docs/guides/capture-trials.md), exclude both comparison and final reservations from training. Replay only the assigned development comparison sessions and physical sets. Keep trial models separate from installed weights. Single-frame replay cannot verify temporal stability.
+For [capture trials](docs/guides/capture-trials.md), exclude both comparison and final reservations from training. Replay only the assigned development comparison sessions and physical sets. Keep trial models separate from installed weights. Use the shared [capture policy](dice-reader/learning/capture_policy.py) for camera data and derived styles. Exclude entire rolls for every set present. A damaged record stops review by default. Report any exclusions when using `--skip-corrupt`. Single-frame replay cannot verify temporal stability.
 
 ## Training and evaluation
 

@@ -37,6 +37,8 @@ python dice-reader/learning/review_captures.py --by-type
 
 The default root is `local-data/captures`. For Studio or a portable build, pass `$env:LOCALAPPDATA\DiceReader\captures` explicitly or [import the sessions](review-loop.md). Supply a different root as the first argument for a separate local collection. Use `--session` with a session folder name to restrict the comparison. Repeat the option to include another session. Each frame folder beneath a session contains `frame.png`, `prediction.json`, an optional `empty.png` and, after labeling, `annotation.json`. Keep these local. A raw camera frame can include people and private objects.
 
+Corrupt records stop the command by default. Use [the explicit bypass](review-loop.md#damaged-records) only for a partial audit.
+
 The default counts **one first saved decision per session and roll ID**. The script uses the saved UTC time, with the frame path breaking ties. It chooses before inspecting labels, so an unlabeled or bad first decision cannot be replaced by a successful labeled retry. Saves without a decision and photos still waiting for a box are skipped. An analyzed frame with zero detections counts. Check the skipped counts before quoting results. The script cannot detect unsaved attempts.
 
 `--frames` includes retries for debugging. Those views are correlated. Keep them together in any training split. Reopening a photo in another app session or restarting the camera can assign a new ID to the same scene. A roll ID alone cannot prove independent throws. A changed count, mode or set label on a retry does not grant that roll another first attempt.
@@ -69,7 +71,7 @@ The [fixture checks](../../dice-reader/learning/test_review_captures.py) use tem
 
 ## Optional developer step for future training
 
-[prepare_captures.py](../../dice-reader/learning/prepare_captures.py) reads only the camera sessions explicitly named on the command line. It checks each prediction and annotation pair, then takes labels **only** from human entries. To make independent training patches, give each physical set an ID, draw your own body and scoring rectangles and label the actual outcome. For d4, include the repeated marks at the upward vertex. Avoid mixing several physical sets under one ID. With a tray area selected the coordinates are relative to that area. The prediction also records the sensor dimensions and selected rectangle.
+[prepare_captures.py](../../dice-reader/learning/prepare_captures.py) checks the camera collection for reserved rolls and duplicates, then exports only the sessions named on the command line. It checks each prediction and annotation pair, then takes labels **only** from human entries. To make independent training patches, give each physical set an ID, draw your own body and scoring rectangles and label the actual outcome. For d4, include the repeated marks at the upward vertex. Avoid mixing several physical sets under one ID. With a tray area selected the coordinates are relative to that area. The prediction also records the sensor dimensions and selected rectangle.
 
 Choose separate evaluation sessions and physical sets before preparing data. A session ID is the directory immediately inside `local-data/captures`. For Studio, use `--root $env:LOCALAPPDATA\DiceReader\captures`. In the following example replace the session and reserved set IDs with your own. Use NumPy and Pillow. Run from the workspace root.
 
@@ -92,6 +94,6 @@ The mixed reader scores each candidate as background or one of the six die types
 python dice-reader/learning/prepare_captures.py --train-session $session --exclude-set $held --no-die --out dice-reader/out/cache/local-no-die
 ```
 
-Omit `--out` for a dry run. In a separate `train_mixed.py shape` experiment add `--extra-negative dice-reader/out/cache/local-no-die` alongside the usual training inputs. This feeds class 0 examples to the type classifier. It does not teach the numeral reader a new value. Exclude test sets and sessions at export time. The trainer's photo holdout does not filter negative patches. Saving a label or exporting patches leaves the installed weights unchanged.
+Omit `--out` for a dry run. In a separate `train_mixed.py shape` experiment add `--extra-negative dice-reader/out/cache/local-no-die` alongside the usual training inputs. This feeds class 0 examples to the type classifier. It does not teach the numeral reader a new value. Exclude test sets and sessions at export time. The trainer also filters negative camera patches for a named holdout. Saving a label or exporting patches leaves the installed weights unchanged.
 
 The [preparation tests](../../dice-reader/learning/test_prepare_captures.py) use synthetic schema fixtures for all six types. A two-update smoke test passed the generated six-type patches through both trainers and Windows ML parity. This tests file compatibility only. No personal captures were read or used to update the package.

@@ -57,6 +57,7 @@ def check(args):
     font_report=validate_fonts(inspectors)
     print("Glyphs",font_report,flush=True)
     crops,nonempty,per_count=Counter(),Counter(),Counter()
+    uncertain=[]
     family,types,arrangements=Counter(),Counter(),Counter()
     distinct=defaultdict(set)
     duplicate=Counter()
@@ -142,6 +143,10 @@ def check(args):
                         require(mat==die["material_family"],"material family")
                         rule={"d4":"apex","d10":"zero-ten"}.get(die["dice_type"],"top")
                         require(die["scoring_rule"]==rule,"score convention")
+                    if out["print_uncertain"]:
+                        uncertain.append(dict(file=out["file"],mask_id=code,type=die["dice_type"],
+                                              value=die["value"],material=mat,mark_pixels=out["pixels"],
+                                              partial=out["partial_scoring_ink"]))
                     family[mat]+=1
                     types[die["dice_type"]]+=1
                     total+=1
@@ -175,6 +180,7 @@ def check(args):
                 family=family,arrangements=arrangements,by_count=per_count,fonts=font_report,
                 distinct_tray_results={rig:len(d) for rig,d in distinct.items()},duplicate_rolls=duplicate,
                 camera_ray_probes=len(jaccard),worst_ray_intersection=min(jaccard) if jaccard else None,
+                uncertain_prints=uncertain,
                 rgb_oracle={g:dict(matched=sum(rows),marks=len(rows)) for g,rows in result_marks.items()})
 
 

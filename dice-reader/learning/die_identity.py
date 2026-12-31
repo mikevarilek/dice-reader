@@ -97,7 +97,9 @@ def _suggest(sample, known_set, references):
     if not ranked or ranked[0][0] > 1 or (len(ranked) > 1 and ranked[1][0]-ranked[0][0] < .4):
         return None
     _, (set_id, die_id), same_print = ranked[0]
-    evidence = "Body, texture, ink and numeral shape" if same_print else "Body, texture and ink"
+    if not same_print:
+        return None
+    evidence = "Body, texture, ink and numeral shape"
     return dict(set=set_id, die_id=die_id, reason=evidence+" resemble an approved view. Check the physical ID.")
 
 
@@ -129,14 +131,14 @@ def suggest_identities(root, cards):
                 for die in usable:
                     appearance = _appearance(frame, die)
                     if appearance is not None:
-                        references[die["type"]][labels["set"], die["die_id"]].append(appearance)
+                        references[die["type"]][die.get("set",labels["set"]), die["die_id"]].append(appearance)
 
     for card in queries:
         labels = card["labels"]
         if not any(d["type"] in references for d in labels["dice"]):
             continue
         with Image.open(root/card["image"]) as frame:
-            matches = [_suggest(_appearance(frame, d), labels["set"], references.get(d["type"], {}))
+            matches = [_suggest(_appearance(frame, d), d.get("set",labels["set"]), references.get(d["type"], {}))
                        for d in labels["dice"]]
         # Two similar dice in a single photo cannot both be the same object.
         counts = Counter((m["set"], m["die_id"]) for m in matches if m)

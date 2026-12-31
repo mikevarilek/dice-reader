@@ -22,7 +22,7 @@ namespace Dice {
             return ++samples>=4 && now-since>=500;
         }
 
-        static bool Changed(Frame a,Frame b) {
+        internal static bool Changed(Frame a,Frame b) {
             // Local tiles catch a moving die even on a largely blank desk.
             int[] changed=new int[15*10];
             int total=0;

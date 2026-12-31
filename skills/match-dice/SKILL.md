@@ -15,7 +15,7 @@ Inspect the images. Group matching physical finishes together. Prefer two or thr
 
 Choose either source for `blender-dice/renderer/fit_photo.py`. Repeat the argument for multiple views of one finish.
 
-* `--capture FRAME_DIR 1` reads the first die in a human annotation with a body and scoring box. The number is one-based in entry order. Check the image and actual label. Ignore predictions.
+* `--capture FRAME_DIR 1` reads the first die in the current approved development review with a body and scoring box. The number is one-based in entry order. Check the image and actual label. Ignore predictions.
 * `--photo IMAGE TEXT X Y W H MX MY MW MH` takes the literal printed digits and two boxes in original pixels from top left. Box the body without shadow, then one printed numeral inside it. For a d4 select one apex inscription for font matching. Use a separate full apex group for training labels.
 
 ## Match the artwork
@@ -43,7 +43,7 @@ The fitter compares rotated ink silhouettes with installed fonts and estimates c
 
 ## Make and check a proof
 
-Choose the actual sides. For a full set omit `--sides 6 --proof-angle 9` and use `--all-types --trays 1`. The example uses CPU rendering and a procedural tray.
+Choose the actual sides. Use `--proof` for fixed-angle crops. For ordinary randomized trays omit `--proof` and inspect the flagged print failures. For a full set omit `--sides 6 --proof-angle 9` and use `--all-types --trays 1`. The example uses CPU rendering and a procedural tray.
 
 ~~~powershell
 $blender = 'C:/Program Files/Blender Foundation/Blender 5.0/blender.exe'
@@ -53,7 +53,7 @@ $base = '--background','--factory-startup','--python-exit-code','1','--python'
 python blender-dice/galleries/build_batch_gallery.py $batch
 python blender-dice/galleries/compare_finishes.py skills/match-dice/examples/amber.json dice-image-set/real-images/d6 $batch
 & $blender @base blender-dice/validation/audit_meshes.py -- --batch $batch --output "$batch/audit"
-python blender-dice/validation/audit_pixels.py $batch "$batch/audit" --rays --output "$batch/pixels.json"
+python blender-dice/validation/audit_pixels.py $batch "$batch/audit" --rays --proof --output "$batch/pixels.json"
 ~~~
 
 Use `compare_finishes.py` for a d6 guide only. Pass `--previous EARLIER_BATCH` for a three-way comparison. Open comparison.html and check each visible detail against the reference. The gallery links to local photos. Keep it private.

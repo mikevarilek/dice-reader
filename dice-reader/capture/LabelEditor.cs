@@ -13,14 +13,14 @@ namespace Dice {
             accent = Color.FromArgb(107,232,191), gold = Color.FromArgb(255,190,108),
             muted = Color.FromArgb(174,192,208);
         readonly PictureBox photo = new PictureBox(), zoom = new PictureBox();
-        readonly TextBox set = new TextBox(), lighting = new TextBox();
+        readonly TextBox dieSet = new TextBox(), set = new TextBox(), lighting = new TextBox();
         readonly Label heading, progress, hint, summary, message, type, number;
         readonly Button primary, noDie, add, details;
         readonly Panel fields;
         Point? drag;
         bool dirty, discard;
         internal LabelSession Session => data;
-        internal bool ActiveControlIsTextBox => set.Focused || lighting.Focused;
+        internal bool ActiveControlIsTextBox => set.Focused || lighting.Focused || dieSet.Focused;
 
         internal LabelEditor(LabelSession session, Size viewport, Action<bool> finish) {
             data = session;
@@ -87,14 +87,16 @@ namespace Dice {
             add=ButtonAt(panel,"Add a box     A",16,278,133,()=>Edit(data.NewBox));
             ButtonAt(panel,"Undo    Ctrl+Z",157,278,133,()=>Edit(data.Undo));
             TextAt(panel,"Tab    Change type       U    Unreadable\nDelete    Skip box          M    Mark area\nArrows    Move       Shift + arrows    Size\nHold Ctrl for one-pixel adjustments",16,322,279,104,14,muted);
-            details=ButtonAt(panel,"Set and lighting    Ctrl+D",16,436,274,ToggleDetails);
-            fields=new Panel {Bounds=new Rectangle(16,477,274,90),Visible=false};
+            details=ButtonAt(panel,"Set and lighting    Ctrl+D",16,419,274,ToggleDetails);
+            fields=new Panel {Bounds=new Rectangle(16,457,274,102),Visible=false};
             panel.Controls.Add(fields);
             TextAt(fields,"Set ID",0,0,77,34,14,muted);
-            TextAt(fields,"Lighting",0,38,77,34,14,muted);
-            set.SetBounds(78,5,194,26);lighting.SetBounds(78,43,194,26);
-            fields.Controls.AddRange(new Control[]{set,lighting});
+            TextAt(fields,"This die",0,32,77,34,14,muted);
+            TextAt(fields,"Lighting",0,64,77,34,14,muted);
+            set.SetBounds(78,5,194,26);dieSet.SetBounds(78,37,194,26);lighting.SetBounds(78,69,194,26);
+            fields.Controls.AddRange(new Control[]{set,dieSet,lighting});
             set.Text=data.Set;lighting.Text=data.Lighting;
+            dieSet.TextChanged+=(s,e)=>{if(dieSet.Text!=data.DieSet){dirty=true;data.DieSet=dieSet.Text;}};
             set.TextChanged+=(s,e)=>dirty=true;
             lighting.TextChanged+=(s,e)=>dirty=true;
             photo.Paint+=PaintBoxes;
@@ -149,6 +151,8 @@ namespace Dice {
         }
         void RefreshLabels() {
             bool chosen=!data.Body.IsEmpty;
+            dieSet.Enabled=chosen;
+            dieSet.Text=data.DieSet;
             int rejected=data.NoDieBoxes.Count();
             progress.Text=chosen?"Box "+(data.Items.Count+rejected+1)+" of "+data.Total:"Review";
             heading.Text=chosen?(data.EditingMark?"Adjust the scoring mark":
@@ -178,7 +182,8 @@ namespace Dice {
             if(key==(Keys.Control|Keys.D)) {ToggleDetails();return true;}
             if(ActiveControlIsTextBox) {
                 if(key==Keys.Escape || key==Keys.Enter || key==Keys.Tab) {
-                    if(set.Focused && key!=Keys.Escape)lighting.Focus();
+                    if(set.Focused && dieSet.Enabled && key!=Keys.Escape)dieSet.Focus();
+                    else if((set.Focused || dieSet.Focused) && key!=Keys.Escape)lighting.Focus();
                     else ToggleDetails();
                     return true;
                 }

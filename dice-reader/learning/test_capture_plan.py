@@ -1,10 +1,14 @@
 """Exercise collection and optional training priorities with generated data only."""
 import unittest
+import contextlib
+import io
+from copy import deepcopy
 import numpy as np
 
 import test_capture_loop as fixture
 from capture_loop import approve, export, refresh
-from capture_plan import failure_tags
+from capture_plan import failure_tags, plan
+from capture_policy import validate_sources
 from capture_trial import run
 from poly_data import Dice
 from prepare_captures import collect
@@ -63,6 +67,73 @@ class Plan(unittest.TestCase):
                   comparison_sessions=["another"],comparison_sets=["test"]))
         self.assertEqual(self.queue(),[])
 
+        active,skips=collect(self.data/"captures",["session-a"],[])
+        self.assertEqual(active,[])
+        self.assertEqual(skips["reserved"],3)
+
+    def test_damaged_records_require_explicit_override(self):
+        self.capture()
+        self.capture("second","r2",color="green")
+        self.capture("third","r3",color="red")
+        self.queue()
+        folder=self.data/"captures/session-a/frame"
+        for name in ("annotation.json","prediction.json","frame.png"):
+            file=folder/name
+            original=file.read_bytes()
+            file.write_bytes(b"{")
+            with self.assertRaisesRegex(ValueError,"skip-corrupt"):
+                refresh(self.data)
+            err=io.StringIO()
+            with contextlib.redirect_stderr(err):
+                rows=refresh(self.data,skip_corrupt=True)
+            self.assertEqual({r["frame"] for r in rows},{"second","third"})
+            self.assertIn("WARNING",err.getvalue())
+            self.assertEqual(file.read_bytes(),b"{")
+            file.write_bytes(original)
+        (self.data/"splits.json").write_text("{")
+        with self.assertRaises(ValueError):
+            refresh(self.data,skip_corrupt=True)
+
+    def test_mixed_set_revision_and_protection(self):
+        self.capture()
+        card,=self.queue()
+        labels=deepcopy(self.labels)
+        labels["no_die"]=[]
+        labels["dice"].append(dict(labels["dice"][0],set="indigo",box=[70,8,30,30],mark=[76,14,10,12]))
+        approve(self.data,[dict(id=card["id"],labels=labels)])
+        card,=refresh(self.data)
+        groups=read_json(self.data/"dice/index.json")
+        self.assertEqual(set(groups),{"approved/jade/d6/mint","approved/indigo/d6/mint"})
+        proof=dict(capture_sources=[dict(job=card["id"],revision=card["revision"])])
+        validate_sources(proof,self.data)
+        old=self.data/"review"/card["id"]/"approved.json"
+        before=old.read_bytes()
+        revised=dict(labels,lighting="dark")
+        approve(self.data,[dict(id=card["id"],revision=card["revision"],labels=revised)])
+        self.assertEqual(old.with_name("approved-"+card["revision"]+".json").read_bytes(),before)
+        with self.assertRaisesRegex(ValueError,"superseded"):
+            validate_sources(proof,self.data)
+        with self.assertRaisesRegex(ValueError,"changed"):
+            approve(self.data,[dict(id=card["id"],revision=card["revision"],labels=labels)])
+        save_json(self.data/"splits.json",dict(reserved_sessions=[],reserved_sets=["indigo"]))
+        self.assertEqual(refresh(self.data),[])
+        self.assertEqual(collect(self.data/"captures",["session-a"],[])[0],[])
+
+    def test_retry_succeeds_and_literal_ten_does_not_cover_zero(self):
+        self.data.mkdir()
+        (self.data/"review").mkdir()
+        records={}
+        for i in range(3):
+            p,a=sample(time=i,truth=[dict(die(),die_id="mint")],reads=[read(score=4 if i==0 else 3)])
+            records[i]=(None,p,None,None,dict(annotation=a))
+            report=plan(self.data,records)
+            if i==0:
+                self.assertIn("d6",report["gaps"])
+        self.assertFalse(any(r["priority"] for r in report["requests"]))
+        p,a=sample(truth=[dict(die(n=10,score=10),die_id="sea")])
+        report=plan(self.data,{1:(None,p,None,None,dict(annotation=a))})
+        self.assertEqual((report["recorded_scores"],report["trainable_scores"]),(1,0))
+
     def test_excluded_session(self):
         self.capture()
         self.queue()
@@ -82,6 +153,10 @@ class Plan(unittest.TestCase):
                            for i,r in enumerate(cards)])
         export(self.data,self.root/"packed")
         path = self.root/"packed/photos"
+        neg = Dice(path.parent/"no-die","negative",holdout="held")
+        self.assertEqual(neg.eligible.tolist(), [0,2])
+        neg.focus_errors(path.parent/"no-die")
+        self.assertEqual(neg.priority[1],0)
         d = Dice(path,"development",holdout="held")
         d.focus_errors(path)
         np.testing.assert_allclose(d.priority,[.5,0,.5])

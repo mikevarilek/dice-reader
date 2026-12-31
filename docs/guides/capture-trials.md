@@ -27,9 +27,9 @@ Reopen the launcher. A match on **either** a session or a set removes the roll f
 
 ## Collect examples that help
 
-1. Check pending rolls first. The plan counts approved scores across all six types, then lists missing scores for each physical die. A printed d10 zero scores 10. Deliberately placing a face up is useful for training. Keep those staged examples out of the comparison.
+1. Check pending rolls first. The plan counts approved scores across all six types, then lists missing scores for each physical die. A printed d10 zero scores 10. A literal 10 counts as recorded only. The plan offers missing scores alongside retries and retires a retry after up to two later correct reads. Deliberately placing a face up is useful for training. Keep those staged examples out of the comparison.
 2. Try the suggested angle and light. In review, record **overhead** or **oblique** and use **diffuse**, **side** or **dim** for comparable counts. Save clear trays too. If the reader counts a lookalike, box it as **No die**. A blank tray alone supplies no negative patch.
-3. Check any proposed physical ID. The tool compares a marked die to approved views of the same type using body color, texture and ink. For matching numbers it also compares the printed shape. It skips close ties and conflicting matches. Use the proposed ID only if you recognize the object. Changing a box, type or print invalidates that suggestion.
+3. Check any proposed physical ID. The tool compares a marked die to approved views of the same type using body color, texture and ink. Suggestions require matching printed numbers and similar glyph shapes. It skips close ties and conflicting matches. Use the proposed ID only if you recognize the object. Changing a box, type or print invalidates that suggestion.
 4. Approve and import the decisions. The **Die library** groups confirmed views. Use [match-dice](../../skills/match-dice/SKILL.md) to fit a finish, then [review the Blender proof](review-reproduction.md) with a second reviewer. Trial training uses the existing synthetic cache. New proof images stay separate.
 
 ## Run a local comparison
@@ -40,15 +40,23 @@ This developer workflow needs the [Capture build and checker](../../DEVELOPMENT.
 & ".\Review Dice.cmd" --trial first-pass
 ~~~
 
-The trial exports approved examples and checks the comparison split before training. It rejects overlapping session IDs, set IDs and duplicate training images in the comparison. It starts from the existing weights and runs 100 updates per changed model. Each batch holds 32 patches. **Shape** learns die types and print locations, **token** learns the printed value and **guard** checks whether a candidate resembles a die. Shape takes four real dice and four explicit background patches when available. Token takes four real dice. Guard takes four background patches. Synthetic data fills the other slots. Without positive examples the trial skips token. Without negative examples it skips guard.
+The trial exports approved examples and checks the comparison split before training. It rejects overlapping session IDs, set IDs and duplicate training images in the comparison. It checks every checkpoint array and re-exports the loaded weights in memory. The result must match the installed ONNX bytes before an update. It starts from the existing weights and runs 100 updates per changed model. Each batch holds 32 patches. **Shape** learns die types and print locations, **token** learns the printed value and **guard** checks whether a candidate resembles a die. Shape takes four real dice and four explicit background patches when available. Token takes four real dice. Guard takes four background patches. Synthetic data fills the other slots. Without positive examples the trial skips token. Without negative examples it skips guard.
 
-The sampler compares approved boxes with the saved guesses. It gives a wrong accepted read or accepted background a weight of 4, a missed die 3, a withheld read 2 and other patches 1. About half the positive slots keep the usual class balancing. The remaining positive slots and all background slots use the weights. Unreviewed predictions cannot create targets.
+The sampler compares approved boxes with the saved guesses. It gives a wrong accepted read or accepted background a weight of 4, a withheld read 2 and other patches 1. Positive slots keep the same class mix in both runs. Within each class the weighted sampler mixes equal and error-weighted probabilities equally. Explicit background boxes use the full weights. Misses stay on the capture plan. The detector itself does not train on cropped patches. Unreviewed predictions cannot create targets.
 
 For a control, run the same budget on the same approvals without the error weights.
 
 ~~~powershell
 python dice-reader/learning/capture_trial.py control --steps 100 --uniform
 ~~~
+
+For a stronger comparison, run both samplers from the same starting weights with three different seeds.
+
+~~~powershell
+python dice-reader/learning/capture_trial.py sampling --steps 100 --pairs 3
+~~~
+
+This runs six training trials. Each pair shares synthetic sampling, class slots and camera variation. The images selected within each class can differ. Open `dice-reader/out/evaluations/trials/sampling/index.html` for paired counts and individual comparisons. The same comparison rolls appear six times. Count them once when describing the size of the dataset.
 
 ## Read the results
 

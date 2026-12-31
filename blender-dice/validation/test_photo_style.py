@@ -15,6 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "renderer"))
 import face_finish
 import face_material
 import fit_photo
+from capture_policy import fingerprint,validate_sources
 import photo_style
 
 
@@ -32,8 +33,23 @@ class PhotoStyleTests(unittest.TestCase):
                           die_xywh=[0, 0, 100, 100], mark_xywh=[40, 30, 20, 40])])
 
     def fit(self, *args):
-        (self.root / "annotation.json").write_text(json.dumps(self.label))
-        with patch.object(sys, "argv", ["fit_photo.py", "--out", str(self.out), *map(str, args)]), \
+        if "--capture" in args:
+            folder=self.root/"captures/session/one"
+            folder.mkdir(parents=True,exist_ok=True)
+            (folder/"frame.png").write_bytes(self.frame.read_bytes())
+            (folder/"prediction.json").write_text(json.dumps(dict(session="session",roll_id="r",frame_id="one",
+                    synthetic=self.label["synthetic"],camera="fixture",time="/Date(123)/")))
+            (folder/"annotation.json").write_text(json.dumps(self.label))
+            (self.root/"splits.json").write_text('{"reserved_sessions":[],"reserved_sets":[]}')
+            job=fingerprint(folder)[:20]
+            approval=self.root/"review"/job
+            approval.mkdir(parents=True,exist_ok=True)
+            d=self.label["dice"][0]
+            labels=dict(set="amber",dice=[dict(type=d["dice_type"],die_id="a",text=d["text"],
+                        box=d["die_xywh"],mark=d["mark_xywh"])])
+            (approval/"approved.json").write_text(json.dumps(dict(id=job,labels=labels,annotation=dict(human_approved=True))))
+            args=("--capture",folder,*args[2:])
+        with patch.object(fit_photo,"DATA",self.root), patch.object(sys, "argv", ["fit_photo.py", "--out", str(self.out), *map(str, args)]), \
                 contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
             fit_photo.main()
 
@@ -84,7 +100,7 @@ class PhotoStyleTests(unittest.TestCase):
         for synthetic in [True, False]:
             self.label["synthetic"] = synthetic
             self.label["dice"][0]["dice_type"] = "d6" if synthetic else "d4"
-            with self.assertRaises(SystemExit):
+            with self.assertRaises(ValueError):
                 self.fit("--capture", self.root, 1)
             self.assertFalse(self.out.exists())
 
@@ -104,6 +120,11 @@ class PhotoStyleTests(unittest.TestCase):
             self.fit("--capture", self.root, 1, *options)
         self.out = self.root / "from-boxes.json"
         self.fit("--photo", self.frame, 1, 0, 0, 100, 100, 40, 30, 20, 40, *options)
+        validate_sources(style,self.root)
+        (self.root/"splits.json").write_text('{"reserved_sessions":[],"reserved_sets":["amber"]}')
+        with self.assertRaisesRegex(ValueError,"reserved"):
+            validate_sources(style,self.root)
+        self.assertEqual(style.pop("capture_sources")[0]["die_id"],"a")
         self.assertEqual(style, photo_style.load_style(self.out))
         for invalid in [dict(font="../arial.ttf"), dict(depth=.9), dict(primary="red"), dict(pattern="fake"), dict(outline=.25)]:
             with self.assertRaises(ValueError):

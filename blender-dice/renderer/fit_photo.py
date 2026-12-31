@@ -1,11 +1,62 @@
 """Estimate a Blender finish from human-selected body and numeral regions."""
 import argparse
+import sys
 import json
 from pathlib import Path
 
 import numpy as np
 from PIL import Image, ImageFont, ImageOps
 from photo_style import LIMITS, PATTERNS, load_style
+
+sys.path.insert(0,str(Path(__file__).resolve().parents[2]/"dice-reader/learning"))
+from capture_policy import DATA, active_references, read
+
+
+def approved_source(path,number=None,text=None,body=None,mark=None,root=DATA):
+    """Always measure original pixels. Library crops supply coordinates only."""
+    path=path.resolve()
+    if number is None and not path.is_relative_to(root):
+        if "captures" in path.parts or "local-data" in path.parts:
+            raise ValueError("Import and approve camera snapshots in this checkout first")
+        return (path,body,mark,text),None
+    view=None
+    if number is None:
+        index=read(root/"dice/index.json")
+        view=next((v for k,views in index.items() if k.startswith("approved/") for v in views
+                   if (root/v["image"]).resolve()==path),None)
+        if view is None:
+            raise ValueError("Select an approved library crop or use --capture")
+        number=view["position"]
+    for folder,job,record,revision in active_references(root):
+        if view is None:
+            if folder.resolve()!=path:
+                continue
+        elif view["job"]!=job or view.get("revision")!=revision:
+            continue
+        labels=record["labels"]
+        if not 1<=number<=len(labels["dice"]) or not record["annotation"]["human_approved"]:
+            raise ValueError("Choose an approved die by its one-based position")
+        d=labels["dice"][number-1]
+        if not d["mark"] or d["text"] is None:
+            raise ValueError("Choose a readable mark")
+        target=d["mark"]
+        if view:
+            if text!=d["text"] or body!=view["box"]:
+                raise ValueError("Crop differs from the approved view")
+            x,y,w,h=d["box"]
+            target=[mark[0]+x-body[0],mark[1]+y-body[1],*mark[2:]]
+            if target!=d["mark"] and d["type"]!="d4":
+                raise ValueError("Print box differs from the approved view")
+            mx,my,mw,mh=target
+            if not (x<=mx and y<=my and mx+mw<=x+w and my+mh<=y+h):
+                raise ValueError("Print outside approved body")
+        if d["type"]=="d4" and target==d["mark"]:
+            raise ValueError("Box a single apex print using --photo on the approved crop")
+        source=dict(job=job,revision=revision,position=number,set=d.get("set",labels["set"]),
+                    die_id=d["die_id"],type=d["type"])
+        return (folder/"frame.png",d["box"],target,d["text"]),source
+    raise ValueError("Missing, stale, unapproved or reserved camera reference")
+
 
 FONTS = ("arialbd.ttf","arial.ttf","ARLRDBD.TTF","tahomabd.ttf","segoeuib.ttf",
          "calibrib.ttf","georgiab.ttf","timesbd.ttf","GOTHIC.TTF","trebucbd.ttf","consolab.ttf")
@@ -96,19 +147,20 @@ def main():
         parser.add_argument("--"+key.replace("_","-"),dest=key,type=float)
     args=parser.parse_args()
     rows=[]
+    sources=[]
     for folder,number in args.capture:
-        folder=Path(folder)
-        a=json.loads((folder/"annotation.json").read_text(encoding="utf-8-sig"))
-        if a["synthetic"] or not 1<=int(number)<=len(a["dice"]):
-            parser.error("Select a real die by its one-based annotation number")
-        d=a["dice"][int(number)-1]
-        if not d["readable"] or not d["mark_xywh"] or d["dice_type"]=="d4":
-            parser.error("Use --photo with one readable numeral box for this die")
-        rows.append((folder/"frame.png",d["die_xywh"],d["mark_xywh"],d["text"]))
+        row,source=approved_source(Path(folder),int(number),root=DATA)
+        rows.append(row)
+        sources.append(source)
     for file,text,*boxes in args.photo:
         if not text.isdigit() or not 0<=int(text)<=20:
             parser.error("Supply the printed numeral from 0 to 20")
-        rows.append((Path(file),list(map(int,boxes[:4])),list(map(int,boxes[4:])),text))
+        row,source=approved_source(Path(file),None,text,list(map(int,boxes[:4])),list(map(int,boxes[4:])))
+        rows.append(row)
+        if source:
+            sources.append(source)
+    if sources and (len(sources)!=len(rows) or len({(s["set"],s["die_id"],s["type"]) for s in sources})>1):
+        parser.error("Fit one approved physical die per profile")
     if not rows:
         parser.error("Provide --photo or --capture")
     sample = args.ink_sample or args.pigment
@@ -133,7 +185,11 @@ def main():
         style["outline"] = args.outline
     if bool(args.face_guide) != bool(args.photo_root):
         parser.error("Use --face-guide and --photo-root together")
+    if sources:
+        style["capture_sources"]=sources
     if args.face_guide:
+        if args.photo_root.resolve().is_relative_to(DATA):
+            parser.error("Use approved library views for camera references")
         from face_finish import fit_faces
         style["cube_detail"] = fit_faces(args.face_guide, args.photo_root, style)
     args.out.parent.mkdir(parents=True,exist_ok=True)

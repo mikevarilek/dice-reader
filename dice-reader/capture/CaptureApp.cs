@@ -21,16 +21,36 @@ namespace Dice {
             return null;
         }
 
+        static void PublishPrediction(string path,string json) {
+            string tmp=path+".tmp";
+            File.WriteAllText(tmp,json);
+            File.Move(tmp,path);
+        }
+
         internal void ConfigureStorage() { captureRoot=CheckoutCaptures(Root); }
     }
 
     static class CaptureApp {
+        static int ReadAutomatic(string[] args) {
+            if(args.Length!=3)return 1;
+            var image=Frame.Load(args[1]);
+            using(var reader=new PolyReader(AppDomain.CurrentDomain.BaseDirectory)) {
+                var roll=AutomaticReader.Single(image,null,reader.Predict);
+                var result=new {total=roll.Total,dice=roll.Dice.Select(d=>new {
+                    dice_type=d.Accepted?"d"+d.Sides:null,value=d.Accepted?(int?)d.Guess:null})};
+                using(var file=new StreamWriter(new FileStream(args[2],FileMode.CreateNew,FileAccess.Write)))
+                    file.Write(new System.Web.Script.Serialization.JavaScriptSerializer().Serialize(result));
+                return roll.Total.HasValue?0:2;
+            }
+        }
+
         [STAThread]
         static int Main(string[] args) {
             if(args.Length>0 && args[0]=="--read")return Program.Main(args);
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
             try {
+                if(args.Length>0 && args[0]=="--auto-read")return ReadAutomatic(args);
                 using(var form=new ReaderForm(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"marks.onnx"))) {
                     form.ConfigureStorage();
                     bool preview=args.Length==2 && args[0]=="--preview";
@@ -48,6 +68,7 @@ namespace Dice {
                 }
                 return 0;
             } catch(Exception ex) {
+                if(args.Length>0 && args[0]=="--auto-read")return 1;
                 if(args.Length==2 && args[0]=="--preview")File.WriteAllText(args[1]+".log",ex.ToString());
                 else MessageBox.Show(ex.Message,"Dice Reader");
                 return 1;

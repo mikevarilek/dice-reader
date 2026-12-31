@@ -148,9 +148,7 @@ class Model:
             layer.update(lr,step)
         return hits.mean()
 
-    def export(self, prefix, inputs):
-        prefix=Path(prefix)
-        prefix.parent.mkdir(parents=True,exist_ok=True)
+    def onnx_bytes(self):
         ops, tensors=[],[]
         source="images"
         depth=self.depth
@@ -170,7 +168,12 @@ class Model:
                +field(11,info("images",[self.batch,self.depth,self.side,self.side]))
                +field(12,info("outputs",[self.batch,depth,1,1])))
         model=field(1,7)+field(2,"DiceReader")+field(7,graph)+field(8,field(2,11))
-        prefix.with_suffix(".onnx").write_bytes(model)
+        return model
+
+    def export(self, prefix, inputs):
+        prefix=Path(prefix)
+        prefix.parent.mkdir(parents=True,exist_ok=True)
+        prefix.with_suffix(".onnx").write_bytes(self.onnx_bytes())
         test=inputs[:self.batch]
         if len(test)!=self.batch:
             raise ValueError("Need a full evaluation batch")
@@ -181,16 +184,22 @@ class Model:
         if not np.isfinite(expected).all():
             raise ValueError("Unstable training")
 
+    def state(self):
+        return {f"l{i}_{name}":getattr(layer,name) for i,layer in enumerate(self.layers)
+                for name in ("w","b","scale","mean","var") if hasattr(layer,name)}
+
     def save(self,path):
-        np.savez(path,**{f"l{i}_{name}":getattr(layer,name)
-                  for i,layer in enumerate(self.layers)
-                  for name in ("w","b","scale","mean","var") if hasattr(layer,name)})
+        np.savez(path,**self.state())
 
     def load(self,path):
+        expected=self.state()
         with np.load(path,allow_pickle=False) as data:
-            for name in data.files:
-                i,attr=name.split("_")
-                dest=getattr(self.layers[int(i[1:])],attr)
-                if dest.shape!=data[name].shape:
-                    raise ValueError(f"{name} incompatible with architecture")
-                dest[:]=data[name]
+            if set(data.files)!=set(expected) or len(data.files)!=len(expected):
+                raise ValueError(f"Incomplete or unexpected checkpoint arrays in {path}")
+            values={name:data[name] for name in expected}
+        for name,dest in expected.items():
+            v=values[name]
+            if v.dtype!=dest.dtype or v.shape!=dest.shape or not np.isfinite(v).all():
+                raise ValueError(f"{name} incompatible with architecture or nonfinite")
+        for name,dest in expected.items():
+            dest[:]=values[name]

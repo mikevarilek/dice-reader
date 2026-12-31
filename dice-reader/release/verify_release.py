@@ -68,7 +68,7 @@ def pack(path,app=APP):
             z.write(app/name,"DiceReader/"+name)
 
 
-def check(path,app=APP):
+def check(path,app=APP,*,capture=False):
     with TemporaryDirectory(dir=OUT,prefix="verify with spaces ") as work:
         tmp=Path(work)
         with ZipFile(path) as z:
@@ -111,6 +111,15 @@ def check(path,app=APP):
                             for d in r["dice"]),"Unconfirmed label disclosed")
                 require(any(d["dice_type"]=="d10" and d["value"]==10 and d["text"]=="0"
                             for d in r["dice"]),"Lost printed d10 zero")
+        if capture:
+            auto=tmp/"automatic.json"
+            run(0,"--auto-read",roll,auto)
+            result=json.loads(auto.read_bytes())
+            require(result["total"]==40 and len(result["dice"])==6 and
+                    {d["dice_type"]:d["value"] for d in result["dice"]}==expected,"Automatic count changed")
+            blank=tmp/"automatic-empty.json"
+            run(2,"--auto-read",empty,blank)
+            require(json.loads(blank.read_bytes())==dict(total=None,dice=[]),"Empty tray produced dice")
         # Damage only the disposable copy. Partial extractions should fail
         # rather than switch to weaker models without telling the user.
         (folder/"arms.onnx").unlink()
@@ -119,6 +128,16 @@ def check(path,app=APP):
         require("arms.onnx" in detail and "incomplete" in detail,"Missing model diagnosis")
         run(1,"--read",empty,roll,6,tmp/"missing.json")
         require(not (tmp/"missing.json").exists(),"Missing model produced a result")
+        if capture:
+            for model in folder.glob("*.onnx"):
+                if model.name!="marks.onnx":
+                    model.unlink()
+            run(1,"--preview",tmp/"all-missing.png")
+            require("incomplete" in (tmp/"all-missing.png.log").read_text(encoding="utf-8-sig"),
+                    "No diagnosis when the mixed models are missing")
+            run(1,"--auto-read",roll,tmp/"all-missing.json")
+            require(not (tmp/"all-missing.json").exists(),"Incomplete package accepted")
+            print("Automatic count, empty tray and all mixed files missing passed")
         print("Startup, all six types, d10 zero, uncertain mark, empty tray, count, overwrite and missing model checks passed")
     print(path.name,path.stat().st_size,"bytes",sha256(path.read_bytes()).hexdigest())
 

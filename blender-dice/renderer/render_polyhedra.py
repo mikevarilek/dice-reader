@@ -591,9 +591,11 @@ def label(posed, project, mask, code):
             scoring.append(ink)
         marks.append(desc)
     require(len(scoring)==(3 if spec.sides==4 else 1),"Scoring face turned away from camera")
-    require(sum(m.get("visible_ink_pixels",0)>3 for m in marks)>=(2 if spec.sides==4 else 1),
+    visible_count=sum(m.get("visible_ink_pixels",0)>3 for m in marks)
+    require(visible_count>=(2 if spec.sides==4 else 1),
             "Insufficient visible scoring marks")
     return dict(dice_type=f"d{spec.sides}", style=asset.style, value=posed.value,
+                partial_scoring_ink=visible_count<len(scoring),
                 font=asset.font, variant=asset.variant, layout=asset.layout,
                 text=next(m["text"] for m in marks if m["scoring"]),
                 die_xywh=base.box(shell), silhouette=screen_hull(shell),
@@ -888,7 +890,11 @@ if __name__=="__main__":
         from photo_style import load_style
         if args.styles or args.split=="test":
             parser.error("A photo-derived finish has its own style and belongs in train or dev.")
-        calibration.register_photo(load_style(args.photo_style))
+        sys.path.insert(0,str(HERE.parents[1]/"dice-reader/learning"))
+        from capture_policy import validate_sources
+        style=load_style(args.photo_style)
+        validate_sources(style)
+        calibration.register_photo(style)
         args.calibrated=True
         args.styles="photo"
     if min(args.poses,args.trays)<0 or args.poses+args.trays<1 or args.samples<1:

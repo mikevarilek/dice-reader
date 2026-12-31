@@ -8,11 +8,26 @@ Choose **Capture plan** to see missing faces and errors. The [trial guide](captu
 
 1. Open [Review Dice.cmd](../../Review%20Dice.cmd) from the project folder. It rebuilds the private page and opens it in your browser. If you want drafts, ask Codex **“Review my new dice captures with agents.”** Reopen the page when that review finishes. Opening the page runs local image checks only.
 2. Check the full photo, including places without a box. Select a crop to zoom. Check green die outlines, yellow scoring marks and red rejected regions. Use **Add a box** for a miss. Remove an uncertain background box or redraw it if it includes a real die. Mark a real die with an unreadable number as unreadable. Confirm an empty photo explicitly.
-3. Enter a set ID and a different physical ID for each die. Reuse the same IDs for later views of the same object. For empty photos, enter a tray ID. Use lowercase letters, digits, hyphens or underscores. Left and right describe one photo only. When the page suggests a match to an approved die, verify it before using its ID. Record the light and viewing angle if known. If identical dice cannot be distinguished, collect separate single-die views or hold the roll.
+3. Enter a default set or tray ID. For mixed sets, fill in **Set for this die** on each exception. Give each physical die within a set a unique ID. Reuse the same IDs for later views of the same object. For empty photos, enter a tray ID. Use lowercase letters, digits, hyphens or underscores. Left and right describe one photo only. When the page suggests a match to an approved die, verify it before using its ID. Record the light and viewing angle if known. If identical dice cannot be distinguished, collect separate single-die views or hold the roll.
 4. Choose **Approve for development** for each complete roll. **Hold** leaves it out. Select **Download decisions** before closing. Drag the downloaded JSON file onto **Review Dice.cmd**. The refreshed page shows imported rolls as **Approved**. The download contains labels and identifiers. Keep it private.
 5. Open **Die library** on the page. Approved views are grouped by set, type and physical die ID. Different prints of the same die help the [match-dice skill](../../skills/match-dice/SKILL.md) fit lettering, bevels, colors and surface patterns.
 
+To correct an approved roll, choose **Revise approval**, make the change and approve it again. Import the new file as usual. A revision must match the previous approval. The old JSON stays beside the current approval under its content hash. Refresh the library and refit any affected styles. Unsaved edits and holds stay in this browser tab. The page warns before closing, including after you download a different subset.
+
 **Before collecting test data**, reserve whole physical sets and camera sessions. The first refresh creates `local-data/splits.json` with empty lists. Put the full session folder names in `reserved_sessions` and the physical set IDs in `reserved_sets`. Reserve a session when raw labels lack set IDs. Use separate sessions for test sets. Refresh after changes. The queue, active references and assisted export omit reserved records. Earlier exports, cached crops and models remain on disk. Excluding a set later cannot restore its independence if it already influenced training or design.
+
+## Damaged records
+
+The default operation stops and identifies a damaged camera record. Preserve the originals and restore a known good copy if available. To continue with healthy records only, put `--skip-corrupt` first in the launcher command.
+
+~~~powershell
+& ".\Review Dice.cmd" --skip-corrupt --refresh
+& ".\Review Dice.cmd" --skip-corrupt --export healthy-v1
+~~~
+
+Run the first command without `--refresh` to open the page too. The Python review, preparation, audit, comparison and trial commands also accept `--skip-corrupt`. Read the warnings and exclusions before using the results. If the original roll ID cannot be recovered, treat surviving views as development material. A bypass does not repair files. A broken split policy, training overlap or invalid model still stops the operation.
+
+The review queue and camera patch builders check the whole collection for protected sessions, set IDs on individual dice, earlier views and duplicate files. If one die belongs to a comparison or reserved set, the entire roll stays out of training. New camera profiles and camera-derived caches carry source information. Recreate older exports that lack it before relying on these checks. An independent file copied outside the camera library cannot be traced automatically.
 
 ## What the reader keeps
 
@@ -69,4 +84,4 @@ python dice-reader/learning/capture_loop.py export dice-v1
 
 **Export** writes `dice-reader/out/cache/dice-v1/`. Use `photos/` with `--photos` for shape and numeral training. Use `no-die/` with `--extra-negative` for shape training only. Each directory exists only when there are eligible regions. The manifest `assisted.json` records the source rolls and decisions. Unreadable dice, literal d10 tens and empty frames without explicit regions supply no training patches. Numbered d10 zero scores 10. An exact duplicate image under different approved rolls blocks export.
 
-Keep the physical sets in both exports and any matching renders out of test folds. Photo holdouts in the trainer do not filter negative patches. Use the [training guide](train-reader.md) for experiments. Keep a separate checkpoint, evaluate both versions on the same withheld rolls, and inspect false detections and missed dice before replacing weights. The launcher never installs a model.
+Keep the physical sets in both exports and any matching renders out of test folds. The trainer applies a named holdout to both positive and negative camera patches. Reserve the complete physical sets and sessions before export. Use the [training guide](train-reader.md) for experiments. Keep a separate checkpoint, evaluate both versions on the same withheld rolls, and inspect false detections and missed dice before replacing weights. The launcher never installs a model.

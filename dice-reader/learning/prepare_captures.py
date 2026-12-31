@@ -13,7 +13,8 @@ from pathlib import Path
 from PIL import Image
 
 from pack_regions import store
-from review_jobs import policy
+from capture_policy import eligible, identifiers, fingerprint, DATA
+from review_jobs import policy, validate_input
 from review_captures import CAPTURE_ROOT, check, read_json, region
 
 
@@ -26,25 +27,33 @@ def overlaps_die(box, dice):
     return False
 
 
-def collect(root,sessions,held_sets,*,no_die=False):
+def collect(root,sessions,held_sets,*,no_die=False,skip_corrupt=False):
     # Select by existing directory name. Never interpret a session ID as a path.
     allowed=set(sessions)
     held={s.strip().casefold() for s in held_sets}
-    if root.name=="captures" and (root.parent/"splits.json").is_file():
-        reserved,sets=policy(root.parent)
+    root=root.resolve()
+    permitted=None
+    skipped=Counter()
+    if root.name=="captures":
+        reserved,sets=(policy(root.parent) if (root.parent/"splits.json").exists() or (root.parent/"review").exists()
+                       else (set(),set()))
         if reserved & {item.casefold() for item in allowed}:
             raise ValueError("Reserved session selected for training")
         held.update(sets)
+        active,errors=eligible(root.parent,reserved,held,skip_corrupt=skip_corrupt,validate=validate_input)
+        permitted={folder for folder,_,_ in active}
+        skipped.update(errors)
     directories=sorted(d for d in root.iterdir() if d.is_dir() and d.name in allowed)
     missing=allowed-{d.name for d in directories}
     if not allowed or missing:
         raise ValueError(f"Select existing training sessions. Missing {sorted(missing)}")
-    skipped=Counter()
     candidates=[]
     for directory in directories:
         reviews=[]
         latest={}
         for path in sorted(directory.glob("*/prediction.json")):
+            if permitted is not None and path.parent not in permitted:
+                continue
             label=path.with_name("annotation.json")
             if not label.is_file():
                 skipped["no annotation"]+=1
@@ -99,10 +108,13 @@ def collect(root,sessions,held_sets,*,no_die=False):
                     elif d["dice_type"]=="d10" and d["text"]=="10":
                         skipped["unsupported printed ten"]+=1
                     else:
-                        dice.append(dict(d,style=group))
+                        dice.append(dict(d,style=(d.get("set") or group).strip().casefold()))
             if dice:
-                candidates.append(dict(file=image,roll_id=p["session"]+"/"+p["roll_id"],
-                                       frame_id=p["frame_id"],rig=p["session"],dice=dice))
+                row=dict(file=image,roll_id=p["session"]+"/"+p["roll_id"],
+                         frame_id=p["frame_id"],rig=p["session"],dice=dice,sets=sorted(identifiers(a)))
+                if root==DATA/"captures":
+                    row["raw_source"]=fingerprint(path.parent)
+                candidates.append(row)
     # One image per roll. Prefer more complete annotations, never better predictions.
     rows=[]
     used=set()
@@ -130,7 +142,7 @@ def write(out,rows):
     store(out,rows,"negative" if no_die else "real")
     # Frame IDs allow auditing exactly which view supplied a training patch.
     manifest=[dict(roll_id=r["roll_id"],frame_id=r["frame_id"],set=r["dice"][0]["style"],
-                   types=[d.get("dice_type","no die") for d in r["dice"]]) for r in rows]
+                   sets=sorted({d["style"] for d in r["dice"]}),types=[d.get("dice_type","no die") for d in r["dice"]]) for r in rows]
     if no_die:
         for entry,row in zip(manifest,rows):
             entry["no_die_boxes"]=[dict(box_xywh=d["die_xywh"],suggested=d["suggested"]) for d in row["dice"]]
@@ -145,8 +157,12 @@ if __name__=="__main__":
     parser.add_argument("--exclude-set",action="append",default=[])
     parser.add_argument("--out",type=Path,help="New output folder, omit to inspect only")
     parser.add_argument("--no-die",action="store_true",help="Prepare only explicitly reviewed no-die boxes for shape training")
+    parser.add_argument("--skip-corrupt",action="store_true",help="Exclude damaged camera records and warn")
     args=parser.parse_args()
-    rows,excluded=collect(args.root,args.train_session,args.exclude_set,no_die=args.no_die)
+    try:
+        rows,excluded=collect(args.root,args.train_session,args.exclude_set,no_die=args.no_die,skip_corrupt=args.skip_corrupt)
+    except (OSError,ValueError,KeyError,TypeError) as exc:
+        parser.error(str(exc))
     print(len(rows),"training frames")
     print("Eligible",dict(Counter((d["style"],d.get("dice_type","no die")) for r in rows for d in r["dice"])))
     print("Excluded frames or annotations",dict(excluded))

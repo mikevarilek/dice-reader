@@ -1,6 +1,10 @@
 """Check the training plans without loading local photos or models."""
 import json
 from pathlib import Path
+from tempfile import TemporaryDirectory
+import numpy as np
+from dice_network import Model
+from poly_data import Dice
 import unittest
 
 from run_baseline_pipeline import stages
@@ -8,6 +12,38 @@ from run_training import commands
 
 
 class TrainingPlans(unittest.TestCase):
+    def test_loaded_weights_must_be_complete(self):
+        model=Model("token",np.random.default_rng(1))
+        with TemporaryDirectory() as temp:
+            path=Path(temp)/"m.npz"
+            model.save(path)
+            other=Model("token",np.random.default_rng(2))
+            self.assertNotEqual(model.onnx_bytes(),other.onnx_bytes())
+            other.load(path)
+            self.assertEqual(model.onnx_bytes(),other.onnx_bytes())
+            params=model.state()
+            params.pop("l0_w")
+            np.savez(path,**params)
+            with self.assertRaisesRegex(ValueError,"Incomplete"):
+                other.load(path)
+
+    def test_weighted_and_control_share_class_mix_and_augments(self):
+        data=Dice.__new__(Dice)
+        data.robust=False
+        data.groups=[np.arange(0,3),np.arange(3,6)]
+        data.token_groups=data.groups
+        for token in [True,False]:
+            samples=[]
+            for weights in (None,np.array([1,1,4,4,1,1])):
+                data.priority=weights
+                rng=np.random.default_rng(17)
+                indices=data.sample(rng,4096,token,np.random.default_rng(75))
+                samples.append((indices,rng.normal(size=48)))
+            (a,first),(b,second)=samples
+            np.testing.assert_array_equal(first,second)
+            np.testing.assert_array_equal(a//3,b//3)
+            self.assertGreater((b==2).sum(),(a==2).sum())
+
     def test_production_dependencies(self):
         built = set()
         for name, command in commands().items():

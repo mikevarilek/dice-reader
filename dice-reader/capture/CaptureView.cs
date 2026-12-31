@@ -11,6 +11,34 @@ namespace Dice {
         readonly AutomaticReader automatic = new AutomaticReader();
         StillCapture waiting;
         LabelSession lastLabels;
+        Frame advancedAnchor;
+        Size advancedSize;
+        internal string CaptureRollId => rollId;
+
+        internal void ResetCaptureRoll() {
+            rollId=Guid.NewGuid().ToString("N");
+            advancedAnchor=null;
+            lastLabels=null;
+            human=original=null;
+        }
+
+        // Track throws even when More tools has no empty tray for recognition.
+        internal void ObserveAdvanced(Frame image) {
+            if(compact)return;
+            var thumb=image.Sample(image.Full,240,160);
+            if(advancedAnchor!=null && (advancedSize!=image.Full.Size || StillCapture.Changed(advancedAnchor,thumb)))
+                ResetCaptureRoll();
+            if(advancedAnchor==null) {
+                advancedAnchor=thumb;
+                advancedSize=image.Full.Size;
+            }
+        }
+
+        void NextCaptureRoll() {
+            if(!compact) { ResetCaptureRoll(); NewRoll(); return; }
+            if(camera!=null)BeginAutomatic();
+            else { ResetCaptureRoll(); ShowInput(null,"OFFLINE"); ClearResult("Open a photo or start the camera"); }
+        }
         Roll human, original;
         int lastType=6;
         bool compact;
@@ -35,11 +63,13 @@ namespace Dice {
             TextAt(simple,"Press Space, then let the camera settle. Check each die with Tab, the number keys and Enter.",16,249,274,86,15,Gray);
             ActionAt(simple,"Open photo",16,365,132,OpenCapturePhoto);
             ActionAt(simple,"Roll lab",156,365,134,OpenRollLab);
+            ActionAt(simple,"New roll      Ctrl+R",16,404,274,NextCaptureRoll).Height=34;
             options=ActionAt(this,"More tools",ClientSize.Width-162,15,140,()=>Toggle(!compact));
             options.Anchor=AnchorStyles.Right|AnchorStyles.Top;
 
             void Toggle(bool basic) {
                 compact=basic;
+                advancedAnchor=null;
                 captureTimer.Stop();
                 timer.Stop();
                 RestoreMachine();
@@ -64,6 +94,7 @@ namespace Dice {
                 } else {
                     ShowInspector();
                     if(camera!=null && !locked && !paused) {
+                        ResetCaptureRoll();
                         burst.Reset();
                         ClearResult(empty==null?"Set a reference or return to automatic mode":"Waiting for a still roll");
                         fresh=clock.ElapsedMilliseconds;
@@ -152,7 +183,8 @@ namespace Dice {
             if(!sidebar.Enabled || devices.DroppedDown || mode.DroppedDown || kind.DroppedDown)
                 return base.ProcessCmdKey(ref msg,key);
             Action act=null;
-            if(key==Keys.Space)act=RequestCapture;
+            if(key==(Keys.Control|Keys.R))act=NextCaptureRoll;
+            else if(key==Keys.Space)act=RequestCapture;
             else if(compact && key==Keys.C)act=()=>start.PerformClick();
             else if(compact && key==Keys.O)act=OpenCapturePhoto;
             if(act==null)return base.ProcessCmdKey(ref msg,key);
@@ -260,6 +292,7 @@ namespace Dice {
                 return;
             }
             var frame=CameraView(raw);
+            ObserveAdvanced(frame);
             ShowInput(frame,(compact?"AUTO":"LIVE")+"    /    "+frame.W+" x "+frame.H);
             if(compact) {
                 automatic.Observe(frame,now,Predict,timeUp);
@@ -332,6 +365,7 @@ namespace Dice {
                 setName=record.Set;lighting=record.Lighting;lastType=record.Sides;
                 RestoreMachine();
                 lastLabels=record;
+                if(!compact)ObserveAdvanced(record.Image);
                 if(compact && automatic.RollId==rollId)
                     automatic.HoldReview(record.Image,record.Items.Select(d=>d.Box()).Concat(record.NoDieBoxes).ToArray());
             }

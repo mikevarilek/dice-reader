@@ -5,6 +5,7 @@ from functools import lru_cache
 
 import numpy as np
 from PIL import Image, ImageFont
+from capture_policy import validate_sources
 
 SIDES=(4,6,8,10,12,20)
 REJECT=21
@@ -42,6 +43,8 @@ def pack(folder, out, expected, exclude=()):
     out=Path(out)
     if not (folder/"settings.json").is_file():
         raise ValueError("Incomplete render batch")
+    profile=json.loads((folder/"settings.json").read_text(encoding="utf8")).get("photo_style",{})
+    validate_sources(profile)
     if (out/"index.json").exists():
         raise FileExistsError("Use a fresh output directory")
     out.mkdir(exist_ok=True,parents=True)
@@ -62,13 +65,15 @@ def pack(folder, out, expected, exclude=()):
     rgb.flush()
     np.save(out/"targets.npy",np.array(marks,'f'))
     (out/"index.json").write_text(json.dumps(dict(split=expected,folder=str(folder.resolve()),
+        **({"capture_sources":profile["capture_sources"]} if "capture_sources" in profile else {}),
         styles=sorted(set(d["style"] for d in rows)),rigs=sorted(set(d["rig"] for d in rows)),
         rolls=[d["roll_id"] for d in rows])))
     print("Packed",folder,expected,len(rows),rgb.shape,flush=True)
 
 
-def load(folder, split):
+def load(folder, split,skip_corrupt=False):
     index=json.loads((folder/"index.json").read_text())
+    validate_sources(index,skip_corrupt=skip_corrupt)
     if index["split"]!=split:
         raise ValueError(f"Expected {split}, got {index['split']} in {folder}")
     rgb=np.load(folder/"rgb.npy",mmap_mode="r",allow_pickle=False)
@@ -90,12 +95,15 @@ def get_pixels(images,ids,x,y):
     h,w=images.shape[1:3]
     x=(x-.5).clip(0,w-1.001)
     y=(y-.5).clip(0,h-1.001)
-    xx=x.astype(np.int32)
-    yy=y.astype(np.int32)
+    # Flattened pixel addresses can exceed 2**31 even when every image ID fits.
+    image_ids=ids.astype(np.int64,copy=False)[:,None]
+    xx=x.astype(np.int64)
+    yy=y.astype(np.int64)
     a=(x-xx).astype('f')[:,:,None]
     b=(y-yy).astype('f')[:,:,None]
     rgb=images.reshape(-1,images.shape[-1])
-    pos=(ids.astype(np.int32)[:,None]*h+yy)*w+xx
+    pos=(image_ids*h+yy)*w+xx
+    del xx,yy  # Release both wide coordinate grids before gathering RGB values.
     top=rgb.take(pos,axis=0).astype('f')*(1-a) + rgb.take(pos+1,axis=0)*a
     bottom=rgb.take(pos+w,axis=0).astype('f')*(1-a) + rgb.take(pos+(w+1),axis=0)*a
     return top*(1-b)+bottom*b
@@ -149,22 +157,26 @@ def warp(n,cx,cy,span,angle,aspect=1):
 
 
 class Dice:
-    def __init__(self,folder,split,robust=False,holdout=None):
-        self.images,self.y=load(folder,split)
+    def __init__(self,folder,split,robust=False,holdout=None,skip_corrupt=False):
+        self.images,self.y=load(folder,split,skip_corrupt)
         self.priority=None
         self.robust=robust
         self.wide=False
         self.interior=False
         self.context=False
         keep=np.ones(len(self.y),bool)
-        if split=="development":
+        if split=="development" or (split=="negative" and holdout):
             index=json.loads((folder/"index.json").read_text())
-            if index["source"]!="real" or not holdout:
+            if split=="development" and (index["source"]!="real" or not holdout):
                 raise ValueError("Photo adaptation requires a named holdout or explicit all")
             if holdout!="all":
-                keep=np.asarray(index["styles"])!=holdout
-                if keep.all() or not keep.any():
+                group=holdout.strip().casefold()
+                sets=index.get("roll_sets",{})
+                keep=np.array([group!=style.casefold() and group not in sets.get(roll,[])
+                               for roll,style in zip(index["rolls"],index["styles"],strict=True)])
+                if (split=="development" and keep.all()) or not keep.any():
                     raise ValueError(f"Invalid held-out group {holdout}")
+        self.eligible=np.flatnonzero(keep)
         self.groups=[np.flatnonzero(keep & (self.y[:,0]==i)) for i in range(1,7)]
         self.token_groups=[np.flatnonzero(keep & (self.y[:,1]==i)) for i in range(26)]
         self.token_groups=[g for g in self.token_groups if len(g)]
@@ -180,7 +192,7 @@ class Dice:
         weights[eligible]=[records[i]["weight"] for i in eligible]
         self.priority=weights/weights.sum()
 
-    def sample(self,rng,n,token):
+    def sample(self,rng,n,token,membership=None):
         groups=self.token_groups if token else self.groups
         groups=[g for g in groups if len(g)]
         if self.robust and not token and len(groups)==6:
@@ -188,13 +200,20 @@ class Dice:
         else:
             selected=rng.integers(len(groups),size=n)
         ids=np.empty(n,dtype=int)
+        picker=rng if membership is None else membership
         for i,g in enumerate(groups):
             k=selected==i
-            ids[k]=g[rng.integers(len(g),size=k.sum())]
-        if self.priority is not None:
-            # Keep half of the real slots balanced by class on average.
-            focus=rng.random(n)<.5
-            ids[focus]=rng.choice(len(self.y),size=focus.sum(),p=self.priority)
+            # Preserve the chosen class exactly. A difficult d6 may replace
+            # another d6 slot, never a d4. Use identical draws for the control.
+            if membership is None and self.priority is None:
+                ids[k]=g[rng.integers(len(g),size=k.sum())]
+                continue
+            draws=picker.random(k.sum())
+            prob=np.ones(len(g))/len(g)
+            if self.priority is not None:
+                weights=self.priority[g]
+                prob=.5*(prob+weights/weights.sum())
+            ids[k]=g[np.searchsorted(prob.cumsum(),draws).clip(max=len(g)-1)]
         return ids
 
     def camera(self,rgb,rng):
@@ -242,9 +261,10 @@ class Dice:
         coords=np.stack([tx*9,ty*9,2.5*np.log(ms/width/.24)],axis=1).astype('f')
         return shape_input(self.camera(rgb,rng),rng),labels,coords
 
-    def hard_examples(self,rng,n):
-        ids=(rng.integers(len(self.y),size=n) if self.priority is None else
-             rng.choice(len(self.y),size=n,p=self.priority))
+    def hard_examples(self,rng,n,membership=None):
+        picker=rng if membership is None else membership
+        ids=(self.eligible[picker.integers(len(self.eligible),size=n)] if self.priority is None else
+             picker.choice(len(self.y),size=n,p=self.priority))
         # Non-dice are always negatives, even when a printed number is visible.
         _,_,cx,cy,span,_,_,_=self.y[ids].T
         width=span*rng.uniform(1.07,1.39,n)

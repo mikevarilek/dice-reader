@@ -8,10 +8,14 @@ choose More tools, then Demos.
 
 Roll on a plain surface. Leave some room between dice. The reader
 counts what it sees and watches for movement.
+Press Ctrl+R to start a new roll and clear earlier corrections in either view.
 Check the count and the values before using a total.
 
 Space saves a snapshot. Let the camera settle. Esc cancels the wait.
 The photo stays on this screen while you review it.
+
+Ctrl+D opens set and lighting details. Use This die to override the set
+for the highlighted die in a mixed roll. Blank uses the default set.
 
 Check the highlighted die. Enter confirms the suggestion. Tab changes
 type. Shift + Tab goes back. Type a number to replace the printed value.

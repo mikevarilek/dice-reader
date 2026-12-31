@@ -12,9 +12,10 @@ namespace Dice {
         public static int Main(string[] args) {
             Application.EnableVisualStyles();
             try {
-                if(args.Length>0 && args[0]=="--replay")ReplayCapture.Run(args);
+                if(args.Length==4 && args[0]=="--d4-dev")ReplayCapture.ScoreTips(args[1],args[2],args[3]);
+                else if(args.Length>0 && args[0]=="--replay")ReplayCapture.Run(args);
                 else if(args.Length>1 && args[0]=="--check-models")Check.TrialParity(args.Skip(1).ToArray());
-                else Check.CaptureSuite();
+                else Check.CaptureSuite(args.Length>1?args[1]:"out/capture/DiceReader");
                 return 0;
             }
             catch(Exception ex) {Console.Error.WriteLine(ex);return 1;}
@@ -31,7 +32,7 @@ namespace Dice {
                 }
             }
         }
-        internal static void CaptureSuite() {
+        internal static void CaptureSuite(string app) {
             RunIsolated(()=>{
                 var watch=new StillCapture(0);
                 var f=new Frame(240,160,new byte[240*160*4]);
@@ -43,7 +44,7 @@ namespace Dice {
                 Expect(!watch.Ready(null,1800) && !watch.Ready(moved,1900),"driver stall");
                 for(int i=2000;i<2400;i+=100)Expect(!watch.Ready(moved,i),"fresh views required");
                 Expect(watch.Ready(moved,2400) && watch.Expired(8000) && !watch.Ready(moved,8100),"bounded wait");
-                string root="out/capture/DiceReader/";
+                string root=Path.GetFullPath(app)+Path.DirectorySeparatorChar;
                 Expect(ReaderForm.CheckoutCaptures(root)==Path.GetFullPath("../local-data/captures"),
                     "checkout snapshots follow the executable");
                 Expect(ReaderForm.CheckoutCaptures(Path.GetPathRoot(Path.GetFullPath(root)))==null,
@@ -155,9 +156,11 @@ namespace Dice {
                     void Choose(int n) {
                         for(int i=0;i<6 && form.Editor.Session.Sides!=n;i++)Press(Keys.Tab);
                     }
+                    session.DieSet="mint";
                     Choose(10);Press(Keys.D0);Press(Keys.Enter);
                     Expect(session.Items[0].text=="0" && session.Items[0].value==10,"printed zero");
                     Press(Keys.Control|Keys.Z);Press(Keys.Control|Keys.Right);
+                    Expect(session.DieSet=="mint","undo preserves individual set");
                     Choose(20);Press(Keys.D2);Press(Keys.D0);Press(Keys.Enter);
                     Expect(session.Items[0].value==20 && session.Items[0].suggested,"edited proposal");
                     Choose(4);Press(Keys.D8);Press(Keys.Enter);
@@ -171,6 +174,8 @@ namespace Dice {
                     Expect(form.Editor==null && File.Exists(Path.Combine(session.Folder,"annotation.json")),"return to reader");
                     form.LabelSnapshot();
                     var again=form.Editor.Session;
+                    Expect(again.DieSet=="mint" && File.ReadAllText(Path.Combine(session.Folder,"annotation.json")).Contains("\"set\":\"mint\""),
+                        "individual set survives save and revisit");
                     Expect(again.Revisited && again.Score=="20" && again.Sides==20 && again.Remaining==2 &&
                         again.Items.Count==0,"latest corrections carried on same roll only");
                     var json=File.ReadAllText(Path.Combine(again.Folder,"prediction.json"));
@@ -269,6 +274,17 @@ namespace Dice {
                     form.WaitForPhoto(when);
                     Stream(null,74);
                     Expect(form.Editor==null && form.DisplayedRoll==null,"stalled snapshot cancelled");
+                    var more=form.Controls.OfType<Button>().Single(b=>b.Text=="More tools");
+                    more.PerformClick();
+                    form.ObserveAdvanced(clear);
+                    string firstAdvanced=form.CaptureRollId;
+                    form.ObserveAdvanced(clear);
+                    Expect(form.CaptureRollId==firstAdvanced,"unchanged advanced frame keeps roll");
+                    form.ObserveAdvanced(foreground);
+                    Expect(form.CaptureRollId!=firstAdvanced,"advanced motion without reference starts new roll");
+                    var advancedId=form.CaptureRollId;
+                    form.ResetCaptureRoll();
+                    Expect(form.CaptureRollId!=advancedId,"camera setting change invalidates advanced labels");
                     form.Close();
                 }
             });

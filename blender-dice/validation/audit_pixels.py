@@ -187,6 +187,9 @@ class Inspector:
         require(assigned.all(),"mask extends outside the scoring inscriptions")
         result=dict(file=row["file"],style=style,sides=n,value=value,text=die["text"],
                     mask_id=die["mask_id"],pixels=pixels,marks=records)
+        result["partial_scoring_ink"]=bool(die.get("partial_scoring_ink",False))
+        result["print_uncertain"]=result["partial_scoring_ink"] or any(
+            m["guess"]!=die["text"] or m["score"]<=.50 or m["score"]<m["mirror"]-.015 for m in records)
         if self.side_marks:
             result["adjacent"]=adjacent
         if self.rays:
@@ -251,9 +254,12 @@ def main():
     parser.add_argument("--proof",action="store_true",help="Require upright contrast and correct token on clear proof crops")
     args=parser.parse_args()
     results=Inspector(args.mesh,args.rays,args.side_marks).inspect(args.batch,args.wall)
+    fixed="proof_angle" in json.loads((args.batch/"settings.json").read_text(encoding="utf8"))
     if args.output:
         args.output.write_text(json.dumps(results,indent=2)+"\n",encoding="utf8")
     print(f"Projected bounds, orientation and annotations validated for {len(results)} dice")
+    if args.proof or fixed:
+        require(any(r["file"].startswith("crops/") for r in results),"no controlled proof crops")
     for group in ("crops","trays"):
         rows=[r for r in results if r["file"].startswith(group+"/")]
         if not rows:
@@ -270,7 +276,9 @@ def main():
         if args.rays:
             print(f"  Mask IoU range {min(r['iou'] for r in rows):.4f} to {max(r['iou'] for r in rows):.4f}, "
                   f"{sum(r['extras'] for r in rows)} extra and {sum(r['missed'] for r in rows)} missing pixels.")
-        if group=="crops" and args.proof:
+        print("  Uncertain prints",sum(r["print_uncertain"] for r in rows),"of",len(rows))
+        if group=="crops" and (args.proof or fixed):
+            require(not any(r["partial_scoring_ink"] for r in rows),"partial scoring ink in proof crop")
             require(matched==len(scores),"unexpected text in proof crop")
             require(all(m["score"]>.50 and m["score"]>=m["mirror"]-.015 for m,_ in scores),
                     "proof crop lacks a clear upright inscription")

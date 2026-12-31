@@ -10,6 +10,7 @@ import webbrowser
 
 from PIL import Image
 
+from capture_policy import BAD_DATA, damaged, identifiers
 from capture_plan import failure_tags, patch_priorities, plan
 from die_identity import suggest_identities
 from prepare_captures import write
@@ -29,20 +30,24 @@ def approved_annotation(p, original, labels):
     return result
 
 
-def resolve(root):
+def resolve(root,skip_corrupt=False):
     """Only active, non-reserved snapshots may receive a decision or be exported."""
-    inputs, counts = inventory(root)
+    inputs, counts = inventory(root,skip_corrupt)
     records = {}
     for _, folder, p, a in inputs:
-        job = packet(root, folder, p, a)
-        approved = job/"approved.json"
-        decision = read_json(approved) if approved.exists() else None
-        if decision:
-            require(decision["id"] == job.name, "Approval refers to a different capture")
-            expected = approved_annotation(p, a, decision["labels"])
-            require(expected == decision["annotation"],
-                    "Approved data changed. Inspect the original decision.")
-        records[job.name] = folder, p, a, job, decision
+        try:
+            job = packet(root, folder, p, a)
+            approved = job/"approved.json"
+            decision = read_json(approved) if approved.exists() else None
+            if decision is not None:
+                require(decision["id"] == job.name, "Approval refers to a different capture")
+                expected = approved_annotation(p, a, decision["labels"])
+                require(expected == decision["annotation"],
+                        "Approved data changed. Inspect the original decision.")
+            records[job.name] = folder, p, a, job, decision
+        except BAD_DATA as exc:
+            damaged(folder,exc,skip_corrupt)
+            counts["corrupt"] += 1
     return records, counts
 
 
@@ -60,7 +65,8 @@ def review_card(root, record):
     guesses = [dict(box=r["box"], type="d"+str(r["Sides"]) if r["Sides"] else "?",
                     text=str(r["Guess"]) if r["Guess"] else None, accepted=r["Accepted"])
                for r in p.get("predictions") or []]
-    return dict(id=job.name, session=p["session"], roll=p["roll_id"], frame=p["frame_id"],
+    revision = sha256((job/"approved.json").read_bytes()).hexdigest() if decision else None
+    return dict(id=job.name, revision=revision, session=p["session"], roll=p["roll_id"], frame=p["frame_id"],
                 image=(folder/"frame.png").relative_to(root).as_posix(),
                 preview=(job/"overview.jpg").relative_to(root).as_posix(),
                 width=p["width"], height=p["height"], status=status, reasons=reasons, stage=stage,
@@ -78,7 +84,7 @@ def group_dice(root, cards):
         with Image.open(root/card["image"]) as im:
             for i, d in enumerate(labels["dice"], 1):
                 # Unverified lookalikes cannot establish a physical identity across rolls.
-                parent = ("approved/"+labels["set"] if approved else "pending/"+card["id"])
+                parent = ("approved/"+d.get("set",labels["set"]) if approved else "pending/"+card["id"])
                 identity = d["die_id"] if valid_name(d["die_id"]) else "unknown"
                 group = f'{parent}/{d["type"]}/{identity}'
                 directory = root/"dice"/group
@@ -87,6 +93,8 @@ def group_dice(root, cards):
                 margin = round(.10*max(w, h))
                 left, top = max(0, x-margin), max(0, y-margin)
                 crop = directory/f'{card["id"]}-{i}.png'
+                if approved and card["revision"]:
+                    crop = crop.with_name(crop.stem+"-"+card["revision"][:12]+".png")
                 if not approved or not crop.exists():
                     im.crop((left, top, min(im.width, x+w+margin), min(im.height, y+h+margin))).save(crop)
                 box = [x-left, y-top, w, h]
@@ -98,7 +106,7 @@ def group_dice(root, cards):
                 args = None
                 if approved and mark and min(mark[2:]) >= 4 and d["type"] != "d4":
                     args = ["--photo", "local-data/"+path, d["text"], *map(str, box+mark)]
-                groups[group].append(dict(image=path, job=card["id"], position=i, text=d["text"],
+                groups[group].append(dict(image=path, job=card["id"], revision=card["revision"], position=i, text=d["text"],
                                           box=box, mark=mark, fit_args=args))
     for group, rows in groups.items():
         save_json(root/"dice"/group/"references.json", rows)
@@ -127,9 +135,9 @@ def review_stats(records):
     return stats
 
 
-def refresh(root):
+def refresh(root,skip_corrupt=False):
     root.mkdir(exist_ok=True, parents=True)
-    records, counts = resolve(root)
+    records, counts = resolve(root,skip_corrupt)
     cards = [review_card(root, r) for r in records.values()]
     cards.sort(key=lambda c: (["check", "ready", "waiting", "approved"].index(c["status"]), c["id"]))
     queue = {s: [c["id"] for c in cards if c["stage"] == s] for s in ("draft", "check", "human", "done")}
@@ -150,32 +158,48 @@ def refresh(root):
     return cards
 
 
-def approve(root, decisions):
+def approve(root, decisions,skip_corrupt=False):
     """Validate every decision against current pixels and split before writing any of them."""
     require(isinstance(decisions, list) and decisions, "Select at least one roll")
-    records, _ = resolve(root)
+    records, _ = resolve(root,skip_corrupt)
     _, held = policy(root)
     pending = {}
+    revisions = {}
     for item in decisions:
         key, labels = item["id"], item["labels"]
         require(key in records and key not in pending, "Duplicate, stale, unknown or reserved review ID")
         _, p, a, job, existing = records[key]
         result = approved_annotation(p, a, labels)
-        require(labels["set"] not in held, "Reserved physical set")
-        require(not existing or existing["labels"] == labels, "Already approved with different labels")
-        if not existing:
-            pending[key] = dict(id=key, labels=labels, annotation=result,
-                                review_files=[n for n in ("draft.json", "check.json", "resolution.json") if (job/n).exists()])
+        require(not identifiers(labels) & held, "Reserved physical set")
+        if existing and existing["labels"] == labels:
+            continue
+        current = None
+        if existing:
+            current = sha256((job/"approved.json").read_bytes()).hexdigest()
+            require(item.get("revision")==current, "Review has changed. Refresh before revising it.")
+        revisions[key] = current
+        pending[key] = dict(id=key, labels=labels, annotation=result,
+                            review_files=[n for n in ("draft.json", "check.json", "resolution.json") if (job/n).exists()])
     for key, data in pending.items():
         dest = records[key][3]/"approved.json"
-        with dest.open("x", encoding="utf8") as f:
-            json.dump(data, f, indent=2)
+        require(dest.exists()==bool(revisions[key]),"Approval changed during import")
+        if dest.exists():
+            old = dest.read_bytes()
+            revision = sha256(old).hexdigest()
+            require(revision==revisions[key],"Approval changed during import")
+            history = dest.parent/("approved-"+revision+".json")
+            if not history.exists():
+                with history.open("xb") as f:
+                    f.write(old)
+            require(history.read_bytes()==old,"Approval history mismatch")
+            data["previous"] = revision
+        save_json(dest,data)
     print("New approvals", len(pending))
 
 
-def export(root, out):
+def export(root, out,skip_corrupt=False):
     """Produce separate assisted classification and rejection inputs, never update installed models."""
-    records, _ = resolve(root)
+    records, _ = resolve(root,skip_corrupt)
     positive, negative, provenance = [], [], []
     images = set()
     for key, (folder, p, a, job, decision) in records.items():
@@ -187,8 +211,11 @@ def export(root, out):
         require(digest not in images, "Same image approved for different rolls")
         images.add(digest)
         row = dict(file=frame, roll_id=p["session"]+"/"+p["roll_id"], frame_id=p["frame_id"], rig=p["session"])
+        row["sets"]=sorted(identifiers(ann))
+        if root.resolve()==DATA.resolve():
+            row["capture_sources"]=[dict(job=key,revision=sha256((job/"approved.json").read_bytes()).hexdigest())]
         positives, rejects = failure_tags(p, ann)
-        dice = [dict(d, style=ann["set"], failure=tag) for d, tag in zip(ann["dice"], positives)
+        dice = [dict(d, style=d.get("set",ann["set"]), failure=tag) for d, tag in zip(ann["dice"], positives)
                 if d["readable"] and not (d["dice_type"] == "d10" and d["text"] == "10")]
         negatives = [dict(die_xywh=b["box_xywh"], style=ann["set"], suggested=b["suggested"], failure=tag)
                      for b, tag in zip(ann["no_die_boxes"], rejects)]
@@ -213,19 +240,20 @@ def main():
     parser.add_argument("action", choices=["refresh", "import", "approve", "export"], nargs="?", default="refresh")
     parser.add_argument("input", nargs="?", type=Path, help="Decision JSON, legacy capture folder or fresh export name")
     parser.add_argument("--open", action="store_true", help="Open the offline review page")
+    parser.add_argument("--skip-corrupt",action="store_true",help="Warn and omit damaged records without changing originals")
     args = parser.parse_args()
     if args.action == "import":
         source = args.input or Path(os.environ["LOCALAPPDATA"])/"DiceReader/captures"
-        print("Legacy snapshots", dict(import_legacy(DATA, source)))
+        print("Legacy snapshots", dict(import_legacy(DATA, source,args.skip_corrupt)))
     elif args.action == "approve":
         require(args.input is not None, "Supply the downloaded decisions.json")
-        approve(DATA, json.loads(args.input.read_text(encoding="utf-8-sig")))
+        approve(DATA, json.loads(args.input.read_text(encoding="utf-8-sig")),args.skip_corrupt)
     elif args.action == "export":
         require(args.input and valid_name(str(args.input)), "Supply a new export name such as dice-v1")
-        export(DATA, REPO/"dice-reader/out/cache"/args.input)
+        export(DATA, REPO/"dice-reader/out/cache"/args.input,args.skip_corrupt)
     else:
         require(args.input is None, "Unexpected refresh argument")
-    refresh(DATA)
+    refresh(DATA,args.skip_corrupt)
     if args.open:
         webbrowser.open((DATA/"index.html").as_uri())
 
