@@ -1,0 +1,515 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Review rolls · Dice Reader</title>
+<style>
+*{box-sizing:border-box}
+:root{font:14px/1.45 "Segoe UI",system-ui,sans-serif;color:#17253b;background:#eef2f6;--green:#006f59;--line:#d9e1e9;--muted:#58697e;--dark:#152333}
+body,h1,h2,p{margin:0}
+body{min-height:100vh}
+button,input,select{font:inherit;color:inherit;border:1px solid #bac7d4;border-radius:7px;background:white;padding:.48rem .73rem;min-width:0}
+button{cursor:pointer;font-weight:600;white-space:nowrap}
+button:hover:enabled,button[aria-pressed=true]{background:#e2f6ef;color:#005643;border-color:#13826a}
+button:disabled{opacity:.52;cursor:default}
+:focus-visible{outline:3px solid #3588c4;outline-offset:1px}
+[hidden]{display:none!important}
+h1,h2{font-weight:650;letter-spacing:-.025em}
+h1{font-size:1.32rem}
+h2{font-size:1.12rem}
+small,.hint,summary{color:var(--muted);font-size:.9rem}
+header,.row,.actions,.toolbar,.section-head{display:flex;align-items:center;gap:8px}
+header{padding:14px 22px;background:var(--dark);color:white;gap:14px;flex-wrap:wrap}
+header svg{width:32px;color:#73efd0}
+header span{color:#b7cadc;font-size:.94rem}
+#download{background:#75ebce;color:#0d302b;border-color:transparent;margin-left:auto;padding:9px 16px}
+#download:hover:enabled{background:#adffeb}
+main{display:grid;grid-template-columns:228px minmax(0,1fr) 302px;gap:14px;padding:16px;max-width:2000px;margin:auto;align-items:start}
+.panel{min-width:0;background:white;border:1px solid var(--line);border-radius:12px;overflow:hidden;box-shadow:0 2px 4px #162c4805}
+.section-head{padding:14px 16px;justify-content:space-between;flex-wrap:wrap}
+#queue{max-height:calc(100vh - 164px);overflow:auto;padding:0 8px 10px}
+.ticket{display:grid;grid-template-columns:72px minmax(0,1fr);gap:10px;align-items:center;text-align:left;padding:9px 8px;width:100%;border:1px solid transparent;border-radius:9px}
+.ticket[aria-current=true]{background:#e1f6ef;border-color:#56b99f;color:#0f4137}
+.ticket img{width:72px;height:52px;object-fit:contain;background:#22303d;border-radius:5px}
+.ticket span{display:block}
+.ticket small{font-size:.84rem;white-space:normal}
+.ticket .approved,.ticket .staged{color:var(--green)}
+.ticket .check{color:#99551b}
+#viewer{min-width:0}
+#titleRow{border-bottom:1px solid var(--line)}
+#titleRow p{word-break:break-all}
+.toolbar{padding:9px 14px;flex-wrap:wrap}
+.toolbar button{font-size:.94rem;padding:6px 9px}
+.spacer{flex:1}
+#scale{font-size:.9rem;min-width:41px;text-align:center;font-variant-numeric:tabular-nums}
+#viewport{background:#111c29;overflow:auto;height:clamp(270px,47vh,740px);overscroll-behavior:contain;display:flex;align-items:flex-start;position:relative}
+#stage{position:relative;flex:none;margin:auto;touch-action:none;user-select:none;cursor:grab}
+#stage.drawing{cursor:crosshair}
+#photo{width:100%;height:100%;display:block;pointer-events:none}
+#overlay{position:absolute;inset:0;pointer-events:none}
+.rect{position:absolute;box-shadow:0 0 0 1px #142136b5,inset 0 0 0 1px #142136b5;border:2px solid #74e7cf;opacity:.78}
+.rect.current{opacity:1;border-width:3px;z-index:2}
+.rect i{position:absolute;top:-1px;left:-1px;font:700 12px/1.5 "Segoe UI",sans-serif;min-width:18px;text-align:center;border-radius:2px;background:#74e7cf;color:#162039}
+.reject{border:2px dashed #ff9597}
+.reject i{background:#ff9597}
+.mark{border-color:#ffca53;z-index:3;opacity:1}
+.ghost{border:2px dotted white;opacity:1;z-index:4}
+#instruction{padding:9px 14px;color:#d3e1eb;background:#203346;font-size:.93rem}
+#instruction.active{background:#075a49;color:white}
+#boxes{display:flex;gap:8px;overflow-x:auto;padding:12px 14px}
+.crop{display:grid;gap:5px;justify-items:center;padding:6px;font-size:.87rem}
+.crop canvas{display:block;border-radius:4px;width:88px;height:76px;background:#172738}
+.crop[aria-pressed=true]{outline:2px solid #168365;outline-offset:-1px}
+#details{padding:14px 16px;border-top:1px solid var(--line);overflow-wrap:anywhere}
+#comparison{display:grid;grid-template-columns:max-content 1fr;gap:5px 16px;margin:0}
+dt{color:var(--muted)}dd{margin:0;font-weight:600}
+#reason{margin-top:10px;color:#945415}
+#notes{margin-top:6px;white-space:pre-line}
+#edit{padding:15px;display:grid;gap:13px}
+#edit .row>*{flex:1}
+#edit label{display:grid;gap:5px;font-weight:600}
+#edit input,#edit select{font-weight:400;width:100%}
+#edit label:has(input[type=checkbox]){display:flex;align-items:flex-start;gap:8px;font-weight:400}
+#edit input[type=checkbox]{margin:3px 0;width:16px;height:16px;accent-color:var(--green);flex:none}
+fieldset{border:0;min-width:0;margin:0;padding:0;display:grid;gap:11px}
+hr{width:100%;border:0;border-top:1px solid var(--line);margin:1px 0}
+#remove{border:0;font-size:.91rem;color:#a33441}
+#remove:hover{background:#ffeded}
+#boxHead{justify-content:space-between}
+#boxHead>*{flex:initial!important}
+#approve{color:white;background:var(--green);border-color:transparent;flex:1}
+#approve:hover{background:#005a48}
+#issue{color:#864113;overflow-wrap:anywhere}
+#notice{margin:12px 16px 0;padding:12px 15px;background:#fff6dc;border:1px solid #e9cf80;border-radius:8px;overflow-wrap:anywhere}
+#empty{margin:18px auto;padding:3rem;max-width:680px;text-align:center}
+#empty p{margin-top:8px}
+code{font-size:.94em;user-select:all;overflow-wrap:anywhere}
+summary{cursor:pointer}
+details p{margin-top:7px;font-size:.91rem}
+@media(max-width:1140px){
+ main{grid-template-columns:minmax(0,1fr) 288px;padding:10px;gap:10px}
+ #queuePanel{grid-column:1/-1;display:flex;align-items:center}
+ #queue{display:flex;padding:5px 8px;overflow-x:auto}
+ .ticket{width:180px;flex:none}
+ #queuePanel .section-head{gap:0;padding:8px 12px;min-width:78px;display:grid}
+}
+@media(max-width:790px){
+ main{grid-template-columns:minmax(0,1fr)}
+ header{padding:12px 14px;gap:8px}header span{display:none}
+ #download{padding:8px;font-size:.92rem}
+ .toolbar{padding:9px;gap:5px}.toolbar button{padding:5px 7px}
+ #viewport{height:40vh}
+ #queue{scroll-snap-type:x proximity}
+ .ticket{scroll-snap-align:start;width:150px;grid-template-columns:52px 1fr}
+ .ticket img{width:52px;height:42px}
+}
+</style>
+</head>
+<body>
+<header>
+  <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M16 2 29 9V23L16 30 3 23V9ZM3 9 16 16 29 9M16 16V30"/><g fill="currentColor" stroke="none"><circle cx="16" cy="9" r="1.9"/><circle cx="8" cy="16" r="1.6"/><circle cx="12" cy="22" r="1.6"/><circle cx="23" cy="19" r="1.6"/></g></svg>
+  <h1>Review rolls</h1><span>Dice Reader &nbsp; / &nbsp; Local photos</span>
+  <a href="plan.html" target="_blank" rel="noopener" style="color:inherit">Capture plan</a>
+  <a href="dice/index.html" target="_blank" rel="noopener" style="color:inherit">Die library</a>
+  <button id="download" disabled>Download decisions</button>
+</header>
+<p id="notice" role="status" hidden></p>
+<section class="panel" id="empty" hidden><h2>No rolls to review</h2><p>Press Space in Dice Reader to capture a steady photo. Run the review tool again to see it here.</p></section>
+<main>
+  <nav class="panel" id="queuePanel" aria-label="Roll queue">
+    <div class="section-head"><h2>Queue</h2><small id="progress"></small></div>
+    <div id="queue"></div>
+  </nav>
+  <section class="panel" id="viewer" aria-labelledby="rollTitle">
+    <div id="titleRow" class="section-head">
+      <div><h2 id="rollTitle"></h2><p class="hint" id="source"></p></div>
+      <div class="row"><button id="prev" aria-label="Previous roll">←</button><button id="next" aria-label="Next roll">→</button></div>
+    </div>
+    <div class="toolbar">
+      <button id="fit">Fit</button><button id="focus">Zoom to box</button>
+      <button id="out" aria-label="Zoom out">−</button><span id="scale"></span><button id="in" aria-label="Zoom in">+</button>
+      <div class="spacer"></div><button id="hide">Hide boxes</button>
+    </div>
+    <div id="viewport">
+      <div id="stage"><img id="photo" alt="Full camera frame" draggable="false"><div id="overlay"></div></div>
+    </div>
+    <p id="instruction"></p>
+    <div id="boxes" aria-label="Select a region"></div>
+    <div id="details">
+      <dl id="comparison">
+        <dt>Reader</dt><dd id="prediction"></dd>
+        <dt>Capture labels</dt><dd id="human"></dd>
+        <dt>Your review</dt><dd id="result"></dd>
+      </dl>
+      <p id="reason"></p><p id="notes"></p>
+    </div>
+  </section>
+  <aside class="panel" id="edit">
+    <h2>Review the whole photo</h2>
+    <a href="#details" id="alerts" style="display:block;color:#874508;margin-top:8px"></a>
+    <label>Physical set ID<input id="set" maxlength="48" placeholder="e.g. jade" autocomplete="off"></label>
+    <div class="row">
+      <label>Lighting<input id="lighting" maxlength="128" list="lights" placeholder="Optional"></label>
+      <datalist id="lights"><option value="diffuse"><option value="side"><option value="dim"></datalist>
+      <label>Camera angle<select id="view"><option value="unknown">Unknown</option><option value="overhead">Overhead</option><option value="oblique">Oblique</option></select></label>
+    </div>
+    <p class="hint">Reuse the same set and die IDs across rolls. Use lowercase letters, numbers, _ or -.</p>
+    <hr>
+    <div class="row" id="boxHead"><h2 id="boxTitle"></h2><button id="remove">Remove box</button></div>
+    <fieldset id="fields">
+      <div class="row">
+        <label>Type<select id="type"><option value="">Choose</option><option>d4</option><option>d6</option><option>d8</option><option>d10</option><option>d12</option><option>d20</option><option value="none">No die</option></select></label>
+        <label id="valueField">Print<input id="text" maxlength="2" inputmode="numeric" autocomplete="off"></label>
+      </div>
+      <label id="readField"><input type="checkbox" id="unreadable">I can’t read the value</label>
+      <p id="convention" class="hint"></p>
+      <div id="match" hidden><p class="hint" id="evidence"></p><button type="button" id="acceptID" style="white-space:normal;overflow-wrap:anywhere"></button></div>
+      <label id="dieField">Physical die ID<input id="die" maxlength="48" placeholder="e.g. jade-d20" autocomplete="off"></label>
+      <div class="row"><button id="body">Redraw box</button><button id="mark">Draw mark</button></div>
+    </fieldset>
+    <button id="add">+ Add a box</button>
+    <label id="confirmEmpty"><input type="checkbox" id="noDice">I checked the full photo. There are no dice.</label>
+    <p id="issue" role="status"></p>
+    <div class="actions"><button id="hold">Hold</button><button id="approve">Approve for development</button></div>
+    <p id="policy" class="hint"></p>
+    <details><summary>How to finish</summary><p>Green boxes show dice. Draw the scoring print in yellow. Choose No die for a false detection, shown in red. Remove a box to skip it.</p>
+      <p>Hold skips this roll. Download decisions before closing. Only approvals in this tab are included.</p>
+      <p>Drag the downloaded JSON file onto <strong>Review Dice.cmd</strong> in the project folder. The tool imports your approvals and opens the updated review page.</p>
+    </details>
+  </aside>
+</main>
+<script>
+'use strict';
+const jobs=/*DATA*/null;
+
+const $=id=>document.getElementById(id);
+const photo=$('photo'), stage=$('stage'), viewport=$('viewport'), overlay=$('overlay');
+const staged=new Set(), held=new Set(), emptyChecked=new Set();
+const names={waiting:'Waiting',check:'Check',ready:'Ready',approved:'Approved',reserved:'Reserved'};
+let job, index, entries=[], selected=-1, drawing='', drag=null, scale=1, loaded=false, dirty=false;
+const current=()=>entries[selected];
+const locked=()=>['approved','reserved'].includes(job.status);
+const neg=d=>d.type==='none';
+const label=d=>neg(d)?'No die':(d.type || '?')+' · '+(d.text ?? '?');
+const idPattern=/^(?!(?:all|con|nul|prn|aux|com[0-9]|lpt[0-9])$)[a-z0-9][a-z0-9_-]{0,47}$/;
+function describe(labels){
+  if(!labels)return 'No saved labels';
+  const count=labels.no_die.length;
+  return (labels.dice.map(label).join('    /    ')||'No dice')+(count?'    /    '+count+' marked No die':'');
+}
+function queue(){
+  for(const [i,ticket] of Array.from($('queue').children).entries()){
+    const item=jobs[i], status=staged.has(item)?'staged':held.has(item)?'held':item.status;
+    ticket.setAttribute('aria-current',String(i===index));
+    ticket.querySelector('small').className=status;
+    ticket.querySelector('small').textContent=({staged:'To export',held:'On hold',...names})[status];
+  }
+  $('progress').textContent=jobs.length+' roll'+(jobs.length===1?'':'s');
+  $('download').disabled=!staged.size;
+  $('download').textContent='Download decisions'+(staged.size?' · '+staged.size:'');
+}
+function openRoll(i){
+  index=i;job=jobs[i];
+  entries=[...job.labels.dice,...job.labels.no_die.map(box=>({type:'none',box}))];
+  selected=entries.length?0:-1;loaded=false;drag=null;drawing='';
+  $('set').value=job.labels.set || '';
+  $('lighting').value=job.labels.lighting || '';
+  $('view').value=job.labels.view || 'unknown';
+  $('lighting').disabled=$('view').disabled=locked();
+  $('noDice').checked=emptyChecked.has(job);
+  $('rollTitle').textContent='Roll '+(i+1)+' of '+jobs.length;
+  $('source').textContent='Session '+job.session.slice(0,8)+'   /   Frame '+job.frame.slice(0,8)+'   /   '+job.width+' × '+job.height;
+  $('source').title='Session '+job.session+'  ·  Roll '+job.roll+'  ·  Frame '+job.frame;
+  $('prev').disabled=i===0;$('next').disabled=i===jobs.length-1;
+  $('prediction').textContent=job.predictions.map(p=>label(p)+(p.accepted?'':' (withheld)')).join('    /    ') || 'No proposals';
+  $('human').textContent=describe(job.human);
+  $('alerts').textContent=job.reasons.length?'Check review notes before approving \u2193':'';
+  $('reason').textContent=job.reasons.join(' · ');
+  $('notes').textContent=job.notes || '';
+  $('set').disabled=locked();
+  $('noDice').disabled=locked();
+  $('hold').disabled=locked();
+  $('approve').disabled=locked();
+  $('add').disabled=locked();
+  $('policy').textContent=locked()?'This '+names[job.status].toLowerCase()+' roll is read-only.':
+    'Approve only after checking every die and mark. Download decisions before closing this tab.';
+  overlay.hidden=false;$('hide').textContent='Hide boxes';
+  photo.onload=()=>{
+    loaded=photo.naturalWidth===job.width && photo.naturalHeight===job.height;
+    render();fit();
+  };
+  photo.onerror=()=>{loaded=false;render();$('issue').textContent='Could not open the original photo. Keep it beside the review files.';};
+  photo.src=job.image;
+  render();fit();queue();
+  $('queue').children[i].scrollIntoView({block:'nearest',inline:'nearest'});
+}
+function nextPending(){
+  for(let n=1;n<jobs.length;n++){
+    const i=(index+n)%jobs.length, j=jobs[i];
+    if(!staged.has(j)&&!held.has(j)&&!['approved','reserved'].includes(j.status)){
+      openRoll(i);return;
+    }
+  }
+}
+const matches=new WeakMap();
+const signature=item=>JSON.stringify([item.type,item.text,item.box,item.mark]);
+for(const j of jobs) j.labels.dice.forEach((item,i)=>{
+  const match=j.identity_suggestions?.[i];
+  if(match) matches.set(item,{...match,signature:signature(item)});
+});
+function matchHint(){
+  const item=current(), m=matches.get(item);
+  $('match').hidden=true;
+  if(locked()||!m||m.signature!==signature(item)||(job.labels.set && job.labels.set!==m.set)||
+     (job.labels.set===m.set && item.die_id===m.die_id)||
+     entries.some(e=>e!==item&&e.die_id===m.die_id))return;
+  $('match').hidden=false;
+  $('evidence').textContent=m.reason;
+  $('acceptID').textContent='Use '+m.set+' / '+m.die_id;
+  $('acceptID').onclick=()=>{
+    $('set').value=m.set;item.die_id=m.die_id;changed();render();
+  };
+}
+function changed(){
+  staged.delete(job);held.delete(job);dirty=true;
+  job.labels={set:$('set').value.trim(),lighting:$('lighting').value.trim(),view:$('view').value,dice:entries.filter(d=>!neg(d)),no_die:entries.filter(neg).map(d=>d.box)};
+  $('result').textContent=describe(job.labels);
+  $('issue').textContent='';
+  matchHint();
+  $('approve').textContent='Approve for development';
+  queue();
+}
+function render(){
+  const item=current(), none=!item||neg(item);
+  $('boxTitle').textContent=item?'Box '+(selected+1)+' of '+entries.length:'No boxes';
+  $('fields').hidden=!item;
+  $('fields').disabled=locked();
+  $('remove').hidden=!item||locked();
+  $('confirmEmpty').hidden=job.labels.dice.length>0;
+  for(const id of ['readField','valueField','dieField','mark'])$(id).hidden=none;
+  $('type').value=item?.type || '';
+  $('text').value=item?.text || '';
+  $('text').disabled=none||item.text===null;
+  $('unreadable').checked=!none&&item.text===null;
+  $('die').value=item?.die_id || '';
+  $('mark').disabled=none||item.text===null;
+  $('mark').textContent=item?.mark?'Redraw mark':'Draw mark';
+  $('focus').disabled=!item;
+  $('convention').textContent=none?'':({
+    d10:'Enter the printed number. A printed 0 scores 10.',
+    d4:'Box the group of numbers at the raised tip.'
+  })[item.type] || 'Box the top numeral, including any 6 or 9 cue.';
+  $('result').textContent=describe(job.labels);
+  $('issue').textContent=!loaded?'Waiting for the full photo.':staged.has(job)?'Approved for download. Editing removes this approval.':held.has(job)?'On hold. This roll won’t be exported.':'';
+  $('approve').textContent=staged.has(job)?'Undo approval':'Approve for development';
+  matchHint();setDraw('');crops();
+}
+function crops(){
+  $('boxes').replaceChildren();
+  entries.forEach((item,i)=>{
+    const btn=document.createElement('button'), canvas=document.createElement('canvas');
+    canvas.width=176;canvas.height=152;
+    const [x,y,w,h]=item.box, ratio=Math.min(canvas.width/w,canvas.height/h)*.9;
+    if(loaded)canvas.getContext('2d').drawImage(photo,88-(x+w/2)*ratio,76-(y+h/2)*ratio,job.width*ratio,job.height*ratio);
+    btn.className='crop';btn.append(canvas,document.createTextNode((i+1)+' · '+label(item)));
+    btn.setAttribute('aria-pressed',String(i===selected));
+    btn.onclick=()=>{selected=i;render();focusBox();};
+    $('boxes').append(btn);
+  });
+  if(!entries.length)$('boxes').textContent='Draw a missing die or confirm the tray is empty.';
+}
+function rect(box,style,title){
+  const [x,y,w,h]=box, node=document.createElement('div');
+  node.className='rect '+style;
+  Object.assign(node.style,{left:x/job.width*100+'%',top:y/job.height*100+'%',width:w/job.width*100+'%',height:h/job.height*100+'%'});
+  if(title){const tag=document.createElement('i');tag.textContent=title;node.append(tag);}
+  overlay.append(node);
+}
+function outlines(){
+  overlay.replaceChildren();
+  entries.forEach((item,i)=>{
+    rect(item.box,(neg(item)?'reject ':'')+(i===selected?'current':''),i+1);
+    if(item.mark)rect(item.mark,'mark');
+  });
+}
+function zoom(factor,x,y){
+  const min=Math.min(viewport.clientWidth/job.width,viewport.clientHeight/job.height);
+  x??=(viewport.scrollLeft+viewport.clientWidth/2-stage.offsetLeft)/scale;
+  y??=(viewport.scrollTop+viewport.clientHeight/2-stage.offsetTop)/scale;
+  scale=Math.max(min,Math.min(Math.max(6,min),factor));
+  stage.style.width=(job.width*scale)+'px';stage.style.height=(job.height*scale)+'px';
+  viewport.scrollTo(stage.offsetLeft+x*scale-viewport.clientWidth/2,stage.offsetTop+y*scale-viewport.clientHeight/2);
+  $('scale').textContent=Math.round(100*scale)+'%';
+}
+function fit(){zoom(0,job.width/2,job.height/2);}
+function focusBox(){
+  const [x,y,w,h]=current().box;
+  zoom(.75*Math.min(viewport.clientWidth/w,viewport.clientHeight/h),x+w/2,y+h/2);
+}
+function setDraw(mode){
+  drawing=mode;
+  if(mode){overlay.hidden=false;$('hide').textContent='Hide boxes';}
+  stage.classList.toggle('drawing',!!mode);
+  for(const name of ['body','mark','add'])$(name).setAttribute('aria-pressed',String(name===mode));
+  $('instruction').classList.toggle('active',!!mode);
+  $('instruction').textContent=mode?'Drag around '+(mode==='mark'?'the scoring print inside the die':'the entire object')+'. Press Esc to cancel.':
+    'Select a box to edit it. Drag the photo to pan when zoomed in.';
+  outlines();
+}
+function point(e){
+  const bounds=stage.getBoundingClientRect();
+  return [Math.min(job.width,Math.max(0,Math.round((e.clientX-bounds.left)*job.width/bounds.width))),
+          Math.min(job.height,Math.max(0,Math.round((e.clientY-bounds.top)*job.height/bounds.height)))];
+}
+function region(e){
+  const [x,y]=point(e);
+  return [Math.min(x,drag.x),Math.min(y,drag.y),Math.abs(x-drag.x),Math.abs(y-drag.y)];
+}
+function contains([x,y,w,h],[a,b,c,d]){return x<=a && y<=b && a+c<=x+w && b+d<=y+h;}
+stage.onpointerdown=e=>{
+  if(!loaded||e.button!==0||drag)return;
+  const [x,y]=point(e);
+  drag={x,y,px:e.clientX,py:e.clientY,left:viewport.scrollLeft,top:viewport.scrollTop,id:e.pointerId};
+  stage.setPointerCapture(e.pointerId);
+};
+stage.onpointermove=e=>{
+  if(drag?.id!==e.pointerId)return;
+  if(drawing){outlines();rect(region(e),'ghost');}
+  else viewport.scrollTo(drag.left+drag.px-e.clientX,drag.top+drag.py-e.clientY);
+};
+stage.onpointercancel=()=>{drag=null;outlines();};
+stage.onpointerup=e=>{
+  if(drag?.id!==e.pointerId)return;
+  const box=region(e), origin=drag;drag=null;
+  if(!drawing){
+    if(Math.abs(e.clientX-origin.px)+Math.abs(e.clientY-origin.py)>4)return;
+    const [x,y]=point(e);
+    const hit=entries.map((d,i)=>({i,box:d.box})).filter(t=>contains(t.box,[x,y,0,0]))
+      .sort((a,b)=>a.box[2]*a.box[3]-b.box[2]*b.box[3])[0];
+    if(hit){selected=hit.i;render();}
+    return;
+  }
+  outlines();
+  if(locked())return;
+  if(Math.min(box[2],box[3])<(drawing==='mark'?2:4)){
+    $('issue').textContent='Draw a larger box.';return;
+  }
+  if(drawing==='add'){
+    entries.push({box,type:'',text:'',mark:null,die_id:''});selected=entries.length-1;
+    emptyChecked.delete(job);$('noDice').checked=false;
+  }else if(drawing==='mark'){
+    if(!contains(current().box,box)){$('issue').textContent='Keep the mark inside the die box.';return;}
+    current().mark=box;
+  }else{
+    current().box=box;
+    if(current().mark&&!contains(box,current().mark))current().mark=null;
+  }
+  changed();render();
+};
+
+function validate(){
+  if(!loaded)return 'Check that the original image is available and the dimensions match.';
+  if(drawing)return 'Finish drawing the box or press Esc to cancel.';
+  if(!idPattern.test(job.labels.set))return 'Enter a physical set ID, such as jade. Avoid reserved Windows names or all.';
+  const ids=new Set();
+  for(const [i,item] of entries.entries()){
+    const prefix='Box '+(i+1)+' · ';
+    const [x,y,w,h]=item.box;
+    for(const other of entries.slice(0,i)){
+      const [a,b,c,d]=other.box;
+      const overlap=Math.max(0,Math.min(x+w,a+c)-Math.max(x,a))*Math.max(0,Math.min(y+h,b+d)-Math.max(y,b));
+      if(overlap&&neg(item)!==neg(other))return prefix+'A No die box touches a die. Redraw one of the boxes.';
+      if(overlap>.5*(w*h+c*d-overlap))return prefix+'Check the overlapping boxes.';
+    }
+    if(neg(item))continue;
+    if(!['d4','d6','d8','d10','d12','d20'].includes(item.type))return prefix+'Choose the die type.';
+    if(!idPattern.test(item.die_id))return prefix+'Enter a physical die ID, such as jade-d20.';
+    if(ids.has(item.die_id))return prefix+'Give each physical die a distinct ID.';
+    ids.add(item.die_id);
+    if(item.text===null)continue;
+    const zero=item.type==='d10'&&item.text==='0';
+    if(!zero&&(!/^[1-9][0-9]?$/.test(item.text)||Number(item.text)>Number(item.type.slice(1))))return prefix+'Check the printed value or mark it unreadable.';
+    if(!item.mark||!contains(item.box,item.mark))return prefix+'Draw the scoring mark inside the die box.';
+  }
+  if(!job.labels.dice.length&&!emptyChecked.has(job))return 'Confirm the photo contains no dice.';
+  return '';
+}
+$('set').oninput=$('lighting').oninput=$('view').onchange=changed;
+$('die').oninput=()=>{current().die_id=$('die').value.trim();changed();};
+$('text').oninput=()=>{current().text=$('text').value.trim();changed();crops();};
+$('type').onchange=()=>{
+  const item=current(), type=$('type').value;
+  if(neg(item)||type==='none')entries[selected]={type,box:item.box,mark:null,text:'',die_id:''};
+  else item.type=type;
+  emptyChecked.delete(job);$('noDice').checked=false;
+  changed();render();
+};
+$('unreadable').onchange=()=>{
+  current().text=$('unreadable').checked?null:'';
+  current().mark=null;changed();render();
+};
+$('noDice').onchange=()=>{
+  if($('noDice').checked)emptyChecked.add(job);else emptyChecked.delete(job);
+  changed();
+};
+$('remove').onclick=()=>{
+  entries.splice(selected,1);selected=Math.min(selected,entries.length-1);
+  emptyChecked.delete(job);$('noDice').checked=false;
+  changed();render();fit();
+};
+for(const mode of ['body','mark','add'])$(mode).onclick=()=>setDraw(drawing===mode?'':mode);
+$('fit').onclick=fit;
+$('focus').onclick=focusBox;
+$('hide').onclick=()=>{
+  setDraw('');overlay.hidden=!overlay.hidden;
+  $('hide').textContent=overlay.hidden?'Show boxes':'Hide boxes';
+};
+$('in').onclick=()=>zoom(scale*1.55);
+$('out').onclick=()=>zoom(scale/1.55);
+$('prev').onclick=()=>openRoll(index-1);
+$('next').onclick=()=>openRoll(index+1);
+$('approve').onclick=()=>{
+  if(locked())return;
+  if(!staged.has(job)){
+    const error=validate();
+    if(error){$('issue').textContent=error;return;}
+    staged.add(job);held.delete(job);
+  }else staged.delete(job);
+  dirty=true;queue();render();
+  if(staged.has(job))nextPending();
+};
+$('hold').onclick=()=>{
+  if(locked())return;
+  staged.delete(job);held.add(job);queue();render();nextPending();
+};
+$('download').onclick=()=>{
+  const decisions=Array.from(staged,j=>({id:j.id,labels:j.labels}));
+  const url=URL.createObjectURL(new Blob([JSON.stringify(decisions,null,2)],{type:'application/json'}));
+  const link=document.createElement('a');link.href=url;link.download='decisions.json';
+  link.click();setTimeout(()=>URL.revokeObjectURL(url),30000);
+  dirty=false;
+  $('notice').hidden=false;
+  $('notice').textContent='To import '+decisions.length+' approved roll'+(decisions.length===1?'':'s')+
+    ', drag the downloaded JSON file onto Review Dice.cmd in the project folder. The updated review page opens automatically.';
+};
+if(!jobs?.length){
+  document.querySelector('main').hidden=true;$('empty').hidden=false;
+}else{
+  jobs.forEach((j,i)=>{
+    const button=document.createElement('button'), img=document.createElement('img');
+    button.className='ticket';
+    img.loading='lazy';img.src=j.preview;img.alt='';
+    const title=document.createElement('span');
+    title.append('Roll '+(i+1),document.createElement('br'),document.createElement('small'));
+    button.append(img,title);button.onclick=()=>openRoll(i);$('queue').append(button);
+  });
+  openRoll(Math.max(0,jobs.findIndex(j=>!['approved','reserved'].includes(j.status))));
+  window.addEventListener('resize',fit);
+  window.addEventListener('keydown',e=>{if(e.key==='Escape'){drag=null;setDraw('');}});
+  window.addEventListener('beforeunload',e=>{if(dirty&&staged.size){e.preventDefault();e.returnValue='';}});
+}
+</script>
+</body>
+</html>

@@ -18,8 +18,10 @@ class Preparation(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.root=Path(tmp.name)
 
-    def save(self,frame,labels,roll="roll",name="Group A",camera="fixture",synthetic=False,shade=0):
-        p,a=sample(frame=frame,roll=roll,truth=labels)
+    def save(self,frame,labels,roll="roll",name="Group A",camera="fixture",synthetic=False,shade=0,rejected=None,time=100):
+        p,a=sample(frame=frame,roll=roll,truth=labels,time=time)
+        if rejected is not None:
+            a["no_die_boxes"]=rejected
         p["camera"]=camera
         p["synthetic"]=a["synthetic"]=synthetic
         a["set"]=name
@@ -68,6 +70,39 @@ class Preparation(unittest.TestCase):
         self.assertEqual(sum(skipped.values()),7)
         self.assertEqual(skipped["unsupported printed ten"],1)
         self.assertEqual(skipped["not a camera view"],2)
+
+    def test_reviewed_negative_patches(self):
+        suggested=dict(box_xywh=[9,8,30,30],suggested=True,proposal_xywh=[8,8,30,30])
+        manual=dict(box_xywh=[90,8,30,30],suggested=False)
+        self.save("a",[],rejected=[suggested])
+        self.save("b",[die(mark_xywh=[12,12,8,8])],roll="mixed",shade=5,rejected=[manual])
+        self.save("c",[],roll="skip",rejected=[])
+        self.save("d",[],roll="demo",rejected=[suggested],synthetic=True,camera=None)
+        self.save("e",[],roll="held",rejected=[manual],name="reserve")
+        self.save("f",[die(x=32)],roll="touch",rejected=[suggested])
+        rows,skips=collect(self.root,["session-a"],["reserve"],no_die=True)
+        self.assertEqual({r["frame_id"] for r in rows},{"a","b"})
+        self.assertEqual(skips["no-die box intersects a die"],1)
+        self.assertEqual(len(self.gather()[0]),1)
+        out=self.root/"negative"
+        write(out,rows)
+        data=Dice(out,"negative",True)
+        self.assertEqual(data.y[:,:2].tolist(),[[0,21],[0,21]])
+        x,y,coords=data.hard_examples(np.random.default_rng(4),4)
+        self.assertTrue(np.isfinite(x).all() and not y.any() and not coords.any())
+        sources=json.loads((out/"sources.json").read_text())
+        self.assertEqual({s["no_die_boxes"][0]["suggested"] for s in sources},{False,True})
+
+    def test_review_changes_class(self):
+        label=dict(box_xywh=[8,8,30,30],suggested=False)
+        d=die(mark_xywh=[12,12,8,8])
+        self.save("a",[],rejected=[label],time=200)
+        self.save("b",[d],rejected=[],time=100)
+        self.assertFalse(self.gather()[0])
+        self.assertEqual(len(collect(self.root,["session-a"],[],no_die=True)[0]),1)
+        self.save("c",[d],rejected=[],time=300)
+        self.assertFalse(collect(self.root,["session-a"],[],no_die=True)[0])
+        self.assertEqual(self.gather()[0][0]["frame_id"],"c")
 
     def test_snapshot_without_reader_decision(self):
         self.save("a",[die(mark_xywh=[10,10,12,12])])

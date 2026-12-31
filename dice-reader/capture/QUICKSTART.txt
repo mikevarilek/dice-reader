@@ -1,26 +1,34 @@
-Dice Reader    |    Capture
+Dice Reader  |  Capture
 
-Extract the whole folder and start DiceReader.exe on Windows x64.
+Run DiceReader.exe with its models, sample and RollLab folders beside it.
 
-C starts the camera. For an automatic reading press E with the tray
-empty. Choose the expected count, then roll. Press N before another
-throw. More tools opens calibration, tray area, and file options.
+The camera starts automatically. Press C to stop it or retry. To switch
+cameras, stop the current one, choose another and press C. For a demo,
+choose More tools, then Demos.
 
-Press Space for a snapshot. Keep your hands off the desk while the
-camera settles. Esc cancels. Locked results and open photos use the
-image already on screen. You can take photos without an empty tray.
+Roll on a plain surface. Leave some room between dice. The reader
+counts what it sees and watches for movement.
+Check the count and the values before using a total.
 
-The photo is saved before you label it. The amber box is the current
-die. F1 through F6 choose d4, d6, d8, d10, d12 or d20. Type the
-printed number and press Enter. Use U for unreadable. A printed d10
-zero scores ten. Read a d4 at the top vertex. Check every label.
+Space saves a snapshot. Let the camera settle. Esc cancels the wait.
+The photo stays on this screen while you review it.
 
-A adds a box. Arrows move it, Shift + arrows resize, Ctrl makes small
-adjustments. M switches between the die and its scoring mark. Delete
-skips a box. Ctrl + Z undoes an entry. E marks an empty tray.
-F7 edits the set ID and lighting. Ctrl + S saves the labels.
-Press N before the next throw. Use F2 to label from More tools.
+Check the highlighted die. Enter confirms the suggestion. Tab changes
+type. Shift + Tab goes back. Type a number to replace the printed value.
+Use 0 for a d10 marked 0. It scores 10. Read a d4 at its top vertex.
+Press N for No die if the box contains no die. Ctrl + Z undoes it.
+Use U then Enter for a real die with an unreadable number.
+If there are no dice in the photo, finish with Save no dice (Enter).
 
-The reader can make mistakes. Check the dice before using a total.
-Saved photos may include private details. They stay on this PC in
-%LOCALAPPDATA%\DiceReader\captures.
+A adds a missing box. Delete skips one. Arrows move the box. Shift
+plus arrows resizes it. Hold Ctrl for fine adjustments. M switches to
+the scoring mark. Ctrl + Z reopens the last entry. Ctrl + D edits the
+set ID and lighting.
+
+After the last die, press Enter again to save and return. The camera
+resumes automatically. Space lets you review the same roll again.
+Do not roll while editing. The camera cannot see motion during review.
+
+The project build saves photos, predictions and labels to local-data\captures
+in the checkout. Run Review Dice.cmd in the project to review them.
+A portable copy outside the project uses %LOCALAPPDATA%\DiceReader\captures.

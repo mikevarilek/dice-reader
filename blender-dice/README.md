@@ -14,6 +14,8 @@ Choose the output you need. Run the commands from the repository root. Use Blend
 
 Use the [face guide example](../skills/match-dice/examples/amber.json) for gradients, broken borders and different artwork on each value. The [skill](../skills/match-dice/SKILL.md#match-the-artwork) explains how to mark corners and strokes. Compare the camera images against the finished renders with [compare_finishes.py](galleries/compare_finishes.py). Keep the comparison local because it links to the original photos.
 
+Use the [interactive Blender guide](../docs/architecture/index.html#blender) to inspect scoring faces and visible paint on all six shapes. For approved camera references, [compare matching faces independently](../docs/guides/review-reproduction.md) before using a finish for training.
+
 ## Preview a roll without Blender
 
 ~~~powershell

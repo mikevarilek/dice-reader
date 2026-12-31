@@ -2,10 +2,15 @@
 
 Start with [Capture](../dice-reader/README.md) to read or label dice. Use the [checkout guide](../DEVELOPMENT.md) to build the app. Reports link to images and logs that require [local files](../README.md#what-git-leaves-out).
 
+[Explore the interactive system map](architecture/index.html) to inspect the Blender labels, compare all twelve models and try the vote on a live roll.
+
 ## Guides
 
 | Task | Instructions |
 |---|---|
+| Review camera labels and build a die library | [Capture, review and export](guides/review-loop.md) |
+| Plan new captures and compare two readers | [Run a local trial](guides/capture-trials.md) |
+| Check a Blender reproduction against a real die | [Review matching faces](guides/review-reproduction.md) |
 | Collect a physical test set | [Record and review rolls](guides/physical-rolls.md) · [Photograph single dice](../dice-image-set/README.md) |
 | Make dice in Blender | [Match a photo](../skills/match-dice/SKILL.md) · [Edit geometry](../blender-dice/GEOMETRY.md) · [Request a roll](../blender-dice/CUSTOM_ROLLS.md) |
 | Generate examples | [Render training data](guides/render-training-data.md) · [Check the meshes and visible marks](guides/mesh-audit.md) |

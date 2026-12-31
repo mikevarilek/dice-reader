@@ -2,19 +2,35 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Drawing;
+using System.Threading.Tasks;
 using System.Windows.Forms;
+using DeviceInformation=Windows.Devices.Enumeration.DeviceInformation;
 
 namespace Dice {
     static class CaptureChecks {
         [STAThread]
-        public static int Main() {
+        public static int Main(string[] args) {
             Application.EnableVisualStyles();
-            try {Check.CaptureSuite();return 0;}
+            try {
+                if(args.Length>0 && args[0]=="--replay")ReplayCapture.Run(args);
+                else if(args.Length>1 && args[0]=="--check-models")Check.TrialParity(args.Skip(1).ToArray());
+                else Check.CaptureSuite();
+                return 0;
+            }
             catch(Exception ex) {Console.Error.WriteLine(ex);return 1;}
         }
     }
 
     static partial class Check {
+        internal static void TrialParity(string[] paths) {
+            foreach(var path in paths) {
+                switch(Path.GetFileNameWithoutExtension(path)) {
+                    case "shape": case "guard": Parity(path,16,2,48,10); break;
+                    case "token": Parity(path,32,1,32,26); break;
+                    default: throw new ArgumentException("Unknown trial model");
+                }
+            }
+        }
         internal static void CaptureSuite() {
             RunIsolated(()=>{
                 var watch=new StillCapture(0);
@@ -27,53 +43,232 @@ namespace Dice {
                 Expect(!watch.Ready(null,1800) && !watch.Ready(moved,1900),"driver stall");
                 for(int i=2000;i<2400;i+=100)Expect(!watch.Ready(moved,i),"fresh views required");
                 Expect(watch.Ready(moved,2400) && watch.Expired(8000) && !watch.Ready(moved,8100),"bounded wait");
-                using(var form=new ReaderForm("out/capture/DiceReader/marks.onnx",fixtureRoot)) {
-                    form.EnableCapture();
+                string root="out/capture/DiceReader/";
+                Expect(ReaderForm.CheckoutCaptures(root)==Path.GetFullPath("../local-data/captures"),
+                    "checkout snapshots follow the executable");
+                Expect(ReaderForm.CheckoutCaptures(Path.GetPathRoot(Path.GetFullPath(root)))==null,
+                    "portable copy uses Windows storage");
+                var foreground=Frame.Load(root+"sample/mixed.png");
+                var clear=Frame.Load(root+"sample/mixed-empty.png");
+                var found=AutomaticReader.Locate(foreground,null,out var issue);
+                Console.WriteLine("Cold start: "+found.Length+" "+issue+" "+string.Join(" ",found));
+                Console.WriteLine("Clear: "+AutomaticReader.Locate(clear,null,out issue).Length+" "+issue);
+                var reader=new AutomaticReader();
+                int calls=0;
+                long now=0;
+                Read ReadDie(Frame frame,Rectangle box) {
+                    calls++;
+                    return new Read{Box=box,Accepted=true,Sides=6,Guess=3};
+                }
+                void Feed(Frame frame,int n=15) {
+                    for(int i=0;i<n;i++)reader.Observe(frame,now+=100,ReadDie,()=>false);
+                }
+                Feed(clear);
+                Expect(reader.Clear && reader.Background==clear,"clear reference learned automatically");
+                var emptyId=reader.RollId;
+                Feed(foreground);
+                Expect(reader.RollId!=emptyId && reader.Decision?.Dice.Count==6,"six dice without supplied count");
+                int held=calls;
+                var first=reader.RollId;
+                Feed(foreground,40);
+                Expect(calls==held && reader.RollId==first,"no duplicate reads while stationary");
+                Feed(clear);
+                Expect(reader.Clear && reader.RollId!=first,"clear tray releases previous roll");
+                Feed(foreground);
+                Expect(reader.Decision?.Dice.Count==6 && reader.RollId!=first,"reroll at same positions");
+                Expect(reader.Stale(now+900) && reader.Decision==null,"stale stream drops old labels");
+                reader.Reset();
+                Feed(foreground);
+                Expect(reader.Decision?.Dice.Count==6 && reader.Background==null,"cold start with dice visible");
+                var firstClock=reader.RollId;
+                Feed(clear,1);
+                Expect(reader.RollId!=firstClock && reader.Decision==null,"never reuse moved roll");
+                Feed(clear);
+                Expect(reader.Clear,"recover after motion");
+                Feed(f,1);
+                Expect(reader.Background==null && reader.Decision==null,"format change drops reference");
+
+                reader.Reset();
+                Feed(f,3);
+                var untouched=reader.RollId;
+                reader.HoldReview(f,new[]{new Rectangle(0,0,14,14)});
+                int beforeHold=calls;
+                Feed(f,25);
+                Expect(calls==beforeHold && reader.RollId==untouched,"manual box held before model vote");
+                Feed(moved,4);
+                Expect(reader.RollId!=untouched,"small change inside manually added box clears corrections");
+
+                using(var form=new ReaderForm(root+"marks.onnx",fixtureRoot)) {
+                    Expect(form.CaptureRoot==Path.Combine(Path.GetFullPath(fixtureRoot),"captures"),
+                        "isolated snapshots stay outside the review queue");
+                    Expect(form.DisplayedRoll==null,"no demo inference during construction");
+                    int lookups=0;
+                    var lookup=new TaskCompletionSource<DeviceInformation[]>();
+                    form.EnableCapture(enumerate:()=>{lookups++;return lookup.Task;});
                     form.StartPosition=FormStartPosition.Manual;
                     form.Location=new Point(-10000,-10000);form.ShowInTaskbar=false;
                     form.Show();Application.DoEvents();
-                    Expect(form.DisplayedTotal==40,"mixed startup");
-                    var toggle=form.Controls.OfType<Button>().Single(b=>b.Text=="More tools");
-                    var count=form.Controls.OfType<Panel>().SelectMany(p=>p.Controls.OfType<Panel>())
-                        .Where(p=>p.Visible).SelectMany(p=>p.Controls.OfType<NumericUpDown>()).Single(n=>n.Visible);
-                    Expect(count.Value==6,"compact count");
-                    toggle.PerformClick();
-                    Expect(toggle.Text=="Back" && count.Visible,"advanced count");
-                    toggle.PerformClick();
-                    Expect(count.Visible && form.DisplayedTotal==40,"return to compact tools");
-                    var path=form.WriteLabelSnapshot(out LabelSession session);
-                    Expect(session.Remaining==5 && session.Suggested && session.Score=="","six boxes without guesses");
-                    using(var editor=new LabelWindow(session)) {
-                        editor.StartPosition=FormStartPosition.Manual;
-                        editor.Location=new Point(-10000,-10000);editor.ShowInTaskbar=false;
-                        editor.Show();Application.DoEvents();
-                        using(var b=new Bitmap(editor.Width,editor.Height)) {
-                            editor.DrawToBitmap(b,new Rectangle(Point.Empty,b.Size));
-                            b.Save("out/evaluations/capture/labels.png",System.Drawing.Imaging.ImageFormat.Png);
+                    void Screen(string name) {
+                        Application.DoEvents();
+                        using(var b=new Bitmap(form.Width,form.Height)) {
+                            form.DrawToBitmap(b,new Rectangle(Point.Empty,b.Size));
+                            b.Save("out/evaluations/capture/"+name+".png",System.Drawing.Imaging.ImageFormat.Png);
                         }
-                        void Press(Keys key) {Expect(editor.HandleKey(key),key.ToString());}
-                        Press(Keys.F4);Press(Keys.D0);Press(Keys.Enter);
-                        Expect(session.Items[0].text=="0" && session.Items[0].value==10,"printed zero");
-                        Press(Keys.Control|Keys.Z);Press(Keys.Control|Keys.Right);
-                        Press(Keys.F6);Press(Keys.D2);Press(Keys.D0);Press(Keys.Enter);
-                        Expect(session.Items[0].value==20 && session.Items[0].suggested,"edited proposal");
-                        Press(Keys.F1);Press(Keys.D8);Press(Keys.Enter);
-                        Expect(session.Items.Count==1,"reject impossible result");
-                        Press(Keys.U);Press(Keys.Enter);
-                        Expect(!session.Items[1].readable,"unreadable");
-                        for(int i=0;i<4;i++)Press(Keys.Delete);
-                        Press(Keys.A);Press(Keys.Shift|Keys.Down);Press(Keys.M);Press(Keys.F2);Press(Keys.D4);Press(Keys.Enter);
-                        Expect(session.Items.Count==3 && !session.Items[2].suggested && session.Items[2].mark_xywh!=null,"missed die with scoring box");
-                        Press(Keys.Control|Keys.S);
-                        Expect(File.Exists(Path.Combine(path,"annotation.json")),"keyboard save");
                     }
-                    form.WriteLabelSnapshot(out LabelSession other);
-                    bool rejected=false;
-                    try {other.Save();} catch(ArgumentException){rejected=true;}
-                    Expect(rejected,"reject unfinished");
-                    while(!other.Body.IsEmpty)other.Skip();
-                    other.SetEmpty();other.Save();
-                    Expect(other.Empty && other.Items.Count==0,"explicit empty");
+                    Expect(lookups==1 && form.DisplayedRoll==null,"startup requests the camera once");
+                    lookup.SetResult(Array.Empty<DeviceInformation>());
+                    Application.DoEvents();
+                    var cameraButton=form.Controls.OfType<Panel>().SelectMany(p=>p.Controls.OfType<Button>())
+                        .Single(b=>b.Text=="Start camera");
+                    Expect(cameraButton.Enabled && form.DisplayedRoll==null &&
+                        form.Controls.OfType<Panel>().SelectMany(p=>p.Controls.OfType<Label>())
+                            .Any(l=>l.Text=="No camera found"),"no camera leaves a retry without a demo");
+                    Screen("no-camera");
+                    form.Demo(true);
+                    Screen("main");
+                    Expect(form.DisplayedTotal==40,"explicit mixed demo");
+                    var toggle=form.Controls.OfType<Button>().Single(b=>b.Text=="More tools");
+                    toggle.PerformClick();
+                    Expect(toggle.Text=="Back","advanced tools");
+                    toggle.PerformClick();
+                    Expect(form.DisplayedTotal==40,"return to automatic tools");
+                    int windows=Application.OpenForms.Count;
+                    void Key(Keys key) {
+                        Control target=form;
+                        while(target is ContainerControl c && c.ActiveControl!=null)target=c.ActiveControl;
+                        var msg=Message.Create(target.Handle,0x100,(IntPtr)key,IntPtr.Zero);
+                        Expect(target.PreProcessMessage(ref msg),"keyboard routing "+key);
+                    }
+                    Key(Keys.Space);
+                    var editor=form.Editor;
+                    var session=editor.Session;
+                    Expect(editor.Parent==form && editor.Visible && !toggle.Visible && Application.OpenForms.Count==windows,"inline review");
+                    var firstRead=form.DisplayedRoll.Dice.OrderBy(d=>d.Box.Left).First();
+                    Expect(session.Remaining==5 && session.Suggested && session.Sides==firstRead.Sides &&
+                        session.Score==firstRead.Guess.ToString() && session.Items.Count==0,"latest read, unconfirmed");
+                    Screen("labels");
+                    void Press(Keys key) {Expect(form.Editor.HandleKey(key),key.ToString());}
+                    Press(Keys.Control|Keys.S);
+                    Expect(!File.Exists(Path.Combine(session.Folder,"annotation.json")),"no unconfirmed save");
+                    Key(Keys.Tab);Press(Keys.Shift|Keys.Tab);
+                    Expect(session.Sides==firstRead.Sides,"type cycle");
+                    void Choose(int n) {
+                        for(int i=0;i<6 && form.Editor.Session.Sides!=n;i++)Press(Keys.Tab);
+                    }
+                    Choose(10);Press(Keys.D0);Press(Keys.Enter);
+                    Expect(session.Items[0].text=="0" && session.Items[0].value==10,"printed zero");
+                    Press(Keys.Control|Keys.Z);Press(Keys.Control|Keys.Right);
+                    Choose(20);Press(Keys.D2);Press(Keys.D0);Press(Keys.Enter);
+                    Expect(session.Items[0].value==20 && session.Items[0].suggested,"edited proposal");
+                    Choose(4);Press(Keys.D8);Press(Keys.Enter);
+                    Expect(session.Items.Count==1,"reject impossible result");
+                    Press(Keys.U);Press(Keys.Enter);
+                    Expect(!session.Items[1].readable,"unreadable");
+                    for(int i=0;i<4;i++)Press(Keys.Delete);
+                    Press(Keys.A);Press(Keys.Shift|Keys.Down);Press(Keys.M);Choose(6);Press(Keys.D4);Press(Keys.Enter);
+                    Expect(session.Items.Count==3 && !session.Items[2].suggested && session.Items[2].mark_xywh!=null,"missed die with scoring box");
+                    Key(Keys.Enter);
+                    Expect(form.Editor==null && File.Exists(Path.Combine(session.Folder,"annotation.json")),"return to reader");
+                    form.LabelSnapshot();
+                    var again=form.Editor.Session;
+                    Expect(again.Revisited && again.Score=="20" && again.Sides==20 && again.Remaining==2 &&
+                        again.Items.Count==0,"latest corrections carried on same roll only");
+                    var json=File.ReadAllText(Path.Combine(again.Folder,"prediction.json"));
+                    Expect(json.Contains("\"total\":40"),"corrections never replace predictions");
+                    Press(Keys.Escape);
+                    form.Demo(true);
+                    form.LabelSnapshot();
+                    Expect(!form.Editor.Session.Revisited && form.Editor.Session.Remaining==5,"new roll drops corrections");
+                    var mixed=form.Editor.Session;
+                    var rejected=mixed.Body;
+                    Key(Keys.N);
+                    Expect(mixed.NoDieBoxes.Single()==rejected && mixed.Items.Count==0 && mixed.Remaining==4,
+                        "No die advances without confirming a value");
+                    Press(Keys.Control|Keys.Z);
+                    Expect(!mixed.NoDieBoxes.Any() && mixed.Body==rejected && mixed.Suggested && mixed.Score=="3",
+                        "undo restores rejected suggestion");
+                    Key(Keys.Enter);
+                    var second=mixed.Body;
+                    Press(Keys.Control|Keys.Right);
+                    var adjusted=mixed.Body;
+                    var rejectButton=form.Editor.Controls.OfType<Panel>().SelectMany(p=>p.Controls.OfType<Button>())
+                        .Single(b=>b.Text.StartsWith("No die"));
+                    rejectButton.PerformClick();
+                    Expect(second!=adjusted && mixed.NoDieBoxes.Single()==adjusted,"button rejects adjusted region");
+                    Press(Keys.Control|Keys.Z);
+                    Expect(mixed.Body==adjusted && mixed.Items.Count==1 && !mixed.NoDieBoxes.Any(),"mixed undo order");
+                    for(int i=0;i<5;i++)Key(Keys.N);
+                    Key(Keys.Enter);
+                    string Labels(LabelSession data)=>File.ReadAllText(Path.Combine(data.Folder,"annotation.json"));
+                    string Box(Rectangle r)=>$"[{r.X},{r.Y},{r.Width},{r.Height}]";
+                    Expect(form.DisplayedTotal==3 && Labels(mixed).Contains("\"empty\":false") &&
+                        Labels(mixed).Contains("\"no_die_boxes\":[{\"box_xywh\":"+Box(adjusted)) &&
+                        Labels(mixed).Contains("\"proposal_xywh\":"+Box(second)),"mixed labels and original proposal");
+                    form.LabelSnapshot();
+                    var reopened=form.Editor.Session;
+                    Expect(reopened.Revisited && reopened.Remaining==0 && reopened.NoDieBoxes.Count()==5,
+                        "same roll keeps rejected regions");
+                    Key(Keys.N);
+                    Key(Keys.Enter);
+                    Expect(reopened.Empty && reopened.NoDieBoxes.Count()==6 && form.DisplayedRoll.Dice.Count==0 &&
+                        Labels(reopened).Contains("\"dice\":[]"),"all rejected means no dice");
+                    form.LabelSnapshot();
+                    Expect(form.Editor.Session.Body.IsEmpty && form.Editor.Session.NoDieBoxes.Count()==6,"empty review remembered");
+                    Press(Keys.Control|Keys.Z);
+                    Expect(form.Editor.Session.Body==rejected,"can restore a previous rejection");
+                    Press(Keys.Escape);Press(Keys.Escape);
+                    form.Demo(true);
+                    form.LabelSnapshot();
+                    var manual=form.Editor.Session;
+                    var blank=new Rectangle(55,350,100,100);
+                    Key(Keys.A);
+                    manual.SelectBody(blank);
+                    Key(Keys.N);
+                    Expect(manual.NoDieBoxes.Single()==blank && manual.Total==7 && manual.Remaining==5,
+                        "manually labeled background keeps all suggestions");
+                    Screen("no-die");
+                    for(int i=0;i<7;i++)Key(Keys.Enter);
+                    Expect(form.DisplayedTotal==40 && Labels(manual).Contains("\"proposal_xywh\":null"),
+                        "manual negative has no proposal and leaves actual dice intact");
+                    form.Demo(true);
+                    long when=0;
+                    void Stream(Frame image, int n) {
+                        for(int i=0;i<n;i++)form.ReceiveFrame(image,when+=110,()=>false);
+                    }
+                    Stream(foreground,12);
+                    Console.WriteLine("Cold-start sample with installed models: "+form.DisplayedRoll?.Status+" "+string.Join(", ",form.DisplayedRoll.Dice.Select(d=>d.Text)));
+                    Expect(form.DisplayedRoll.Dice.Count==6 && form.DisplayedTotal==40,"live startup with dice already present");
+                    Stream(clear,12);
+                    Expect(form.DisplayedRoll.Dice.Count==0,"available clear frame becomes a reference");
+                    Stream(foreground,12);
+                    Expect(form.DisplayedTotal==40,"automatically counted real model replay");
+                    form.WaitForPhoto(when);
+                    Stream(foreground,13);
+                    Expect(form.Editor!=null && form.Editor.Session.Sides==8 && form.Editor.Session.Score=="3","snapshot uses displayed vote");
+                    Key(Keys.D5);
+                    Key(Keys.Enter);
+                    for(int i=0;i<5;i++) Key(Keys.Enter);
+                    Key(Keys.Enter);
+                    Expect(form.DisplayedTotal==42,"reviewed values shown after saving");
+                    Stream(foreground,5);
+                    Expect(form.DisplayedTotal==42,"stationary corrections held");
+                    Screen("reviewed");
+                    form.WaitForPhoto(when);
+                    Stream(foreground,13);
+                    Expect(form.Editor.Session.Revisited && form.Editor.Session.Score=="5","repeat Space uses latest corrections");
+                    Key(Keys.Escape);
+                    Stream(clear,12);
+                    Stream(foreground,12);
+                    Expect(form.DisplayedTotal==40,"motion drops old corrections on identical reroll");
+                    form.WaitForPhoto(when);
+                    Stream(clear,13);
+                    Expect(form.Editor!=null && form.Editor.Session.Body.IsEmpty,"snapshot follows movement after keypress");
+                    var none=form.Editor.Session;
+                    Key(Keys.Enter);
+                    Expect(none.Empty && File.Exists(Path.Combine(none.Folder,"annotation.json")),"zero dice reviewed without a special key");
+                    form.WaitForPhoto(when);
+                    Stream(null,74);
+                    Expect(form.Editor==null && form.DisplayedRoll==null,"stalled snapshot cancelled");
                     form.Close();
                 }
             });

@@ -1,0 +1,139 @@
+"""Paired replay selection and scoring using temporary fixtures only."""
+from pathlib import Path
+import sys
+from tempfile import TemporaryDirectory
+import unittest
+from unittest.mock import patch
+
+from PIL import Image
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import compare_capture as replay
+from review_jobs import save_json, read_json
+from test_review_captures import sample, die, read
+
+
+def result(predictions, total=None, latency=3):
+    return dict(latency_ms=latency,predictions=predictions,total=total,
+                decision="Check dice" if total is None else f"Total   {total}")
+
+
+class CompareCapture(unittest.TestCase):
+    def setUp(self):
+        tmp = TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name).resolve()
+        self.manifest = self.root/"assisted.json"
+        self.output = self.root/"results"
+        self.runner = self.root/"runner.exe"
+        self.runner.write_bytes(b"mock")
+        self.rules = dict(comparison_sessions=["session-a"], comparison_sets=["sample"],
+                          reserved_sessions=["final"], reserved_sets=["reserved"])
+        self.training = dict(schema=2, session="train", set="train", id="training", image_sha256="4"*64)
+        self.configure()
+
+    def configure(self):
+        save_json(self.root/"splits.json",self.rules)
+        save_json(self.manifest,[self.training])
+
+    def frame(self, labeled=True, name="sample", color="red", **kwargs):
+        p,a = sample(**kwargs)
+        folder = self.root/"captures"/p["session"]/p["frame_id"]
+        folder.mkdir(parents=True)
+        Image.new("RGB",(160,80),color).save(folder/"frame.png")
+        save_json(folder/"prediction.json",p)
+        if labeled:
+            save_json(folder/"annotation.json",dict(a,set=name))
+        return folder
+
+    def test_first_frame_before_labels(self):
+        self.frame(labeled=False)
+        self.frame(time=101,frame="retry")
+        self.frame(time=102,frame="new",roll="ii")
+        self.frame(time=103,frame="other",roll="iii",name="reserved")
+        # Invalid files elsewhere must remain outside this comparison.
+        unrelated = self.root/"captures/final/unrelated"
+        unrelated.mkdir(parents=True)
+        (unrelated/"prediction.json").write_text("Invalid")
+        rows,skips = replay.select(self.root,self.manifest)
+        self.assertEqual([r["frame_id"] for r in rows],["new"])
+        self.assertEqual(sum(skips.values()),3)
+
+    def test_explicit_comparison_required_and_disjoint(self):
+        for key,values in [("comparison_sets",[]),("comparison_sessions",[]),
+                           ("reserved_sessions",["SESSION-A"]),("reserved_sets",[" Sample "])]:
+            with self.subTest(key):
+                save_json(self.root/"splits.json",dict(self.rules,**{key:values}))
+                with self.assertRaises(ValueError):
+                    replay.split(self.root,self.manifest)
+
+    def test_training_overlap(self):
+        folder = self.frame()
+        for change in [dict(session="SESSION-A"),dict(set="Sample"),
+                       dict(image_sha256=replay.digest(folder/"frame.png"))]:
+            save_json(self.manifest,[dict(self.training,**change)])
+            with self.assertRaisesRegex(ValueError,"training"):
+                replay.select(self.root,self.manifest)
+        Image.new("RGB",(160,80),"blue").save(folder/"empty.png")
+        save_json(self.manifest,[dict(self.training,image_sha256=replay.digest(folder/"empty.png"))])
+        with self.assertRaisesRegex(ValueError,"training"):
+            replay.select(self.root,self.manifest)
+
+    def test_reject_duplicates_assisted_and_bad_reference(self):
+        folder = self.frame()
+        label = folder/"annotation.json"
+        a = read_json(label)
+        save_json(label,dict(a,assisted=True))
+        with self.assertRaisesRegex(ValueError,"No eligible"):
+            replay.select(self.root,self.manifest)
+        save_json(label,a)
+        other = self.frame(frame="two",roll="two")
+        with self.assertRaisesRegex(ValueError,"Duplicate"):
+            replay.select(self.root,self.manifest)
+        Image.new("RGB",(160,80),"blue").save(other/"frame.png")
+        Image.new("RGB",(80,80)).save(other/"empty.png")
+        with self.assertRaisesRegex(ValueError,"dimensions"):
+            replay.select(self.root,self.manifest)
+
+    def test_errors_misses_withheld_and_false_totals(self):
+        self.frame(truth=[die(),die(x=50)])
+        self.frame(frame="ii",roll="ii",truth=[],color="green",time=200)
+        self.frame(frame="iii",roll="iii",truth=[die(score=None)],color="blue",time=300)
+        results = [
+            dict(index=0,installed=result([read(score=4),read(110)],7),
+                 candidate=result([read(),read(50,accepted=False)])),
+            dict(index=1,installed=result([read()],3),candidate=result([])),
+            dict(index=2,installed=result([read()],3),candidate=result([]))]
+        with patch.object(replay,"RUNNER",self.runner), patch.object(replay,"model_hashes",return_value={}), \
+                patch.object(replay,"replay",return_value=results):
+            replay.compare(self.root,self.root,self.manifest,self.output)
+            with self.assertRaisesRegex(ValueError,"fresh"):
+                replay.compare(self.root,self.root,self.manifest,self.output)
+        report = read_json(self.output/"report.json")
+        page = (self.output/"index.html").read_text(encoding="utf8")
+        self.assertIn("Wrong roll &rarr; Withheld",page)
+        self.assertIn("False total &rarr; Empty tray",page)
+        self.assertIn("Total on unreadable roll &rarr; Unreadable",page)
+        self.assertIn("../captures/session-a/first/frame.png",page)
+        installed, candidate = [report[role]["counts"] for role in replay.ROLES]
+        self.assertEqual((installed["wrong"],installed["extra"],installed["missed"]),(1,2,1))
+        self.assertEqual((installed["accepted_errors"],installed["empty_sent"],installed["unreadable_sent"]),(4,1,1))
+        self.assertEqual((candidate["right"],candidate["abstentions"],candidate["withheld"]),(1,1,1))
+        self.assertEqual(report["installed"]["latency_ms"]["observations"],3)
+        self.assertEqual(report["frames"][0]["installed"]["matches"],{"0":0})
+        self.assertEqual(report["provenance"]["training_manifest_sha256"],replay.digest(self.manifest))
+
+    def test_same_sum_does_not_hide_wrong_dice(self):
+        self.frame(truth=[die(),die(x=50)])
+        frames,_ = replay.select(self.root,self.manifest)
+        results = [dict(index=0,installed=result([read(),read(50)],6),
+                        candidate=result([read(score=2),read(50,score=4)],6))]
+        report = replay.summarize(frames,results)
+        self.assertEqual(report["installed"]["counts"]["exact"],1)
+        self.assertEqual(report["candidate"]["counts"]["exact"],0)
+        self.assertEqual(report["candidate"]["counts"]["wrong_roll"],1)
+        self.assertEqual(report["candidate"]["counts"]["incorrect_sum"],0)
+
+
+if __name__ == "__main__":
+    unittest.main()

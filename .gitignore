@@ -48,6 +48,7 @@ htmlcov/
 *.bin
 
 # Captures and annotations must be intentionally curated before sharing
+/local-data/
 captures/
 real-images/
 *.jsonl

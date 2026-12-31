@@ -13,6 +13,7 @@ Read [README](README.md), the [d6 investigation](dice-reader/INVESTIGATION.md) a
 
 | Change | Location |
 |---|---|
+| Private originals, reviews and individual die views | `local-data/captures/`, `local-data/review/` and `local-data/dice/`. Ignored by Git. |
 | Capture interface and tests | `dice-reader/capture/` and `dice-reader/checks/capture/` |
 | Model training, replay and packaging | `dice-reader/learning/`, `dice-reader/evaluation/` and `dice-reader/release/` |
 | Packed arrays, weights, reports and ZIPs | `dice-reader/out/` under `cache/`, `checkpoints/`, `evaluations/` and `releases/`. Studio stages model pairs directly under `out/`. |
@@ -36,6 +37,12 @@ Use Blender factory startup, a fresh output folder and a nonzero Python exit cod
 Check the d4 apex group, d10 printed zero scoring ten, 6/9 cues and numbered d6s. Pips, percentile dice and unreadable marks need separate handling. For [custom rolls](blender-dice/CUSTOM_ROLLS.md) keep demos separate. Compare actual world poses across resolutions using a common placement projection per aspect ratio. A shared seed alone changes pixel margins. Inspect marbling, small marks and overlapping glyphs.
 
 For the [numbered d6 workflow](docs/guides/render-numbered-d6.md) run the validator and inspect gallery overlays. The mask stores projected top paint IDs before glare and blur. Use `python dice-image-set/build_labels.py --dry-run` to inventory photos. Omitting the flag rewrites the output. `python dice-reader/evaluation/probe_d6_centers.py` measures the old printed-numeral diagnostic only.
+
+## Reviewing new camera captures
+
+When the user requests agent review of new captures, follow [the review procedure](docs/guides/review-loop.md#agent-review). Use the queue and assigned visual tasks only. Preserve original labels. Keep agent responses separate from explicit user approvals. Never import an agent response as a human decision. Read the current die library index before matching a physical die. Only approved development references can supply training styles. Use [independent proof review](docs/guides/review-reproduction.md) to check the artwork and finish.
+
+For [capture trials](docs/guides/capture-trials.md), exclude both comparison and final reservations from training. Replay only the assigned development comparison sessions and physical sets. Keep trial models separate from installed weights. Single-frame replay cannot verify temporal stability.
 
 ## Training and evaluation
 

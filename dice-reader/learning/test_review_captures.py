@@ -50,6 +50,17 @@ class CaptureReview(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)
 
+    def test_inferred_count_does_not_imply_a_user_setting(self):
+        p, a = sample(truth=[die(), die(58)])
+        p.update(source="AUTO    /    160 x 80", expected=1)
+        self.assertEqual(audit.tag(p, a)[3], "automatic count, burst")
+        counts = audit.compare(p, a)
+        self.assertEqual(counts["missed"], 1)
+        self.assertEqual(counts["wrong_roll"], 1)
+        self.assertEqual(counts["count_setting_mismatch"], 0)
+        p.update(camera=None, source="PHOTO    /    image.png")
+        self.assertEqual(audit.tag(p, a)[3], "automatic count, photo")
+
     def test_adjusting_a_suggestion_preserves_provenance(self):
         p, a = sample(truth=[die(x=11, suggested=True)])
         a["proposal_boxes"] = [p["predictions"][0]["box"]]
@@ -88,6 +99,25 @@ class CaptureReview(unittest.TestCase):
         counts = audit.compare(p, a)
         self.assertEqual((counts["missed"], counts["extra"], counts["accepted_extra"]), (1, 1, 1))
         self.assertEqual((counts["wrong_roll"], counts["wrong"]), (1, 0))
+
+    def test_explicit_no_die_boxes(self):
+        p, a = sample(reads=[read(), read(x=65)])
+        false_box = dict(box_xywh=[66, 8, 30, 30], suggested=True, proposal_xywh=read(x=65)["box"])
+        manual = dict(box_xywh=[120, 12, 20, 20], suggested=False)
+        a["no_die_boxes"] = [false_box, manual]
+        audit.check(p, a, 160, 80)
+        c = audit.compare(p, a)
+        self.assertEqual((c["marked_no_die"], c["dice"], c["right"], c["accepted_extra"]), (2, 1, 1, 1))
+        for bad in (None, [manual, manual], [dict(manual, box_xywh=die()["die_xywh"])],
+                    [dict(manual, box_xywh=[145, 20, 20, 20])], [dict(false_box, suggested=False)],
+                    [dict(false_box, proposal_xywh=read(x=75)["box"])]):
+            with self.assertRaises(ValueError):
+                audit.check(p, dict(a, no_die_boxes=bad), 160, 80)
+        p, a = sample(truth=[])
+        a["no_die_boxes"] = [dict(false_box, box_xywh=read()["box"], proposal_xywh=read()["box"])]
+        audit.check(p, a, 160, 80)
+        c = audit.compare(p, a)
+        self.assertEqual((c["marked_no_die"], c["empty_sent"], c["dice"]), (1, 1, 0))
 
     def test_unreadable_empty_and_unstable(self):
         p, a = sample(truth=[die(score=None)])

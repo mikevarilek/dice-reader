@@ -1,0 +1,277 @@
+"""Compare two mixed readers on explicitly assigned development rolls, without installing either."""
+import argparse
+from collections import Counter, defaultdict
+from hashlib import sha256
+from html import escape
+import json
+from math import ceil, isfinite
+import os
+from pathlib import Path
+import platform
+import re
+from statistics import median
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
+
+from PIL import Image
+
+PROJECT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(PROJECT/"learning"))
+import review_captures as audit
+from review_captures import read_json, require
+from review_jobs import SAFE
+
+INSTALLED = PROJECT/"out/capture/DiceReader"
+RUNNER = PROJECT/"out/evaluations/capture/CaptureChecks.exe"
+MODELS = tuple(name+".onnx" for name in read_json(PROJECT/"learning/studio_weights.json"))
+ROLES = ("installed", "candidate")
+
+
+def digest(path):
+    return sha256(path.read_bytes()).hexdigest()
+
+
+def model_hashes(folder):
+    return {name: digest(folder/name) for name in MODELS}
+
+
+def split(root, manifest):
+    rules = read_json(root/"splits.json")
+
+    def identifiers(key):
+        values = rules.get(key)
+        require(type(values) is list and all(isinstance(x, str) and x.strip() for x in values),
+                f"Configure {key} in splits.json")
+        return {x.strip().casefold() for x in values}
+
+    sessions, sets = identifiers("comparison_sessions"), identifiers("comparison_sets")
+    require(sessions and sets, "Assign both comparison_sessions and comparison_sets")
+    require(not sessions & identifiers("reserved_sessions") and not sets & identifiers("reserved_sets"),
+            "Comparison overlaps a final reserved session or set")
+    training = json.loads(manifest.read_text(encoding="utf-8-sig"))
+    require(isinstance(training, list) and training, "Expected a nonempty assisted.json training manifest")
+    hashes = set()
+    for row in training:
+        require(row["schema"] == 2 and row["session"].strip() and row["set"].strip() and row["id"]
+                and re.fullmatch("[0-9a-fA-F]{64}", row["image_sha256"]), "Invalid training provenance")
+        require(row["session"].strip().casefold() not in sessions and row["set"].strip().casefold() not in sets,
+                "Comparison overlaps a training session or set")
+        hashes.add(row["image_sha256"].lower())
+    return sessions, sets, hashes
+
+
+def select(root, manifest):
+    """Select by saved time before inspecting labels. A retry cannot replace an unlabeled first view."""
+    sessions, sets, training = split(root, manifest)
+    captures = root.resolve()/"captures"
+    folders = {d.name.casefold(): d for d in captures.iterdir() if d.name.casefold() in sessions}
+    require(folders.keys() == sessions, "Missing comparison session")
+    skipped, seen, selected = Counter(), set(), []
+    for session in sorted(folders.values()):
+        require(SAFE.fullmatch(session.name) and session.resolve() == session, "Invalid session folder")
+        first = {}
+        for file in sorted(session.glob("*/prediction.json")):
+            require(file.resolve() == file, "Linked prediction file")
+            p = read_json(file)
+            require(p["session"] == session.name and p["frame_id"] == file.parent.name
+                    and SAFE.fullmatch(p["frame_id"]) and SAFE.fullmatch(p["roll_id"]), "Mismatched IDs")
+            stamp = re.fullmatch(r"/Date\((\d+)\)/", p["time"])
+            require(stamp, "Invalid timestamp")
+            item = (int(stamp[1]), file, p)
+            if p["roll_id"] in first:
+                skipped["repeated frame"] += 1
+                item = min(item, first[p["roll_id"]])
+            first[p["roll_id"]] = item
+        for time, file, p in sorted(first.values()):
+            label = file.with_name("annotation.json")
+            if p["synthetic"] or not p.get("camera") or p.get("manual_boxes") or not label.is_file():
+                skipped["not a labeled camera frame"] += 1
+                continue
+            require(label.resolve() == label, "Linked annotation file")
+            a = read_json(label)
+            if a.get("assisted") or a.get("synthetic") or a.get("set", "").strip().casefold() not in sets:
+                skipped["outside comparison sets or assisted"] += 1
+                continue
+            frame, empty = file.with_name("frame.png"), file.with_name("empty.png")
+            require(frame.resolve() == frame and empty.resolve() == empty, "Linked image file")
+            audit.check(p, a, p["width"], p["height"], allow_unscored=True)
+            hashes = {x.name:digest(x) for x in (file, label, frame, empty) if x.is_file()}
+            require(not set(hashes.values()) & training, "Comparison image overlaps training data")
+            require(hashes["frame.png"] not in seen, "Duplicate image under different comparison roll IDs")
+            seen.add(hashes["frame.png"])
+            for image in [frame] + ([empty] if empty.is_file() else []):
+                with Image.open(image) as im:
+                    require(im.format == "PNG" and im.size == (p["width"], p["height"]), "Wrong image dimensions")
+                    im.verify()
+            selected.append(dict(session=p["session"], frame_id=p["frame_id"], roll_id=p["roll_id"],
+                                 time_ms=time, set=a["set"], reference=audit.tag(p,a)[4],
+                                 hashes=hashes, truth=a, width=p["width"], height=p["height"]))
+    require(selected, "No eligible first frames with original comparison labels")
+    return selected, skipped
+
+
+def replay(root, candidate, selected):
+    with TemporaryDirectory(prefix="capture-pair-") as scratch:
+        source, result = Path(scratch)/"input.jsonl", Path(scratch)/"output.jsonl"
+        with source.open("x", encoding="utf8") as f:
+            for i, row in enumerate(selected):
+                folder = root/"captures"/row["session"]/row["frame_id"]
+                empty = str(folder/"empty.png") if "empty.png" in row["hashes"] else None
+                print(json.dumps(dict(index=i, frame=str(folder/"frame.png"), empty=empty)),file=f)
+        subprocess.run([RUNNER, "--replay", INSTALLED, candidate, source, result], cwd=PROJECT,
+                       check=True, stdout=subprocess.DEVNULL, timeout=120+60*len(selected))
+        return [json.loads(line) for line in result.read_text(encoding="utf8").splitlines()]
+
+
+def summarize(selected, results):
+    require(len(selected) == len(results), "Replay is incomplete")
+    summary = {}
+    for role in ROLES:
+        totals = Counter({key:0 for key in ("dice predictions accepted missed extra accepted_extra "
+                          "accepted_unreadable right wrong raw_joint readable readable_matched type_correct "
+                          "readable_type_correct readable_rolls exact withheld wrong_roll unreadable_sent "
+                          "unreadable_rolls empty empty_with_boxes empty_sent").split()})
+        by_type, by_reference, times = {}, defaultdict(Counter), []
+        for i, (row, pair) in enumerate(zip(selected, results)):
+            require(pair["index"] == i, "Mismatched replay order")
+            result = pair[role]
+            require(isfinite(result["latency_ms"]) and result["latency_ms"] >= 0, "Invalid latency")
+            times.append(result["latency_ms"])
+            # This replay supplies no count. Never reuse the historical reader's count or predictions.
+            reading = dict(result, source="AUTO    /    replay", camera="replay", synthetic=False,
+                           expected=max(1,len(result["predictions"])))
+            counts = audit.compare(reading, row["truth"], by_type)
+            require(not counts["inconsistent"], "Inconsistent displayed total")
+            counts["accepted_errors"] = counts["wrong"]+counts["accepted_extra"]+counts["accepted_unreadable"]
+            counts["abstentions"] = counts["readable_matched"]-counts["right"]-counts["wrong"]
+            counts["totals_sent"] = int(result["total"] is not None)
+            row[role] = dict(result, counts=counts,
+                             matches=audit.match(row["truth"]["dice"], result["predictions"]))
+            totals.update(counts)
+            by_reference[row["reference"]].update(counts)
+        summary[role] = dict(counts=totals, by_type=by_type, by_reference=by_reference,
+                             latency_ms=dict(median=median(times), p95=sorted(times)[ceil(.95*len(times))-1],
+                                             observations=len(times)))
+    return summary
+
+
+def outcome(counts):
+    for field, label in (("exact","Exact"), ("wrong_roll","Wrong roll"), ("withheld","Withheld"),
+                         ("empty_sent","False total"), ("empty","Empty tray"),
+                         ("unreadable_sent","Total on unreadable roll")):
+        if counts.get(field):
+            return label
+    return "Unreadable"
+
+
+def roll_detail(row, root, folder):
+    frame = root/"captures"/row["session"]/row["frame_id"]/"frame.png"
+    photo = escape(Path(os.path.relpath(frame,folder)).as_posix())
+    title = escape(row["set"]+" / "+row["roll_id"])
+    results = [row[role] for role in ROLES]
+    before, after = [outcome(r["counts"]) for r in results]
+    html = [f'<details><summary>{title} &middot; {before} &rarr; {after}</summary>',
+            f'<p>Session {escape(row["session"])} &middot; {escape(row["reference"])} labels</p>',
+            f'<a href="{photo}"><img loading="lazy" src="{photo}" alt="Original comparison roll"></a>',
+            '<table><tr><th>Label</th><th>Installed</th><th>Candidate</th></tr>']
+
+    def prediction(item):
+        if item is None:
+            return "Missed"
+        status = "" if item["Accepted"] else " (withheld)"
+        return escape(f'd{item["Sides"]} = {item["Guess"]}{status}')
+
+    def line(label, values):
+        html.append(f'<tr><td>{label}</td><td>{values[0]}</td><td>{values[1]}</td></tr>')
+
+    for i, die in enumerate(row["truth"]["dice"]):
+        label = escape(die["dice_type"]+" = "+(str(die["value"]) if die["readable"] else "?"))
+        line(label, [prediction(r["predictions"][r["matches"][i]]) if i in r["matches"] else "Missed"
+                     for r in results])
+    line("Extra boxes", ["<br>".join(prediction(p) for j,p in enumerate(r["predictions"])
+                                     if j not in r["matches"].values()) or "None" for r in results])
+    line("Decision", [escape(r["decision"]) for r in results])
+    html.append("</table></details>")
+    return "".join(html)
+
+
+def write_summary(report, root, folder):
+    fields = [("Readable rolls", "readable_rolls"), ("Exact rolls", "exact"),
+              ("Wrong rolls with a total", "wrong_roll"), ("Withheld rolls", "withheld"),
+              ("Readable dice", "readable"), ("Accepted regions", "accepted"),
+              ("Wrong accepted regions", "accepted_errors"), ("Missed dice", "missed"),
+              ("Extra boxes", "extra"), ("Withheld matched dice", "abstentions"),
+              ("Empty trays", "empty"), ("False totals on empty trays", "empty_sent"),
+              ("Unreadable rolls", "unreadable_rolls"), ("Totals on unreadable rolls", "unreadable_sent")]
+    rows = []
+    for label, key in fields:
+        cells = [report[role]["counts"].get(key, 0) for role in ROLES]
+        rows.append(f"<tr><td>{label}</td><td>{cells[0]}</td><td>{cells[1]}</td></tr>")
+    ms = [report[r]["latency_ms"]["median"] for r in ROLES]
+    rows.append(f"<tr><td>Median read time (ms)</td><td>{ms[0]:.1f}</td><td>{ms[1]:.1f}</td></tr>")
+    changes = []
+    unchanged = []
+    for row in report["frames"]:
+        left, right = [outcome(row[r]["counts"]) for r in ROLES]
+        target = unchanged if left == right else changes
+        target.append(roll_detail(row,root,folder))
+    skipped = ", ".join(f"{escape(k)} ({v})" for k,v in report["skipped"].items()) or "None"
+    body = f"""<!DOCTYPE html><html lang="en"><meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1"><title>Reader comparison</title>
+    <style>body{{max-width:840px;margin:40px auto;padding:0 4%;font:16px/1.5 system-ui;color:#173740}}
+    td,th{{padding:8px;text-align:right}}td:first-child,th:first-child{{text-align:left}}
+    table{{width:100%;border-collapse:collapse;overflow-wrap:anywhere}}img{{width:100%;border-radius:8px}}
+    tr:nth-child(even){{background:#e8f5f3}}a,summary{{color:#006353}}summary{{cursor:pointer;font-weight:bold}}
+    details{{border-top:1px solid #abc;padding:12px 0;overflow-wrap:anywhere}}</style>
+    <h1>Same rolls, two readers</h1><p>{escape(report["protocol"])}</p>
+    <table><tr><th>Measure</th><th>Installed</th><th>Candidate</th></tr>{"".join(rows)}</table>
+    <p>Check misses, withheld results and wrong totals together. A version that answers less often can
+    appear safer. No model has been installed.</p><p>Skipped frames &middot; {skipped}</p>
+    <a href="report.json">Full predictions, timings and source hashes</a>
+    <h2>Changed outcomes ({len(changes)})</h2>{"".join(changes)}
+    <h2>Same outcome ({len(unchanged)})</h2>{"".join(unchanged)}</html>"""
+    (folder/"index.html").write_text(body, encoding="utf8")
+
+
+def compare(root, candidate, manifest, output):
+    root, candidate, manifest = root.resolve(), candidate.resolve(), manifest.resolve()
+    require(not output.exists(), "Choose a fresh comparison directory")
+    selected, skipped = select(root, manifest)
+    provenance = dict(training_manifest_sha256=digest(manifest), splits_sha256=digest(root/"splits.json"),
+                      runner_sha256=digest(RUNNER), installed=model_hashes(INSTALLED),
+                      candidate=model_hashes(candidate), cpu=os.environ.get("PROCESSOR_IDENTIFIER",platform.processor()),
+                      platform=platform.platform())
+    result = replay(root, candidate, selected)
+    require(digest(manifest) == provenance["training_manifest_sha256"]
+            and digest(root/"splits.json") == provenance["splits_sha256"]
+            and digest(RUNNER) == provenance["runner_sha256"]
+            and model_hashes(candidate) == provenance["candidate"]
+            and model_hashes(INSTALLED) == provenance["installed"], "Comparison inputs changed during replay")
+    for row in selected:
+        folder = root/"captures"/row["session"]/row["frame_id"]
+        require(all(digest(folder/key) == value for key,value in row["hashes"].items()),
+                "Comparison capture changed during replay")
+    report = dict(protocol="Development comparison. First camera frame per roll. Automatic count, single frame, "
+                  "saved empty reference when available. Excludes decode and model loading. Includes first use. "
+                  "Alternating reader order. Training exclusions are relative to the supplied manifest.",
+                  provenance=provenance, frames=selected, skipped=skipped, **summarize(selected,result))
+    output.mkdir(parents=True,exist_ok=False)
+    with (output/"report.json").open("x",encoding="utf8") as f:
+        json.dump(report,f,indent=2,allow_nan=False)
+    write_summary(report,root,output)
+    return report
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--root",type=Path,default=PROJECT.parent/"local-data")
+    for option in ("--candidate", "--manifest", "--output"):
+        parser.add_argument(option,type=Path,required=True)
+    args = parser.parse_args()
+    try:
+        report = compare(args.root,args.candidate,args.manifest,args.output)
+    except (KeyError,ValueError,TypeError,OSError,subprocess.SubprocessError) as exc:
+        parser.error(str(exc))
+    print(json.dumps({role:report[role] for role in ROLES},indent=2))
+    print(args.output/"report.json")

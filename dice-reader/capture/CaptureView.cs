@@ -1,0 +1,353 @@
+using System;
+using System.Drawing;
+using System.Linq;
+using System.Threading.Tasks;
+using System.Windows.Forms;
+using DeviceInformation=Windows.Devices.Enumeration.DeviceInformation;
+
+namespace Dice {
+    sealed partial class ReaderForm {
+        readonly Timer captureTimer = new Timer { Interval=100 };
+        readonly AutomaticReader automatic = new AutomaticReader();
+        StillCapture waiting;
+        LabelSession lastLabels;
+        Roll human, original;
+        int lastType=6;
+        bool compact;
+        long editingStarted, pausedDuration;
+        Button options;
+        Control[] underlying;
+        internal LabelEditor Editor {get; private set;}
+        long CaptureTime => clock.ElapsedMilliseconds - pausedDuration;
+
+        internal void EnableCapture(bool preview=false, Func<Task<DeviceInformation[]>> enumerate=null) {
+            Text="Dice Reader";
+            var top=Controls.OfType<Button>().ToArray();
+            var advanced=sidebar.Controls.Cast<Control>().Where(c=>c.Top>=119 && c!=inspector && c!=teaching).ToArray();
+            var oldSave=advanced.Single(c=>c.Text=="Save raw frame + result");
+            var save=ActionAt(sidebar,"Snapshot + label",16,274,274,RequestCapture);
+            var simple=Add(sidebar,new Panel(),0,131,306,440);
+            var snapshot=ActionAt(simple,"Label snapshot      Space",16,0,274,RequestCapture,true);
+            snapshot.Height=46;
+            TextAt(simple,"Roll when ready",16,72,274,32,18,Color.White,true);
+            TextAt(simple,"Keep the dice apart on a plain surface. The reader waits for movement to stop and counts the dice it finds.",16,107,274,93,15,Gray);
+            TextAt(simple,"Label a photo",16,214,274,32,18,Color.White,true);
+            TextAt(simple,"Press Space, then let the camera settle. Check each die with Tab, the number keys and Enter.",16,249,274,86,15,Gray);
+            ActionAt(simple,"Open photo",16,365,132,OpenCapturePhoto);
+            ActionAt(simple,"Roll lab",156,365,134,OpenRollLab);
+            options=ActionAt(this,"More tools",ClientSize.Width-162,15,140,()=>Toggle(!compact));
+            options.Anchor=AnchorStyles.Right|AnchorStyles.Top;
+
+            void Toggle(bool basic) {
+                compact=basic;
+                captureTimer.Stop();
+                timer.Stop();
+                RestoreMachine();
+                foreach(var b in top)b.Visible=!basic;
+                options.Text=basic?"More tools":"Back";
+                options.Left=basic?ClientSize.Width-162:202;
+                options.Width=basic?140:80;
+                options.Anchor=basic?AnchorStyles.Right|AnchorStyles.Top:AnchorStyles.Left|AnchorStyles.Top;
+                origin.Left=basic?212:292;
+                origin.Width=Math.Max(1,ClientSize.Width-origin.Left-(basic?325:603));
+                simple.Visible=basic;
+                foreach(var c in advanced)c.Visible=!basic && c!=oldSave;
+                save.Visible=!basic;
+                pause.Visible=!basic;
+                start.Width=basic?274:132;
+                lockOnRead.Visible=!basic;
+                if(basic) {
+                    mode.SelectedIndex=0;
+                    teaching.Visible=inspector.Visible=false;
+                    if(camera!=null) BeginAutomatic();
+                    else ShowReviewed();
+                } else {
+                    ShowInspector();
+                    if(camera!=null && !locked && !paused) {
+                        burst.Reset();
+                        ClearResult(empty==null?"Set a reference or return to automatic mode":"Waiting for a still roll");
+                        fresh=clock.ElapsedMilliseconds;
+                        timer.Start();
+                    }
+                }
+            }
+            // Studio opens the device asynchronously and starts its timer after
+            // setting the button text. Take ownership once that handler returns.
+            start.TextChanged+=(s,e)=>{
+                if(camera==null) {
+                    captureTimer.Stop();
+                    automatic.Reset();
+                    lastLabels=null;human=original=null;
+                } else if(compact && IsHandleCreated) {
+                    BeginInvoke(new Action(()=>{if(!IsDisposed && compact && camera!=null)BeginAutomatic();}));
+                }
+            };
+
+            cameraSettings.Click+=(s,e)=>{if(compact && camera!=null)BeginAutomatic();};
+            mode.SelectedIndexChanged+=(s,e)=>{if(compact)teaching.Visible=inspector.Visible=false;};
+            captureTimer.Tick+=(s,e)=>PollCapture();
+            FormClosing+=(s,e)=>{if(Editor!=null && !Editor.AllowClose())e.Cancel=true;};
+            FormClosed+=(s,e)=>captureTimer.Dispose();
+            Toggle(true);
+            if(preview) {
+                // Explicit command-line previews must never photograph the user.
+                Demo(true);
+                return;
+            }
+            ShowInput(null,"CAMERA");
+            ClearResult("Looking for a camera");
+            start.EnabledChanged+=(s,e)=>{
+                if(!start.Enabled || camera!=null || current!=null || choices!=null)return;
+                ShowInput(null,"OFFLINE");
+                ClearResult(devices.Text.StartsWith("No cameras")?"No camera found":"Camera unavailable");
+                detail.Text="Connect a camera or check camera access, then press C to retry.";
+                caption.Text="You can also open a photo with O or choose More tools for demos.";
+            };
+            // Wait for the window and its UI context before enumerating devices.
+            Shown+=(s,e)=>{
+                if(!IsDisposed && current==null && camera==null)StartStop(enumerate??Camera.List);
+            };
+        }
+
+        void BeginAutomatic() {
+            timer.Stop();
+            UnlockFrame();
+            paused=false;pause.Text="Freeze";
+            lockOnRead.Checked=false;
+            burst.Reset();
+            automatic.Reset(empty);
+            lastLabels=null;human=original=null;
+            rollId=automatic.RollId;
+            ClearResult("Waiting for the camera");
+            captureTimer.Start();
+        }
+
+        void OpenCapturePhoto() {
+            var before=rollId;
+            OpenFile(0);
+            if(camera!=null || (before==rollId && !cropped))return;
+            if(before!=rollId)lastLabels=null;
+            human=original=null;
+            if(cropped && current!=null) {
+                // Keep the original pixels and allow the editor to draw missed boxes.
+                cropped=false;
+                source="PHOTO    /    "+source.Substring(source.IndexOf('/')+1).Trim();
+                origin.Text=source;
+                DisplayAutomatic(AutomaticReader.Single(current,null,Predict));
+                ShowReviewed();
+            }
+        }
+
+        protected override bool ProcessCmdKey(ref Message msg,Keys key) {
+            bool repeated=(msg.LParam.ToInt64() & (1L<<30))!=0;
+            if(Editor!=null) {
+                if(repeated && (key==Keys.Space || key==Keys.Enter || key==Keys.Escape ||
+                    (key==Keys.N && !Editor.ActiveControlIsTextBox)))return true;
+                return Editor.HandleKey(key) || base.ProcessCmdKey(ref msg,key);
+            }
+            if(waiting!=null) {
+                if(key==Keys.Escape)EndWait("Snapshot cancelled");
+                return true;
+            }
+            if(!sidebar.Enabled || devices.DroppedDown || mode.DroppedDown || kind.DroppedDown)
+                return base.ProcessCmdKey(ref msg,key);
+            Action act=null;
+            if(key==Keys.Space)act=RequestCapture;
+            else if(compact && key==Keys.C)act=()=>start.PerformClick();
+            else if(compact && key==Keys.O)act=OpenCapturePhoto;
+            if(act==null)return base.ProcessCmdKey(ref msg,key);
+            if(!repeated)Guard(act);
+            return true;
+        }
+
+        void DisplayAutomatic(Roll result) {
+            if(human!=null && ReferenceEquals(shown,human) && lastLabels!=null && lastLabels.SameRoll(rollId))return;
+            if(result==null) {
+                if(shown!=null || status.Text!="Waiting for a still roll")ClearResult("Waiting for a still roll");
+                return;
+            }
+            if(ReferenceEquals(shown,result))return;
+            confirmed=null;
+            shown=result;
+            retry.Visible=false;
+            status.Width=footer.Width-30;
+            status.Text=result.Dice.Count==0 && result.Problem==""?
+                (camera==null?"No dice found":"Ready to roll"):result.Status;
+            status.ForeColor=result.Total.HasValue || result.Dice.Count==0?Teal:Amber;
+            detail.Text=string.Join("     ",result.Dice.Select(d=>d.Accepted?"d"+d.Sides+"   "+d.Guess:"?"));
+            caption.Text=result.Dice.Count==0?"Space to label a photo":result.Dice.Count+" found    /    Check the count and values before use";
+            canvas.Invalidate();
+        }
+
+        void RestoreMachine() {
+            if(human!=null && ReferenceEquals(shown,human)) {
+                shown=null;
+                DisplayAutomatic(original);
+            }
+            human=original=null;
+        }
+
+        void ShowReviewed() {
+            if(!compact || lastLabels==null || !lastLabels.SameRoll(rollId) || current==null)return;
+            if(human==null) {
+                original=shown;
+                human=new Roll();
+                foreach(var item in lastLabels.Items)
+                    human.Dice.Add(new Read {Box=item.Box(),Sides=int.Parse(item.dice_type.Substring(1)),
+                        Guess=item.value??0,Accepted=item.readable});
+            }
+            shown=human;
+            status.Text=human.Dice.Count==0?"No dice":human.Total.HasValue?"Your total   "+human.Total:"Labels saved";
+            status.ForeColor=Teal;
+            detail.Text=string.Join("     ",human.Dice.Select(d=>d.Text));
+            caption.Text="Your labels    /    Space to review"+(camera==null?"":"    /    Roll again when ready");
+            canvas.Invalidate();
+        }
+
+        void RequestCapture() {
+            if(Editor!=null || waiting!=null)return;
+            if(camera==null || (!compact && (locked || paused))) {LabelSnapshot();return;}
+            timer.Stop();
+            WaitForPhoto(CaptureTime);
+            captureTimer.Start();
+        }
+
+        internal void WaitForPhoto(long now) {
+            waiting=new StillCapture(now);
+            SourceControls(false);footer.Enabled=false;
+            status.Text="Let the camera settle";
+            detail.Text="Esc cancels the snapshot.";
+            caption.Text="";
+        }
+
+        void EndWait(string message) {
+            waiting=null;
+            SourceControls(true);footer.Enabled=true;
+            if(!compact || camera==null)captureTimer.Stop();
+            if(message!=null) {
+                if(!compact) {burst.Reset();ReadAgain();}
+                else {shown=null;DisplayAutomatic(automatic.Decision); ShowReviewed();}
+                caption.Text=message;
+            }
+        }
+
+        void PollCapture() {
+            if(camera==null || Editor!=null) {captureTimer.Stop();return;}
+            if(!Enabled || Application.OpenForms.Cast<Form>().Any(f=>f.Modal))return;
+            try {
+                long startTime=CaptureTime;
+                var raw=camera.Latest();
+                ReceiveFrame(raw,CaptureTime,()=>CaptureTime-startTime>=80);
+            } catch(Exception ex) {
+                if(waiting!=null)EndWait(null);
+                captureTimer.Stop();
+                Disconnect("Camera stopped");
+                MessageBox.Show(this,ex.Message,"Camera");
+            }
+        }
+
+        internal void ReceiveFrame(Frame raw, long now, Func<bool> timeUp) {
+            if(waiting!=null && waiting.Expired(now)) {
+                EndWait("No steady image. Nothing saved. Press Space to try again.");
+                return;
+            }
+            if(raw==null) {
+                if(compact && automatic.Stale(now)) {
+                    lastLabels=null;human=original=null;
+                    ShowInput(null,"CAMERA");
+                    ClearResult("Waiting for fresh frames");
+                }
+                return;
+            }
+            var frame=CameraView(raw);
+            ShowInput(frame,(compact?"AUTO":"LIVE")+"    /    "+frame.W+" x "+frame.H);
+            if(compact) {
+                automatic.Observe(frame,now,Predict,timeUp);
+                if(rollId!=automatic.RollId) {
+                    lastLabels=null;human=original=null;
+                    rollId=automatic.RollId;
+                }
+                empty=automatic.Background;
+                if(waiting==null) {
+                    DisplayAutomatic(automatic.Decision);
+                    return;
+                }
+                if(automatic.Decision==null && human==null)shown=null;
+            }
+            if(waiting==null || !waiting.Ready(frame,now))return;
+            EndWait(null);
+            if(compact) {
+                var reviewedSource=lastLabels!=null && lastLabels.SameRoll(rollId)?original:null;
+                RestoreMachine();
+                shown=null;
+                var settled=automatic.Decision;
+                DisplayAutomatic(settled??reviewedSource??AutomaticReader.Single(frame,empty,Predict));
+                if(settled!=null)confirmed=frame;
+            } else {
+                burst.Reset();
+                ClearResult("Snapshot ready");
+                if(empty!=null)Analyze(false);
+            }
+            Guard(LabelSnapshot);
+            if(Editor==null && !compact)ReadAgain();
+        }
+
+        internal string WriteLabelSnapshot(out LabelSession record) {
+            // Human corrections can be shown on the canvas, but must never be
+            // serialized into prediction.json as the reader's answer.
+            var visible=shown;
+            try {
+                if(human!=null && ReferenceEquals(shown,human))shown=original;
+                if(compact && (camera!=null || source.StartsWith("PHOTO") || source.StartsWith("AUTO"))) {
+                    updating=true;
+                    try {count.Value=Math.Max(1,Math.Min(12,shown?.Dice.Count??0));}
+                    finally {updating=false;}
+                }
+                var path=WriteSnapshot(out Frame frame,out string id);
+                record=new LabelSession(frame,path,session,rollId,id,demo,
+                    shown?.Dice.ToArray()??Array.Empty<Read>(),setName,lighting,lastType,lastLabels);
+                return path;
+            } finally {shown=visible;}
+        }
+
+        internal void LabelSnapshot() {
+            if(current==null)throw new InvalidOperationException("Open a photo or start the camera first.");
+            if(Editor!=null)return;
+            editingStarted=clock.ElapsedMilliseconds;
+            WriteLabelSnapshot(out LabelSession record);
+            var editor=new LabelEditor(record,ClientSize,FinishLabels) {Dock=DockStyle.Fill};
+            captureTimer.Stop();timer.Stop();
+            Editor=editor;
+            underlying=Controls.Cast<Control>().Where(c=>c.Visible).ToArray();
+            foreach(var c in underlying)c.Visible=false;
+            Controls.Add(editor);
+            editor.BringToFront();
+            editor.Focus();
+        }
+
+        void FinishLabels(bool saved) {
+            var panel=Editor;
+            var record=panel.Session;
+            if(saved) {
+                setName=record.Set;lighting=record.Lighting;lastType=record.Sides;
+                RestoreMachine();
+                lastLabels=record;
+                if(compact && automatic.RollId==rollId)
+                    automatic.HoldReview(record.Image,record.Items.Select(d=>d.Box()).Concat(record.NoDieBoxes).ToArray());
+            }
+            Editor=null;
+            Controls.Remove(panel);
+            panel.Dispose();
+            foreach(var c in underlying)c.Visible=true;
+            underlying=null;
+            pausedDuration+=clock.ElapsedMilliseconds-editingStarted;
+            if(compact && automatic.RollId==rollId)confirmed=null;
+            caption.Text=saved?"Labels saved":"Photo saved without labels";
+            ShowReviewed();
+            if(camera!=null) {
+                if(compact)captureTimer.Start();
+                else if(!locked && !paused)ReadAgain();
+            }
+        }
+    }
+}

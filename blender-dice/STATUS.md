@@ -8,6 +8,8 @@ The [revised guide](../skills/match-dice/examples/amber.json) describes six phys
 
 Follow [the skill](../skills/match-dice/SKILL.md) to recreate the six face proofs, substituting `render-review/amber-faces` for the output. Add `--previous render-review/photo-round` to the comparison command for the earlier version. All six camera-facing marks matched the rendered RGB checks. The minimum visible mask overlap was 99.95%.
 
+A [separate visual review](../render-review/amber-review-aligned/review.html) compared the six aligned amber d6 development photos with that proof. Faces 2 and 5 looked close. The camera image of 3 was blurry. Face 1 lost resin streaks, 4 had different corner artwork and the underline on 6 was shorter and thinner. Correct labels and visible paint still left these differences. The [review guide](../docs/guides/review-reproduction.md#reproduce-the-amber-example) records the command and inputs. This exercise did not use new camera approvals.
+
 For the mixed scene use the same profile, Blender 5.0 and CPU setup with these commands. Keep existing results by choosing unused output paths.
 
 ~~~powershell

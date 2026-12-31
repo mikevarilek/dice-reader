@@ -1,0 +1,136 @@
+"""Collection priorities and per-patch training weights, scoped to active development data."""
+from collections import Counter, defaultdict
+from html import escape
+
+from review_captures import TYPES, iou, match
+from review_jobs import save_json
+
+
+def failure_tags(p, annotation):
+    """Match whole bodies, ignoring the prediction's type, score and acceptance."""
+    guesses = p.get("predictions")
+    dice = annotation["dice"]
+    negatives = annotation.get("no_die_boxes", [])
+    if guesses is None:
+        return ["unscored"]*len(dice), ["unscored"]*len(negatives)
+    pairs = match(dice, guesses)
+    positive = []
+    for i, die in enumerate(dice):
+        if not die["readable"]:
+            tag = "unreadable"
+        elif i not in pairs:
+            tag = "missed"
+        else:
+            g = guesses[pairs[i]]
+            if not g["Accepted"]:
+                tag = "withheld"
+            elif (g["Sides"], g["Guess"]) != (TYPES[die["dice_type"]], die["value"]):
+                tag = "wrong accepted"
+            else:
+                tag = "correct"
+        positive.append(tag)
+    extra = [g for j, g in enumerate(guesses) if j not in pairs.values() and g["Accepted"]]
+    negative = ["false accepted" if any(iou(b["box_xywh"], g["box"]) >= .5 for g in extra)
+                else "background" for b in negatives]
+    return positive, negative
+
+
+WEIGHT = {"wrong accepted": 4, "false accepted": 4, "missed": 3, "withheld": 2}
+
+
+def patch_priorities(out, rows):
+    # Same order as pack_regions.store. Avoid duplicating individual photos on disk.
+    entries = [dict(roll=r["roll_id"], tag=d["failure"], weight=WEIGHT.get(d["failure"], 1))
+               for r in rows for d in r["dice"]]
+    save_json(out/"priorities.json", dict(entries=entries))
+
+
+def plan(root, records):
+    seen, pending, missing, lighting, angles = (Counter() for _ in range(5))
+    by_die = defaultdict(Counter)
+    errors = Counter()
+    unreviewed = empty = approved = 0
+    for _, p, original, _, decision in records.values():
+        if not decision:
+            unreviewed += 1
+            for d in (original or {}).get("dice", []):
+                if d["readable"]:
+                    pending[d["dice_type"], d["value"]] += 1
+            continue
+        a = decision["annotation"]
+        approved += 1
+        empty += int(a["empty"])
+        lighting[a.get("lighting", "").strip().lower() or "unknown"] += 1
+        angles[a.get("view", "unknown")] += 1
+        tags, negatives = failure_tags(p, a)
+        errors.update(tags + negatives)
+        for d, tag in zip(a["dice"], tags):
+            group = (a["set"], d["dice_type"], d["die_id"])
+            counts = by_die[group]
+            if d["readable"]:
+                pair = d["dice_type"], d["value"]
+                seen[pair] += 1
+                counts[d["value"]] += 1
+                if tag in WEIGHT:
+                    missing[pair] += WEIGHT[tag]
+    # Repeat problematic faces first, then fill gaps across shapes.
+    starter = {"d4": 1, "d6": 6, "d8": 7, "d10": 10, "d12": 12, "d20": 18}
+    requests = []
+    for typ, sides in TYPES.items():
+        candidates = sorted(range(1, sides+1),
+                            key=lambda n: (-missing[typ,n], seen[typ,n], bool(pending[typ,n]),
+                                           n != starter[typ], n not in (6,9,1,7), n))
+        n = candidates[0]
+        requests.append(dict(type=typ, score=n, count=seen[typ,n], priority=missing[typ,n],
+                             covered=sum(bool(seen[typ,x]) for x in candidates)))
+    requests.sort(key=lambda r: (-r["priority"], r["covered"]/TYPES[r["type"]], r["count"]))
+    next_light = min(("diffuse", "side", "dim"), key=lambda s: lighting[s])
+    next_angle = min(("overhead", "oblique"), key=lambda s: angles[s])
+    summary = dict(approved=approved, pending=unreviewed, empty=empty, requests=requests,
+                   lighting=lighting, views=angles, failures=errors, next_light=next_light, next_angle=next_angle)
+    save_json(root/"review/plan.json", summary)
+    page = ['''<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Capture plan · Dice Reader</title><style>
+*{box-sizing:border-box}body{margin:auto;padding:32px 4%;max-width:1200px;background:#f3f6f8;color:#172c38;font:16px/1.55 system-ui}
+a{color:#006458;font-weight:650}h1{font-size:clamp(30px,4vw,48px);line-height:1.15;letter-spacing:-.04em;margin:30px 0 10px}
+h2{margin-top:28px}section{border-radius:14px;background:white;border:1px solid #d9e1e9;padding:18px;margin:12px 0}
+div{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}span{font-size:13px;text-align:center;min-width:44px;border-radius:6px;background:#e9edf2;padding:5px}
+span b{display:block;font-size:16px}.low{background:#fbe6c8}.ok{background:#b7e6d6}.err{background:#8e3922;color:white}
+p,li{max-width:85ch;overflow-wrap:anywhere}small{color:#4b6574}
+</style><body><a href="index.html">Review rolls</a> &nbsp; / &nbsp; <a href="dice/index.html">Die library</a>
+<h1>What to photograph next</h1>''',
+            f'<p>{approved} approved rolls · {unreviewed} waiting · {empty} approved empty trays</p><section>']
+    if unreviewed:
+        page.append('<b>Review the pending rolls first.</b> Your approvals update the priorities.')
+    if approved:
+        page.append(f'<p>Try {next_light} lighting and an {next_angle} view. These are among the least recorded conditions. '
+                    'Keep the scoring face visible. Record lighting and camera angle during review.</p>')
+    else:
+        page.append('<p>Start with diffuse light and an overhead camera. Include a clear tray and a second frame with a harmless lookalike.</p>')
+    if errors["false accepted"]:
+        page.append('<p>Photograph a lookalike the reader counted as a die. Mark it as No die. '
+                    'Save a clear tray under the same lighting for comparison.</p>')
+    page.append('<p>For development, place the indicated face up. Keep natural rolls from separate sets and sessions for testing.</p><ul>')
+    for r in requests:
+        value = '0 (scores 10)' if (r['type'],r['score']) == ('d10',10) else r['score']
+        reason = 'retry a difficult face' if r['priority'] else 'add a missing face' if not r['count'] else 'add a new angle'
+        page.append(f'<li><b>{r["type"]} · {value}</b> to {reason}. {r["covered"]} of {TYPES[r["type"]]} scores covered.</li>')
+    page.append('</ul></section><h2>Coverage by score</h2><p>Each tile shows a score and its approved count. Green means observed. Amber means a saved label awaits review. Rust marks a reading problem. Gray means no approved example.</p>')
+    for typ, sides in TYPES.items():
+        page.append(f'<section><b>{typ}</b><div>')
+        for n in range(1,sides+1):
+            shade = 'err' if missing[typ,n] else 'ok' if seen[typ,n] else 'low' if pending[typ,n] else ''
+            page.append(f'<span class="{shade}"><b>{n}</b>{seen[typ,n]}</span>')
+        page.append('</div></section>')
+    page.append('<h2>Per physical die</h2>')
+    for (group,typ,name), counts in sorted(by_die.items()):
+        need = [str(n) for n in range(1,TYPES[typ]+1) if not counts[n]]
+        page.append(f'<p><b>{escape(group)} / {typ} / {escape(name)}</b> · Missing scores {", ".join(need) or "none"}.</p>')
+    if not by_die:
+        page.append('<p>Approve a die with a consistent physical ID to see its missing faces.</p>')
+    page.append('<h2>What the reader struggled with</h2><p>These counts use reviewed development examples and their original predictions. They cannot establish accuracy on new dice.</p>')
+    for title, counts in (("Regions",errors),("Lighting",lighting),("Angle",angles)):
+        line = " · ".join(f"{escape(k)} {v}" for k,v in counts.items())
+        page.append(f'<p><b>{title}</b> &nbsp; {line or "No approvals yet"}</p>')
+    (root/"plan.html").write_text("".join(page)+"</body></html>",encoding="utf8")
+    return summary

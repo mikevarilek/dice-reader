@@ -151,6 +151,7 @@ def warp(n,cx,cy,span,angle,aspect=1):
 class Dice:
     def __init__(self,folder,split,robust=False,holdout=None):
         self.images,self.y=load(folder,split)
+        self.priority=None
         self.robust=robust
         self.wide=False
         self.interior=False
@@ -168,6 +169,17 @@ class Dice:
         self.token_groups=[np.flatnonzero(keep & (self.y[:,1]==i)) for i in range(26)]
         self.token_groups=[g for g in self.token_groups if len(g)]
 
+    def focus_errors(self, folder):
+        """Opt in for approved patches only. Never reintroduce an excluded group."""
+        records=json.loads((folder/"priorities.json").read_text(encoding="utf8"))["entries"]
+        rolls=json.loads((folder/"index.json").read_text(encoding="utf8"))["rolls"]
+        if [r["roll"] for r in records]!=rolls or any(r["weight"] not in (1,2,3,4) for r in records):
+            raise ValueError("Priorities do not match the patch inventory")
+        eligible=np.concatenate(self.token_groups)
+        weights=np.zeros(len(records),dtype=float)
+        weights[eligible]=[records[i]["weight"] for i in eligible]
+        self.priority=weights/weights.sum()
+
     def sample(self,rng,n,token):
         groups=self.token_groups if token else self.groups
         groups=[g for g in groups if len(g)]
@@ -179,6 +191,10 @@ class Dice:
         for i,g in enumerate(groups):
             k=selected==i
             ids[k]=g[rng.integers(len(g),size=k.sum())]
+        if self.priority is not None:
+            # Keep half of the real slots balanced by class on average.
+            focus=rng.random(n)<.5
+            ids[focus]=rng.choice(len(self.y),size=focus.sum(),p=self.priority)
         return ids
 
     def camera(self,rgb,rng):
@@ -227,7 +243,8 @@ class Dice:
         return shape_input(self.camera(rgb,rng),rng),labels,coords
 
     def hard_examples(self,rng,n):
-        ids=rng.integers(len(self.y),size=n)
+        ids=(rng.integers(len(self.y),size=n) if self.priority is None else
+             rng.choice(len(self.y),size=n,p=self.priority))
         # Non-dice are always negatives, even when a printed number is visible.
         _,_,cx,cy,span,_,_,_=self.y[ids].T
         width=span*rng.uniform(1.07,1.39,n)

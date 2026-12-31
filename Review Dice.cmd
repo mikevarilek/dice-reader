@@ -1,0 +1,30 @@
+@echo off
+setlocal
+cd /d "%~dp0"
+set "PY=python"
+if exist ".venv\Scripts\python.exe" set "PY=%CD%\.venv\Scripts\python.exe"
+"%PY%" -B -c "import numpy,PIL" >nul 2>&1
+if errorlevel 1 if exist "%USERPROFILE%\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\python.exe" set "PY=%USERPROFILE%\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\python.exe"
+"%PY%" -B -c "import numpy,PIL" >nul 2>&1
+if errorlevel 1 (
+    echo Install Python 3.12 with python -m pip install -r requirements.txt
+    pause
+    exit /b 1
+)
+if /i "%~1"=="--refresh" (
+    "%PY%" -B dice-reader\learning\capture_loop.py
+) else if /i "%~1"=="--trial" (
+    "%PY%" -B dice-reader\learning\capture_trial.py "%~2"
+) else if /i "%~1"=="--export" (
+    "%PY%" -B dice-reader\learning\capture_loop.py export "%~2"
+) else if /i "%~1"=="--import" (
+    "%PY%" -B dice-reader\learning\capture_loop.py import
+) else if "%~1"=="" (
+    "%PY%" -B dice-reader\learning\capture_loop.py --open
+) else (
+    "%PY%" -B dice-reader\learning\capture_loop.py approve "%~f1" --open
+)
+if errorlevel 1 (
+    pause
+    exit /b 1
+)

@@ -33,7 +33,16 @@ def stream(args,rng):
     if not is_shape and (args.glyph_ratio or not train):
         glyphs=Glyphs(PRINT_FONTS,True) if getattr(args,"engraved",False) else Glyphs()
     photo=Dice(args.photos,"development",True,args.holdout) if args.photos else None
-    hard=[Dice(path,"negative",True) for path in [args.negatives,*getattr(args,"extra_negative",[])] if path]
+    paths=[path for path in [args.negatives,*getattr(args,"extra_negative",[])] if path]
+    hard=[Dice(path,"negative",True) for path in paths]
+    if getattr(args,"focus_errors",False):
+        focused=False
+        for dataset,path in [(photo,args.photos),*zip(hard,paths)]:
+            if path and (path/"priorities.json").is_file():
+                dataset.focus_errors(path)
+                focused=True
+        if not focused:
+            raise ValueError("--focus-errors requires an assisted export with priorities.json")
     paired=getattr(args,"paired",None)
     if paired:
         if args.kind!="shape" or not train or getattr(args,"interior",False):
@@ -197,6 +206,7 @@ if __name__=="__main__":
     p.add_argument("--photos",type=Path,help="Optional developer photos packed by pack_regions")
     p.add_argument("--holdout",help="Reviewed group to exclude, or 'all' only for deployment")
     p.add_argument("--photo-ratio",type=float,default=.06)
+    p.add_argument("--focus-errors",action="store_true",help="Sample reviewed errors more often in assisted inputs")
     p.add_argument("--negatives",type=Path)
     p.add_argument("--paired",type=Path,nargs=2,metavar=("CONTROLS","OBJECTS"))
     p.add_argument("--extra-negative",type=Path,action="append",default=[])

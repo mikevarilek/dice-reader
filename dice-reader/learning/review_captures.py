@@ -6,13 +6,13 @@ import argparse
 from collections import Counter, defaultdict
 import json
 from math import isfinite
-import os
 from pathlib import Path
 import re
 
 from PIL import Image
 
 
+CAPTURE_ROOT = Path(__file__).resolve().parents[2]/"local-data/captures"
 TYPES = {f"d{n}": n for n in (4, 6, 8, 10, 12, 20)}
 KEYS = ("session", "roll_id", "frame_id")
 GROUP = ("source", "mode", "set", "input", "reference")
@@ -117,10 +117,30 @@ def check(p, a, width, height, *, allow_unscored=False):
         else:
             require(value is None and text is None and mark is None, "unreadable die has a result")
 
+    rejected = a.get("no_die_boxes", [])
+    require(isinstance(rejected, list), "invalid no-die list")
+    boxes = [d["die_xywh"] for d in a["dice"]]
+    for label in rejected:
+        require(isinstance(label, dict) and type(label.get("suggested")) is bool, "invalid no-die label")
+        box = label.get("box_xywh")
+        require(contains(frame, box, 4), "no-die box outside frame")
+        require(all(iou(box, other) <= .5 for other in boxes), "conflicting no-die box")
+        origin = label.get("proposal_xywh")
+        if label["suggested"]:
+            require(contains(frame, origin) and any(r["box"] == origin for r in p["predictions"]),
+                    "invalid no-die proposal")
+        else:
+            require(origin is None, "unexpected no-die proposal")
+        boxes.append(box)
+
 
 def tag(p, a):
     source = "demo" if p["synthetic"] else "camera" if p.get("camera") is not None else "imported"
-    if source == "camera":
+    if source == "camera" and p["source"].startswith("AUTO    /"):
+        method = "automatic count, burst" if p.get("confirmed_frame") else "automatic count, single"
+    elif source == "imported" and p["source"].startswith("PHOTO    /"):
+        method = "automatic count, photo"
+    elif source == "camera":
         method = "burst" if p.get("confirmed_frame") else "single" if "confirmed_frame" in p else "unknown camera"
     elif p.get("manual_boxes"):
         method = "manual boxes"
@@ -161,6 +181,8 @@ def match(truth, observed):
 def compare(p, a, by_type=None):
     truth, observed = a["dice"], p["predictions"]
     counts = Counter(frames=1, predictions=len(observed), accepted=sum(r["Accepted"] for r in observed))
+    if a.get("no_die_boxes"):
+        counts["marked_no_die"] = len(a["no_die_boxes"])
     # Numbered d6 with no selection classifies the whole photo. Its reported
     # rectangle covers the frame, so this is an association, never a detection.
     if single_photo(p):
@@ -222,7 +244,7 @@ def compare(p, a, by_type=None):
             counts["incorrect_sum"] += int(shown != wanted)
             exact = consistent and shown == wanted and counts["right"] == len(truth) and not counts["extra"]
             counts["exact" if exact else "wrong_roll"] += 1
-    if truth and p["expected"] != len(truth):
+    if truth and not p["source"].startswith(("AUTO    /", "PHOTO    /")) and p["expected"] != len(truth):
         counts["count_setting_mismatch"] += 1
     return counts
 
@@ -305,7 +327,7 @@ def audit(folder, frames=False, by_type=None, sessions=()):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder", nargs="?", type=Path,
-                        default=Path(os.environ.get("LOCALAPPDATA", "."))/"DiceReader/captures")
+                        default=CAPTURE_ROOT)
     parser.add_argument("--session", action="append", help="Include just this session ID. Repeat to combine sessions.")
     parser.add_argument("--frames", action="store_true", help="Include retries as correlated frames")
     parser.add_argument("--by-type", action="store_true", help="Break down the matched and missed dice")

@@ -2,7 +2,36 @@
 
 ## Capture
 
-[Capture](README.md) adds keyboard labeling, a simpler home screen and a wait for still camera frames. The [build](release/build_capture.py) passed 51 checks in a fresh source export, including simulated shake, stalled frames, keyboard entry, unreadable marks, proposal corrections and d10 zero. The extracted package opened the demo and read the six-die total of 40. The models are unchanged. A physical camera on a vibrating desk still needs testing.
+The checkout writes snapshots under `local-data/captures/`. See the [review loop](../docs/guides/review-loop.md) and [architecture map](../docs/architecture/index.html). A portable copy still uses the Windows profile. Camera preferences and calibration stay in place.
+
+### Review trial
+
+On this Windows machine, `python dice-reader/learning/capture_loop.py import` copied six 3840 × 2160 camera frames from three sessions. Running `& ".\Review Dice.cmd" --refresh` grouped three repeated views into one of four rolls. A low-effort GPT-6 Luna pass labeled all four. Three went to an independent medium-effort GPT-6.1 Terra check. One reviewer confused a speckled d12 with a d20. The other flagged the top number on a yellow d20. One large rejected region intersected a real die. The proposed correction omitted that region and preserved the saved 18 for human review. No personal approvals or training runs came from this trial. Four rolls cannot establish reviewer accuracy or the cheapest reliable configuration.
+
+The assisted export smoke test used the generated `Loop.capture()` fixture in [test_capture_loop.py](learning/test_capture_loop.py), with one approved d6 and one background box, on the Ryzen 7 5800. From the workspace root, the commands below show the two transient training runs. Here `$cache` denotes the fixture export and `$checkpoints` a fresh temporary folder. Both produced finite checkpoints and ONNX files. The photo fitter also accepted the library arguments from a generated fixture. It recovered the test background color but preferred Trebuchet Bold for a small Arial Bold numeral, so the proposed font still needs visual review. No dev or test split was scored.
+
+~~~powershell
+python dice-reader/learning/train_mixed.py shape "$checkpoints/shape" --dataset dice-reader/out/cache/poly/train --photos "$cache/photos" --holdout all --photo-ratio .20 --batch 32 --steps 2 --glyph-ratio 0 --extra-negative "$cache/no-die" --negative-ratio .20
+python dice-reader/learning/train_mixed.py token "$checkpoints/token" --dataset dice-reader/out/cache/poly/train --photos "$cache/photos" --holdout all --photo-ratio .20 --batch 32 --steps 2 --glyph-ratio 0
+~~~
+
+### Paired trial
+
+The [trial launcher](../docs/guides/capture-trials.md) compares a temporary reader with the installed one. On Windows with a Ryzen 7 5800, run `python dice-reader/evaluation/smoke_capture_trial.py --report dice-reader/out/evaluations/trials/demo-synthetic` after building Capture. Use a new folder to preserve the [synthetic comparison](out/evaluations/trials/demo-synthetic/index.html). Two updates each for shape, guard and token used the existing synthetic training cache, a generated d6 patch and one background patch. The largest Windows ML output difference from the export checks was below 0.000012. Each reader accepted six of six dice correctly on one familiar synthetic roll and sent no total on one empty tray. The roll used its saved empty reference and automatic count. This verifies the training and replay path only. No personal rolls were approved, trained on or scored. Physical identity suggestions and error weighting still need real comparisons.
+
+### Reader checks
+
+[Capture](README.md) now estimates the dice count, watches for new throws and opens label review inside the reader. The models and the original Studio app are unchanged. The window requests the first camera on startup. A [missing camera](out/evaluations/capture/no-camera.png) leaves the preview blank and offers a retry. See the [optional demo](out/evaluations/capture/main.png) and [label editor](out/evaluations/capture/labels.png).
+
+From the repository root, `python dice-reader/release/build_capture.py` built the Windows executable and passed 135 [Capture checks](checks/capture/CaptureChecks.cs) on the Ryzen 7 5800. The tests simulated a delayed camera lookup returning no devices, then explicitly opened the bundled synthetic mixed sample with the installed models. They covered a start with dice already visible, a clear tray, a repeat throw at the same positions, keyboard review, stale frames and simulated shake.
+
+**No die** or **N** records a [rejected region](out/evaluations/capture/no-die.png) separately from skipped boxes and unreadable dice. The checks covered mixed and all-rejected rolls, undo, repeated review and a drawn background box. The original machine decisions remain available for comparison.
+
+`python -B -m unittest discover -s dice-reader/learning` passed 46 tests. The [optional negative export](../docs/guides/physical-rolls.md#training-the-type-classifier-on-false-detections) was also checked with a generated camera fixture and two shape training updates using `out/cache/poly/train`, `--extra-negative`, `--negative-ratio 0.25 --batch 16 --steps 2`. A temporary ONNX model exported successfully. This checks compatibility only. No camera photos or installed weights were changed.
+
+On the bundled mixed sample the automatic reader found all six dice and returned 40 without a supplied count or clear reference. The test deliberately changed a 3 to a 5. The displayed total stayed at 42 during repeated stationary frames and Space reopened the correction. After a clear frame sequence and the original throw, the total returned to 40.
+
+This is a regression check on one familiar roll. Automatic counting can miss a die and still present a partial total. The earlier Studio measurements below used a supplied count and a reference. They do not measure this new workflow. Windows camera enumeration failed in the test environment, so [physical checks](../TODO.md) remain open.
 
 ### Decorated cube replay
 

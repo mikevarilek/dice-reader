@@ -7,6 +7,10 @@ Work from the dice repository root with the local Python, NumPy, Pillow and Blen
 
 ## Select the references
 
+For this checkout's camera library, refresh it with `python dice-reader/learning/capture_loop.py`. Start from `local-data/dice/index.json` or the [review guide](../../docs/guides/review-loop.md). Use only current `approved/<set>/<type>/<die_id>` entries. Old folders can contain superseded or newly reserved references. Pending matches are provisional. Never infer a physical identity from position, shared color or an agent's suggested ID.
+
+Inspect the cropped images and corresponding originals. Each `fit_args` array supplies one complete `--photo` argument using crop coordinates. Pass it as individual arguments from the repository root. Combine distinct clear prints of the same verified die. For a d4, measure one apex numeral manually in the crop. The training box contains the full apex group and cannot serve as the font box. Preserve the source job IDs with the profile so its synthetic derivatives stay in the same split.
+
 Inspect the images. Group matching physical finishes together. Prefer two or three clear different numerals, including a 6 or 9 to identify the cue. Avoid reflections and clipped whites when sampling. Use only development photos for a training style. Never fit a reserved set or session.
 
 Choose either source for `blender-dice/renderer/fit_photo.py`. Repeat the argument for multiple views of one finish.
@@ -55,5 +59,7 @@ python blender-dice/validation/audit_pixels.py $batch "$batch/audit" --rays --ou
 Use `compare_finishes.py` for a d6 guide only. Pass `--previous EARLIER_BATCH` for a three-way comparison. Open comparison.html and check each visible detail against the reference. The gallery links to local photos. Keep it private.
 
 Check each exit code. Stop on errors. Wait for settings.json before reading a batch. Inspect the same printed value in the photo and render, other digits, orientation cues and tray masks. Revise the profile and repeat in a new folder if a visible mismatch matters. Report the profile, matched-dice.blend, index.html, validation results and remaining differences. Separate estimates from known properties. A single photo cannot determine physical depth or unseen numbering.
+
+For approved camera references, [prepare a separate visual review](../../docs/guides/review-reproduction.md) from the completed development proof and its exact profile. Have a reviewer who did not fit the profile inspect each matching face without earlier comments. Compare gradients, streaks, corner details, borders, glyphs, 6/9 cues and bevels. Validate the saved feedback against the comparison sheets. Resolve visible mismatches in a fresh proof and report uncertain details. If independent review is unavailable, identify the proof as awaiting review.
 
 For requested training data omit `--proof-angle` and use a new seed, `--split train` and a fresh `render-review/datasets/` folder. Keep derivatives of a reference in its assigned split. Vary finishes across values so a decorative stripe or unique patch of color cannot become a shortcut for recognition. Use `dice-reader/learning/poly_data.py` to pack compatible crops. The independent Studio production recipe does not automatically include new batches.

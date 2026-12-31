@@ -7,19 +7,34 @@ import argparse
 from collections import Counter
 from hashlib import sha256
 import json
-import os
+import re
 from pathlib import Path
 
 from PIL import Image
 
 from pack_regions import store
-from review_captures import check, read_json
+from review_jobs import policy
+from review_captures import CAPTURE_ROOT, check, read_json, region
 
 
-def collect(root,sessions,held_sets):
+def overlaps_die(box, dice):
+    x,y,u,v=region(box)
+    for d in dice:
+        i,j,k,l=region(d["die_xywh"])
+        if max(x,i)<min(u,k) and max(y,j)<min(v,l):
+            return True
+    return False
+
+
+def collect(root,sessions,held_sets,*,no_die=False):
     # Select by existing directory name. Never interpret a session ID as a path.
     allowed=set(sessions)
     held={s.strip().casefold() for s in held_sets}
+    if root.name=="captures" and (root.parent/"splits.json").is_file():
+        reserved,sets=policy(root.parent)
+        if reserved & {item.casefold() for item in allowed}:
+            raise ValueError("Reserved session selected for training")
+        held.update(sets)
     directories=sorted(d for d in root.iterdir() if d.is_dir() and d.name in allowed)
     missing=allowed-{d.name for d in directories}
     if not allowed or missing:
@@ -27,6 +42,8 @@ def collect(root,sessions,held_sets):
     skipped=Counter()
     candidates=[]
     for directory in directories:
+        reviews=[]
+        latest={}
         for path in sorted(directory.glob("*/prediction.json")):
             label=path.with_name("annotation.json")
             if not label.is_file():
@@ -38,29 +55,51 @@ def collect(root,sessions,held_sets):
             if p["synthetic"] or not p.get("camera") or p.get("manual_boxes"):
                 skipped["not a camera view"]+=1
                 continue
-            if a.get("schema")!=2 or not a.get("dice"):
-                skipped["no labeled dice"]+=1
+            if a.get("schema")==2 and "no_die_boxes" in a:
+                # On rolls reviewed in the new editor, take the latest saved
+                # review for both exports. An undo can change either class.
+                time=re.fullmatch(r"/Date\((\d+)\)/",p["time"])
+                if not time or any(p[key]!=a[key] for key in ("session","roll_id","frame_id")):
+                    raise ValueError(f"Invalid capture identity or timestamp: {path}")
+                roll=p["roll_id"]
+                latest[roll]=max(latest.get(roll,()),(int(time[1]),p["frame_id"]))
+            reviews.append((path,p,a))
+        for path,p,a in reviews:
+            if p["roll_id"] in latest and p["frame_id"]!=latest[p["roll_id"]][1]:
+                skipped["superseded review"]+=1
+                continue
+            if a.get("schema")!=2 or not a.get("no_die_boxes" if no_die else "dice"):
+                skipped["no explicit no-die boxes" if no_die else "no labeled dice"]+=1
                 continue
             image=path.with_name("frame.png")
             with Image.open(image) as im:
                 check(p,a,*im.size,allow_unscored=True)
             group=a.get("set","").strip().casefold()
             if not group or group=="all":
-                raise ValueError(f"Each physical training set needs an ID other than 'all': {label}")
+                raise ValueError(f"Each physical training set needs an ID other than 'all' in {path.parent}")
             if group in held:
                 skipped["reserved physical set"]+=1
                 continue
-            # Never derive geometry, score, readability or text from a prediction.
+            # A negative is an explicit human decision, even for an assisted
+            # box. A skipped proposal or an empty frame supplies no target.
             dice=[]
-            for d in a["dice"]:
-                if not d["readable"] or not d["mark_xywh"]:
-                    skipped["unreadable or missing scoring box"]+=1
-                elif d.get("suggested") is not False:
-                    skipped["no independent die box"]+=1
-                elif d["dice_type"]=="d10" and d["text"]=="10":
-                    skipped["unsupported printed ten"]+=1
-                else:
-                    dice.append(dict(d,style=group))
+            if no_die:
+                for label in a["no_die_boxes"]:
+                    if overlaps_die(label["box_xywh"],a["dice"]):
+                        skipped["no-die box intersects a die"]+=1
+                    else:
+                        dice.append(dict(die_xywh=label["box_xywh"],style=group,
+                                         suggested=label["suggested"]))
+            else:
+                for d in a["dice"]:
+                    if not d["readable"] or not d["mark_xywh"]:
+                        skipped["unreadable or missing scoring box"]+=1
+                    elif d.get("suggested") is not False:
+                        skipped["no independent die box"]+=1
+                    elif d["dice_type"]=="d10" and d["text"]=="10":
+                        skipped["unsupported printed ten"]+=1
+                    else:
+                        dice.append(dict(d,style=group))
             if dice:
                 candidates.append(dict(file=image,roll_id=p["session"]+"/"+p["roll_id"],
                                        frame_id=p["frame_id"],rig=p["session"],dice=dice))
@@ -83,26 +122,33 @@ def collect(root,sessions,held_sets):
 
 def write(out,rows):
     if not rows:
-        raise ValueError("No independent, readable die and mark pairs")
+        raise ValueError("No eligible labeled regions")
+    no_die="dice_type" not in rows[0]["dice"][0]
+    if any(("dice_type" not in d)!=no_die for r in rows for d in r["dice"]):
+        raise ValueError("Keep no-die and positive patches separate")
     out.mkdir(parents=True,exist_ok=False)
-    store(out,rows,"real")
+    store(out,rows,"negative" if no_die else "real")
     # Frame IDs allow auditing exactly which view supplied a training patch.
     manifest=[dict(roll_id=r["roll_id"],frame_id=r["frame_id"],set=r["dice"][0]["style"],
-                   types=[d["dice_type"] for d in r["dice"]]) for r in rows]
+                   types=[d.get("dice_type","no die") for d in r["dice"]]) for r in rows]
+    if no_die:
+        for entry,row in zip(manifest,rows):
+            entry["no_die_boxes"]=[dict(box_xywh=d["die_xywh"],suggested=d["suggested"]) for d in row["dice"]]
     (out/"sources.json").write_text(json.dumps(manifest,indent=2),encoding="utf8")
 
 
 if __name__=="__main__":
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root",type=Path,
-        default=Path(os.environ.get("LOCALAPPDATA","."))/"DiceReader/captures")
+        default=CAPTURE_ROOT)
     parser.add_argument("--train-session",action="append",required=True)
     parser.add_argument("--exclude-set",action="append",default=[])
     parser.add_argument("--out",type=Path,help="New output folder, omit to inspect only")
+    parser.add_argument("--no-die",action="store_true",help="Prepare only explicitly reviewed no-die boxes for shape training")
     args=parser.parse_args()
-    rows,excluded=collect(args.root,args.train_session,args.exclude_set)
+    rows,excluded=collect(args.root,args.train_session,args.exclude_set,no_die=args.no_die)
     print(len(rows),"training frames")
-    print("Eligible",dict(Counter((d["style"],d["dice_type"]) for r in rows for d in r["dice"])))
+    print("Eligible",dict(Counter((d["style"],d.get("dice_type","no die")) for r in rows for d in r["dice"])))
     print("Excluded frames or annotations",dict(excluded))
     if args.out:
         write(args.out,rows)

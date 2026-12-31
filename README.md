@@ -5,8 +5,16 @@ Read numbered d4, d6, d8, d10, d12 and d20 dice with an overhead webcam on Windo
 ## Try Capture
 
 1. Run [DiceReader.exe](dice-reader/out/capture/DiceReader/DiceReader.exe) on the development machine. Keep the models and support folders beside it. If you received a ZIP, extract the whole folder first. If you have only the source, follow the build steps below.
-2. Press **Space** on the demo to practice labeling, or press **C** to start the camera. For automatic readings, set the dice count and press **E** with the tray empty before rolling.
-3. Press **Space** to save a snapshot. Let go of the desk while the camera settles. Pick the die type with **F1–F6**, type the printed number and press **Enter**. Press **A** to add a missed die. **Ctrl+S** saves the labels. Press **N** before the next throw.
+2. Capture starts the first camera Windows lists. Press **C** to stop it or retry. Roll on a plain surface. Capture counts the dice, holds the result and watches for the next throw. Check the count before trusting the total.
+3. Press **Space** to label the current roll. To practice without a camera, choose **More tools** then **Demos**. Let the camera settle. **Enter** confirms a suggestion. **N** marks a box that contains no die. **Tab** changes the die type. Type a number to correct it. Press **Enter** after the last die to save and return to the live view.
+
+## Improve the reader with your rolls
+
+Open [Review Dice.cmd](Review%20Dice.cmd) to compare the original camera photos with your corrections. For a first pass in Codex, ask “Review my new dice captures with agents.” Check the highlighted differences, approve the rolls you trust and drag the downloaded decisions file onto the launcher. The [review guide](docs/guides/review-loop.md) explains how to keep test dice separate and turn different views of one die into Blender references.
+
+Choose **Capture plan** to find missing scores and difficult faces. Once you have approved examples and separate comparison rolls, [run a trial](docs/guides/capture-trials.md) to compare a new reader with the installed one.
+
+[Explore the interactive architecture guide](docs/architecture/index.html) to follow a roll, inspect [Blender labels](docs/architecture/index.html#blender) and [compare the models](docs/architecture/index.html#models) that read the dice.
 
 [Keyboard and camera guide](dice-reader/README.md) · [Try specific dice in Blender](blender-dice/CUSTOM_ROLLS.md) · [Match a physical die](skills/match-dice/SKILL.md)
 
@@ -39,7 +47,8 @@ Back up original photos, annotations, projects and releases separately. **Avoid 
 | Local files | How to get them |
 |---|---|
 | Windows ZIPs, executables, 12 ONNX models, five samples and Roll Lab assets | Build Capture above or [restore Studio's 23 inputs](DEVELOPMENT.md#build-the-windows-app). Restore the original comparison ZIPs and Tabletop Trials from backup for exact replays. |
-| `%LOCALAPPDATA%\DiceReader\` | The app creates camera settings, calibration and private `captures/`. [Save new rolls](dice-reader/README.md) or restore whole session folders including raw frames, predictions and human labels. |
+| `local-data/` | The checkout saves camera snapshots, review decisions and per-die references here. Git ignores the folder. Back up the entire folder. |
+| `%LOCALAPPDATA%\DiceReader\` | Camera settings, calibration and captures from Studio, earlier builds or portable copies. Use the [import command](docs/guides/review-loop.md) to copy captures into the checkout. |
 | `dice-image-set/real-images/` | Restore the original files with the names in [the inventory](dice-reader/checks/d6_boxes.csv). The CSV cannot recover pixels. Use [photo tools](dice-image-set/README.md) for a new study. |
 | Blender projects, fonts and tray scans | Install Blender 5.0 and the Windows fonts named in [dice_materials.py](blender-dice/renderer/dice_materials.py) and [fit_photo.py](blender-dice/renderer/fit_photo.py). Restore [nine scan folders](assets/surfaces/README.md) under `assets/surfaces/` for textured trays. Use procedural flannel without scans. [Create editable dice](skills/match-dice/SKILL.md) from your own references. |
 | `render-review/` images, masks, labels and HTML | [Render a new batch](docs/guides/render-training-data.md) and run the [gallery tools](blender-dice/galleries/). Keep training batches in `render-review/datasets/`. Restore original batches for exact comparisons. |

@@ -4,9 +4,15 @@ The desktop app can save a frame with its displayed reading, then ask you to lab
 
 ## Capture with the keyboard
 
-Follow the [Capture shortcuts](../../dice-reader/README.md) for the new app. Use **F7** for set ID and lighting. A printed d10 zero takes one keystroke, **0**. Press **M** to box the scoring mark. Check the summary and press **Ctrl+S**.
+Follow the [Capture shortcuts](../../dice-reader/README.md). Use **Ctrl+D** for set ID and lighting. Press **M** to box the scoring mark. Confirm each visible die with **Enter**, then save. Wait for the live view to return before making the next throw. The camera pauses during review.
 
-With no empty reference the app can save a camera image and your labels. A frame without a decision is excluded from accuracy reports. For training, skip suggested boxes and create your own with **A**. A moved suggestion retains its original proposal in `proposal_boxes`. Only independently boxed, readable camera dice with scoring regions and a named set can enter the training importer.
+The automatic camera reader estimates the background when dice are already visible. It can learn a clear reference later. It infers the count. Check the count even when the app gives a total. For compatibility, `expected` stores the number of proposals with a minimum of one in this mode. The audit uses the `AUTO` or `PHOTO` source prefix to group these separately from supplied-count trials. A missed die still counts as a miss.
+
+Suggestions are hypotheses until confirmed. Reopening a roll preserves the last corrections while keeping the original machine reading separate. For independent training boxes, skip the suggestions and use **A**. Moving a suggestion keeps its original proposal in `proposal_boxes`. Only independently boxed, readable camera dice with scoring regions and a named set qualify as positive training examples.
+
+Press **N** for a box that contains no die, including an object the reader mistook for one. **Delete** skips a box without giving it a label. **U** keeps a real die whose value is unreadable. **Ctrl+Z** undoes the last label. If no dice remain, **Enter** saves the photo as empty. A mixed photo can contain both dice and rejected boxes.
+
+Capture stores the reviewed rectangles in the optional schema-2 `no_die_boxes` array. Each entry has `box_xywh`, `suggested` and the original `proposal_xywh` or null for a drawn box. The audit counts them as `marked_no_die`. A false prediction still counts as an extra. Older annotations remain valid.
 
 ## Record a session with Studio
 
@@ -29,7 +35,7 @@ The normal desktop app needs no Python. For this developer audit use Python with
 python dice-reader/learning/review_captures.py --by-type
 ```
 
-The default root is `%LOCALAPPDATA%\DiceReader\captures`. Supply a different root as the first argument for a separate local collection. Use `--session` with a session folder name to restrict the comparison. Repeat the option to include another session. Each frame folder beneath a session contains `frame.png`, `prediction.json`, an optional `empty.png` and, after labeling, `annotation.json`. Keep these local. A raw camera frame can include people and private objects.
+The default root is `local-data/captures`. For Studio or a portable build, pass `$env:LOCALAPPDATA\DiceReader\captures` explicitly or [import the sessions](review-loop.md). Supply a different root as the first argument for a separate local collection. Use `--session` with a session folder name to restrict the comparison. Repeat the option to include another session. Each frame folder beneath a session contains `frame.png`, `prediction.json`, an optional `empty.png` and, after labeling, `annotation.json`. Keep these local. A raw camera frame can include people and private objects.
 
 The default counts **one first saved decision per session and roll ID**. The script uses the saved UTC time, with the frame path breaking ties. It chooses before inspecting labels, so an unlabeled or bad first decision cannot be replaced by a successful labeled retry. Saves without a decision and photos still waiting for a box are skipped. An analyzed frame with zero detections counts. Check the skipped counts before quoting results. The script cannot detect unsaved attempts.
 
@@ -59,13 +65,13 @@ Use `--by-type` for counts by actual die type. Extra detections have no true typ
 python dice-reader/learning/test_review_captures.py -v
 ```
 
-The [15 fixture checks](../../dice-reader/learning/test_review_captures.py) use temporary images and schema-2 JSON only. They cover repeat selection, box matching, source grouping, missing and corrupt records, unreadable and empty cases, d4 and d10 conventions and errors that cancel in a sum. They establish how the audit counts examples. Physical accuracy still requires recorded trials.
+The [fixture checks](../../dice-reader/learning/test_review_captures.py) use temporary images and schema-2 JSON only. They cover repeat selection, box matching, source grouping, missing and corrupt records, unreadable and empty cases, d4 and d10 conventions and errors that cancel in a sum. They establish how the audit counts examples. Physical accuracy still requires recorded trials.
 
 ## Optional developer step for future training
 
 [prepare_captures.py](../../dice-reader/learning/prepare_captures.py) reads only the camera sessions explicitly named on the command line. It checks each prediction and annotation pair, then takes labels **only** from human entries. To make independent training patches, give each physical set an ID, draw your own body and scoring rectangles and label the actual outcome. For d4, include the repeated marks at the upward vertex. Avoid mixing several physical sets under one ID. With a tray area selected the coordinates are relative to that area. The prediction also records the sensor dimensions and selected rectangle.
 
-Choose separate evaluation sessions and physical sets before preparing data. A session ID is the directory immediately inside `%LOCALAPPDATA%\DiceReader\captures`. In the following example replace the session and reserved set IDs with your own. Use NumPy and Pillow. Run from the workspace root.
+Choose separate evaluation sessions and physical sets before preparing data. A session ID is the directory immediately inside `local-data/captures`. For Studio, use `--root $env:LOCALAPPDATA\DiceReader\captures`. In the following example replace the session and reserved set IDs with your own. Use NumPy and Pillow. Run from the workspace root.
 
 ```powershell
 $session = 'training-session-id'
@@ -74,8 +80,18 @@ python dice-reader/learning/prepare_captures.py --train-session $session --exclu
 python dice-reader/learning/prepare_captures.py --train-session $session --exclude-set $held --out dice-reader/out/cache/local-training
 ```
 
-The first command reports eligibility only. The second creates new local pixel patches, labels, a source manifest and an index. Repeat either selector for more sessions or excluded sets. Demos, imports, suggestions, missing mark boxes, unreadable results and printed tens on d10s cannot become examples. The converter keeps one view per roll, preferring the most eligible labels. It rejects exact duplicates under different roll IDs. The camera and session tags still rely on honest labeling. A set ID typo, copied frame or repeated physical throw under a new identifier can defeat grouping.
+The first command reports eligibility only. The second creates new local pixel patches, labels, a source manifest and an index. Repeat either selector for more sessions or excluded sets. Demos and imports are excluded. Suggestions, missing mark boxes, unreadable results and printed tens on d10s cannot become positive examples. The converter uses the latest saved review for rolls with the new no-die field, so a correction supersedes the previous labels. For older rolls it prefers the view with the most eligible labels. It rejects exact duplicates under different roll IDs. The camera and session tags still rely on honest labeling. A set ID typo, copied frame or repeated physical throw under a new identifier can defeat grouping.
 
 These patches can replace the `--photos` input to [train_mixed.py](../../dice-reader/learning/train_mixed.py) alongside synthetic training images. Use `--holdout` with a lower-case set ID to omit that set if included, or `--holdout all` to include every already-selected training set. Use a new output checkpoint and leave the release unchanged. The d6-specific fold runner validates its own inventory and should not be used on arbitrary mixed sessions.
 
-The three [preparation tests](../../dice-reader/learning/test_prepare_captures.py) use synthetic schema fixtures for all six types. A two-update smoke test passed the generated six-type patches through both trainers and Windows ML parity. This tests file compatibility only. No personal captures were read or used to update the package.
+### Training the type classifier on false detections
+
+The mixed reader scores each candidate as background or one of the six die types. Its second classifier also checks for lookalikes. To collect real examples of background, use **Ctrl+D** to name the physical set or tray setup and **N** to reject each false detection. You can also draw a box and press **N**. Empty photos without explicit regions, skipped boxes and regions intersecting a labeled die are excluded from this export.
+
+```powershell
+python dice-reader/learning/prepare_captures.py --train-session $session --exclude-set $held --no-die --out dice-reader/out/cache/local-no-die
+```
+
+Omit `--out` for a dry run. In a separate `train_mixed.py shape` experiment add `--extra-negative dice-reader/out/cache/local-no-die` alongside the usual training inputs. This feeds class 0 examples to the type classifier. It does not teach the numeral reader a new value. Exclude test sets and sessions at export time. The trainer's photo holdout does not filter negative patches. Saving a label or exporting patches leaves the installed weights unchanged.
+
+The [preparation tests](../../dice-reader/learning/test_prepare_captures.py) use synthetic schema fixtures for all six types. A two-update smoke test passed the generated six-type patches through both trainers and Windows ML parity. This tests file compatibility only. No personal captures were read or used to update the package.

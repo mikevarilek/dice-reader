@@ -6,51 +6,98 @@ using System.Linq;
 using System.Web.Script.Serialization;
 
 namespace Dice {
-    // Never prefill the predicted face or count a proposal as a human label.
+    // Suggestions remain separate from reviewed entries until the user confirms each die.
     sealed class LabelSession {
         internal readonly Frame Image;
         internal readonly string Folder;
         readonly string session,rollId,id;
         readonly bool synthetic;
-        readonly List<Rectangle> pending;
+        sealed class Candidate {
+            public Rectangle Box, Origin, Mark;
+            public int Type;
+            public string Text = "";
+            public bool Reviewed, NoDie;
+        }
+        readonly List<Candidate> pending = new List<Candidate>();
+        internal bool Revisited, Proposed;
+        internal bool SameRoll(string roll) => rollId == roll;
+        internal int Total => reviewed.Count + Remaining + (Body.IsEmpty ? 0 : 1);
         internal readonly List<Observation> Items=new List<Observation>();
-        readonly Dictionary<Observation,Rectangle> origins=new Dictionary<Observation,Rectangle>();
+        readonly List<Candidate> reviewed = new List<Candidate>();
+        internal IEnumerable<Rectangle> NoDieBoxes => reviewed.Where(c=>c.NoDie).Select(c=>c.Box);
         Rectangle proposal;
         internal Rectangle Body,Mark;
         internal bool Suggested,EditingMark,Empty;
         internal int Sides;
         internal string Score="",Set,Lighting;
         internal int Remaining => pending.Count;
+        internal IEnumerable<Rectangle> Upcoming => pending.Select(p => p.Box);
 
         internal LabelSession(Frame image,string folder,string session,string roll,string id,bool synthetic,
-            Rectangle[] proposals,string set,string lighting,int sides) {
-            Image=image;Folder=folder;this.session=session;rollId=roll;this.id=id;this.synthetic=synthetic;
-            Set=set;Lighting=lighting;Sides=sides;
-            pending=proposals.Where(r=>image.Full.Contains(r) && Math.Min(r.Width,r.Height)>=4)
-                .OrderBy(r=>r.Left).ThenBy(r=>r.Top).ToList();
+            Read[] predictions, string set, string lighting, int sides, LabelSession previous = null) {
+            Image = image; Folder = folder; this.session = session; rollId = roll; this.id = id; this.synthetic = synthetic;
+            Set = set; Lighting = lighting; Sides = sides;
+            if (previous != null && previous.SameRoll(roll) && previous.Image.Full == image.Full &&
+                previous.reviewed.All(c=>c.Origin.IsEmpty || predictions.Any(r=>r.Box==c.Origin))) {
+                // A rejected region stays crossed out on the same roll. Undo can reopen it.
+                reviewed.AddRange(previous.reviewed.Where(c=>c.NoDie));
+                pending.AddRange(previous.reviewed.Where(c=>!c.NoDie));
+                Empty = previous.Empty;
+            }
+            if (pending.Count == 0 && !Empty) {
+                foreach (var read in predictions.OrderBy(r => r.Box.Left).ThenBy(r => r.Box.Top)) {
+                    if (!image.Full.Contains(read.Box) || Math.Min(read.Box.Width, read.Box.Height) < 4) continue;
+                    var candidate = new Candidate { Box = read.Box, Origin = read.Box };
+                    if (read.Accepted) {
+                        candidate.Type = read.Sides;
+                        candidate.Text = read.Sides == 10 && read.Guess == 10 ? "0" : read.Guess.ToString();
+                    }
+                    pending.Add(candidate);
+                }
+            }
             Next();
         }
 
+        Candidate current;
         void Next() {
-            Body=Mark=Rectangle.Empty;Score="";Suggested=EditingMark=false;
-            if(pending.Count>0) {
-                Body=proposal=pending[0];pending.RemoveAt(0);Suggested=true;
-            }
+            Body = Mark = Rectangle.Empty;
+            Score = "";
+            Suggested = EditingMark = Revisited = Proposed = false;
+            current = null;
+            if (pending.Count == 0) return;
+            current = pending[0];
+            pending.RemoveAt(0);
+            Body = current.Box; Mark = current.Mark;
+            proposal = current.Origin;
+            Suggested = !proposal.IsEmpty;
+            if (current.Type != 0) Sides = current.Type;
+            Score = current.Text;
+            Proposed = Score.Length > 0;
+            Revisited = current.Reviewed;
         }
-        internal void Skip() {Next();}
-        internal void Choose(int sides) {Sides=sides;Score="";}
+
+        internal void Skip() { Next(); }
+        internal void Cycle(int step) {
+            if (Body.IsEmpty) NewBox();
+            var types = Personal.Types;
+            Sides = types[(Array.IndexOf(types, Sides) + types.Length + step) % types.Length];
+            if (Proposed && Score == "?" ) { Score = ""; Proposed = false; }
+        }
         internal void Digit(int digit) {
-            if(Score=="?" || Score=="0" || Score.Length>=2)Score="";
-            Score+=digit.ToString();
+            if (Body.IsEmpty) NewBox();
+            if (Proposed || Score == "?" || Score == "0" || Score.Length >= 2) Score = "";
+            Proposed = false;
+            Score += digit.ToString();
         }
         internal void NewBox() {
-            if(Suggested)pending.Insert(0,proposal);
-            int width=Math.Max(4,Math.Min(Image.W,Image.H)/6);
-            SelectBody(new Rectangle((Image.W-width)/2,(Image.H-width)/2,width,width));
+            if (current != null) pending.Insert(0, current);
+            int width = Math.Max(4, Math.Min(Image.W, Image.H)/6);
+            SelectBody(new Rectangle((Image.W-width)/2, (Image.H-width)/2, width, width));
         }
         internal void SelectBody(Rectangle box) {
             if(!Image.Full.Contains(box) || Math.Min(box.Width,box.Height)<4)
                 throw new ArgumentException("The die box must fit inside the photo.");
+            current = null; Proposed = Revisited = false;
             Empty=false;Body=box;Mark=Rectangle.Empty;Score="";Suggested=EditingMark=false;
         }
         internal void ToggleMark() {
@@ -84,36 +131,44 @@ namespace Dice {
                     throw new ArgumentException("Enter a valid d"+Sides+" value or press U.");
                 value=zero?10:v;
             }
-            if(Items.Any(d=>Tray.IoU(Body,d.Box())>.5))throw new ArgumentException("This box overlaps a saved die.");
             var item=Observation.Create(Image.Full,Body,Mark,Sides,value,zero);
             item.suggested=Suggested;
-            if(Suggested)origins[item]=proposal;
-            Items.Add(item);Next();
+            Confirm(item);
+        }
+        internal void NoDie() {
+            if(Body.IsEmpty)throw new ArgumentException("Draw a box first.");
+            Confirm(null);
+        }
+        void Confirm(Observation item) {
+            if(reviewed.Any(c=>Tray.IoU(Body,c.Box)>.5))
+                throw new ArgumentException("This overlaps a box already labeled.");
+            // Preserve the previous input for undo, but never export a rejected number.
+            reviewed.Add(new Candidate {
+                Box=Body, Origin=Suggested?proposal:Rectangle.Empty, Type=Sides,
+                Mark=item!=null && !item.readable?Rectangle.Empty:Mark,
+                Text=item==null?Score:item.text??"?", Reviewed=item!=null, NoDie=item==null
+            });
+            if(item!=null)Items.Add(item);
+            Next();
         }
         internal void Undo() {
-            if(Items.Count==0)return;
-            if(Suggested)pending.Insert(0,proposal);
-            var item=Items.Last();Items.RemoveAt(Items.Count-1);
-            if(item.suggested)proposal=origins[item];
-            Body=item.Box();Mark=Rectangle.Empty;
-            var m=item.mark_xywh;
-            if(m!=null)Mark=new Rectangle(m[0],m[1],m[2],m[3]);
-            EditingMark=false;Suggested=item.suggested;
-            Sides=int.Parse(item.dice_type.Substring(1));Score="";
+            if(reviewed.Count==0)return;
+            if(current!=null)pending.Insert(0,current);
+            var last=reviewed.Last();
+            reviewed.RemoveAt(reviewed.Count-1);
+            if(!last.NoDie)Items.RemoveAt(Items.Count-1);
+            pending.Insert(0,last);
+            Next();
         }
-        internal void SetEmpty() {
-            if(Items.Count>0 || !Body.IsEmpty)throw new ArgumentException("Remove or skip all boxes first.");
-            Empty=!Empty;
-        }
+        static int[] BoxArray(Rectangle box) => box.IsEmpty?null:new[]{box.X,box.Y,box.Width,box.Height};
         internal void Save() {
-            if(!Body.IsEmpty)throw new ArgumentException("Press Enter to add this die or Delete to skip the box.");
-            if(Items.Count==0 && !Empty)throw new ArgumentException("Press A for a die or E for an empty tray.");
+            if (!Body.IsEmpty) throw new ArgumentException("Confirm with Enter, mark No die with N or skip with Delete.");
+            Empty = Items.Count == 0;
             var json=new JavaScriptSerializer().Serialize(new {session,roll_id=rollId,frame_id=id,
                 set=Set.Trim(),lighting=Lighting.Trim(),synthetic,actual="",empty=Empty,dice=Items.ToArray(),schema=2,
-                proposal_boxes=Items.Select(item=>{
-                    if(!item.suggested)return null;
-                    var p=origins[item];
-                    return new[]{p.X,p.Y,p.Width,p.Height};
+                proposal_boxes=reviewed.Where(c=>!c.NoDie).Select(c=>BoxArray(c.Origin)).ToArray(),
+                no_die_boxes=reviewed.Where(c=>c.NoDie).Select(c=>new {
+                    box_xywh=BoxArray(c.Box), suggested=!c.Origin.IsEmpty, proposal_xywh=BoxArray(c.Origin)
                 }).ToArray()});
             string temp=Path.Combine(Folder,Guid.NewGuid().ToString("N")+".tmp");
             try {

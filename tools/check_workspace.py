@@ -19,6 +19,11 @@ TESTS = (
     "dice-reader/learning/test_training_workflows.py",
     "dice-reader/learning/test_prepare_captures.py",
     "dice-reader/learning/test_review_captures.py",
+    "dice-reader/learning/test_capture_loop.py",
+    "blender-dice/validation/test_reproduction.py",
+    "dice-reader/learning/test_die_identity.py",
+    "dice-reader/learning/test_capture_plan.py",
+    "dice-reader/evaluation/test_compare_capture.py",
 )
 
 
@@ -29,7 +34,7 @@ def check_git():
     # Include untracked files so a dry run is useful before the first git add.
     files = set(git("ls-files", "--cached", "--others", "--exclude-standard", "-z").split("\0")) - {""}
     existing = {name for name in files if (ROOT / name).is_file()}
-    samples = {".env", ".local/backup.txt", "dice-reader/out/DiceReader/DiceReader.exe",
+    samples = {"local-data/index.html", "local-data/review/job/draft.json", ".env", ".local/backup.txt", "dice-reader/out/DiceReader/DiceReader.exe",
                "dice-reader/out/cache/studio/a/index.json", "dice-reader/captures/roll/prediction.json",
                "dice-image-set/real-images/d6/photo.png", "render-review/run/settings.json",
                "render-review/studio-results.html", "blender-dice/dice-creator.blend1",
@@ -41,7 +46,9 @@ def check_git():
     missing.update(existing & ignored_tracked)
     if ignored_tracked - existing:
         print(f"Ignored paths pending removal from Git: {sorted(ignored_tracked - existing)}", flush=True)
-    required = set(TESTS) | {"skills/match-dice/SKILL.md", "skills/match-dice/agents/openai.yaml",
+    required = set(TESTS) | {"Review Dice.cmd", "docs/architecture/index.html",
+                             "dice-reader/learning/review_template.html", "dice-reader/learning/capture_loop.py",
+                             "skills/match-dice/SKILL.md", "skills/match-dice/agents/openai.yaml",
                              "dice-reader/capture/CaptureApp.cs", "dice-reader/release/build_capture.py",
                              "dice-reader/checks/capture/CaptureChecks.cs",
                              "assets/surfaces/maps.sha256", "dice-reader/release/restore_build_inputs.py",
@@ -52,7 +59,7 @@ def check_git():
     # An ignore rule alone cannot protect files already in the index.
     for name in sorted(files):
         path = ROOT / name
-        if name.startswith(("dice-reader/out/", "dice-image-set/real-images/", ".local/")):
+        if name.startswith(("dice-reader/out/", "dice-image-set/real-images/", ".local/", "local-data/")):
             missing.add(name)
         if path.suffix.lower() in {".onnx", ".npz", ".npy", ".exe", ".zip", ".png", ".jpg", ".jsonl"}:
             missing.add(name)
