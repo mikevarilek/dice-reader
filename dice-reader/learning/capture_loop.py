@@ -212,7 +212,7 @@ def approve(root, decisions,skip_corrupt=False):
     print("New approvals", len(pending))
 
 
-def export(root, out,skip_corrupt=False, *, records=None):
+def export(root, out,skip_corrupt=False, *, records=None, allow_trays=False):
     """Produce separate assisted classification and rejection inputs, never update installed models."""
     if records is None:
         records, _ = resolve(root,skip_corrupt)
@@ -241,7 +241,7 @@ def export(root, out,skip_corrupt=False, *, records=None):
             negative.append(dict(row, dice=negatives))
         metadata = {k:p[k] for k in ("sensor_wh","tray_xywh","camera_lens") if k in p}
         provenance.append(dict(id=key, image_sha256=digest, **metadata, **ann))
-    require(positive or negative, "No approved, eligible examples")
+    require(positive or negative or (allow_trays and provenance), "No approved, eligible examples")
     out.mkdir(parents=True, exist_ok=False)
     if positive:
         write(out/"photos", positive)

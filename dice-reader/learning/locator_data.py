@@ -10,14 +10,14 @@ ROOT = Path(__file__).resolve().parents[2]
 BATCHES = ("train-a", "train-b", "train-c", "train-stone", "guard-train")
 
 
-def synthetic(prints=0,near=False):
+def synthetic(prints=0,near=False,matched=()):
     names = ["studio-"+name for name in BATCHES]
     names.extend(f"locator-train-{i}" for i in range(1,prints+1))
     if near:
         names.extend("locator-near/"+key for key in ("tight","contact","challenge"))
     seen = set()
-    for name in names:
-        folder = ROOT/"render-review/datasets"/name
+    folders = [(name,ROOT/"render-review/datasets"/name) for name in names]
+    for name,folder in folders+[("matched",path) for path in matched]:
         if name.startswith("locator-"):
             info = json.loads((folder/"settings.json").read_text())
             group = "close-"+folder.name if name.startswith("locator-near/") else "locator"
@@ -60,7 +60,8 @@ def synthetic(prints=0,near=False):
             yield dict(file=path.relative_to(ROOT).as_posix(), boxes=boxes,
                        negatives=[prop] if prop else [], size=[r["width"],r["height"]],
                        roll=r["roll_id"], pair=r["pair_id"], surface=r["rig"],
-                       blocked=blocked, arrangement=r["arrangement"], source="synthetic")
+                       blocked=blocked, arrangement=r.get("arrangement","photo") if name=="matched" else r["arrangement"],
+                       source="synthetic", **({"matched":True} if name=="matched" else {}))
 
 
 def real(sessions):
@@ -97,14 +98,18 @@ def real(sessions):
         raise ValueError(f"No eligible complete labeled frames in {set(sessions)-found}")
 
 
-def load(out, sessions, prints=0, near=False):
-    rows = list(synthetic(prints,near))
+def load(out, sessions, prints=0, near=False, *, matched=(), approved=()):
+    rows = list(synthetic(prints,near,matched))
     if sessions:
         rows.extend(real(sessions))
+    rows.extend(approved)
     images = []
     for row in rows:
         path = ROOT/row["file"]
-        row["sha256"] = sha256(path.read_bytes()).hexdigest()
+        digest = sha256(path.read_bytes()).hexdigest()
+        if row.get("sha256",digest)!=digest:
+            raise ValueError(f"Training image changed {path}")
+        row["sha256"] = digest
         with Image.open(path) as im:
             if list(im.size) != row["size"]:
                 raise ValueError(f"Frame dimensions {path}")

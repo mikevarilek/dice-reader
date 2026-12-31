@@ -97,6 +97,21 @@ class Intake(unittest.TestCase):
         self.assertFalse(r["finishes"])
         self.assertNotIn("approved/ocean/",(self.root/"intake.html").read_text(encoding="utf8"))
 
+    def test_background_observations_follow_approval_and_reservation(self):
+        r=fixture(self.root)
+        self.assertEqual(len(r["backgrounds"]),4)
+        row=next(b for b in r["backgrounds"] if b["session"]=="ocean")
+        self.assertEqual(row["missed"],1)
+        note=dict(job=row["job"],revision=row["revision"],surface="knotted wood",status="new",
+                  evidence="Dark rings",next_step="Capture an empty tray")
+        save_json(self.root/row["note_file"],note)
+        self.assertIn(note,[b["note"] for b in report(self.root)["backgrounds"]])
+        decision=read_json(self.root/"review"/row["job"]/"approved.json")
+        approve(self.root,[dict(id=row["job"],revision=row["revision"],labels=dict(decision["labels"],lighting="side"))])
+        self.assertFalse(any(b["note"] for b in report(self.root)["backgrounds"]))
+        save_json(self.root/"splits.json",dict(reserved_sessions=["ocean"],reserved_sets=["ocean"]))
+        self.assertEqual([b["session"] for b in report(self.root)["backgrounds"]],["lagoon"])
+
     def test_unknown_dice_can_be_compared_without_merging_them(self):
         labels={n:add_photo(self.root,n,n) for n in ["1","6"]}
         for c in refresh(self.root):

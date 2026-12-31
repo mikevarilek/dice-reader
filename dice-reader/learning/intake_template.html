@@ -66,6 +66,26 @@ function filter(options,render){
   const items=el(content,'div',undefined,'grid');
   menu.onchange=()=>{items.replaceChildren();render(items,menu.value)};menu.onchange();
 }
+function backgrounds(){
+  el(content,'h2','Tray backgrounds');
+  el(content,'p','Compare surface patterns across approved rolls. Check clean trays first, then look for markings that hide dice or produce false detections. Only training views can guide a new trial.');
+  if(!data.backgrounds.length){el(content,'p','Approve a full tray photo to start.','box');return}
+  filter(['All','New pattern','Empty trays','Detection issues','Training views'],(grid,value)=>{
+    for(const r of data.backgrounds){
+      if(value==='New pattern' && r.note?.status!=='new' || value==='Empty trays' && !r.empty ||
+         value==='Detection issues' && !(r.missed+r.false_accepted+r.no_die) ||
+         value==='Training views' && !r.training)continue;
+      const c=el(grid,'article');
+      el(c,'h3',r.note?.surface || 'Awaiting visual review');
+      pill(c,r.training?'Training view':'Outside current training split',!r.training);
+      photo(link(c,'',r.image),r.preview,'Tray overview','photo');
+      el(c,'p',r.session+' / '+r.roll+(r.empty?' · Empty tray':''));
+      el(c,'p',r.missed+' missed · '+r.false_accepted+' false accepts in '+r.no_die+' marked background boxes');
+      if(r.note){pill(c,r.note.status);el(c,'p',r.note.evidence);el(c,'p',r.note.next_step)}
+      link(c,'Open original photo',r.image);
+    }
+  });
+}
 function review(){
   el(content,'h2','Rolls that need attention');
   if(!data.pending.length){
@@ -149,7 +169,7 @@ function analysis(){
 }
 $('status').textContent=count(data.active,'active roll')+' · '+data.approved+' approved · '+data.candidates.length+(data.candidates.length===1?' verified die':' verified dice');
 for(const [key,n] of Object.entries(data.excluded))if(n)pill($('counts'),n+' '+key,true);
-const pages={'Review':review,'Blender references':match,'Lookalikes':similar,'Results':analysis};
+const pages={'Review':review,'Blender references':match,'Backgrounds':backgrounds,'Lookalikes':similar,'Results':analysis};
 for(const [title,render] of Object.entries(pages)){
   const b=el($('tabs'),'button',title);
   b.onclick=()=>{for(const t of $('tabs').children)t.setAttribute('aria-pressed',String(t===b));content.replaceChildren();render()};

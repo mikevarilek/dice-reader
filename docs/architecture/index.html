@@ -1045,7 +1045,7 @@ footer {border-top:1px solid var(--line); padding:21px 0 42px}
       <p>Download the decisions and use <code>approve</code> to validate and record them. The separate <code>export</code> action writes approved examples into a fresh folder under <code>dice-reader/out/cache/</code>. Readable dice go in <code>photos/</code>. The keycap goes in <code>no-die/</code>. The source record in <code>assisted.json</code> lets you trace each crop back to its review.</p>
     </details>
     <details><summary>Teach the detector about an entire tray</summary>
-      <p>The installed detector learned from synthetic scenes. To add camera data to a new experiment, finish every box in Capture and assign a set ID. The trainer reads the latest eligible in-app annotation for each roll in the selected training sessions. A separate Review Dice approval cannot replace that annotation.</p>
+      <p>The installed detector learned from synthetic scenes. A <a href="../guides/capture-trials.md#train-with-matched-dice-and-whole-trays">matched trial</a> can update a copy with approved full frames, empty trays and new Blender scenes. Review Dice shows unfamiliar patterns under Backgrounds. The separate session-based trainer reads original in-app annotations.</p>
       <p>Keep unreadable dice in the scene. The detector needs their location even when the value is unknown. <a href="../guides/train-reader.md#include-real-trays-in-a-separate-experiment">Prepare a camera experiment</a>.</p>
     </details>
     <details><summary>Make more views of a real die</summary>

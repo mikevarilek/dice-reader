@@ -45,7 +45,7 @@ def split_digest(root, manifest):
     return sha256((policy+digest(sidecar)).encode()).hexdigest()
 
 
-def split(root, manifest):
+def split(root, manifest, *, reserved=False):
     rules = read_json(root/"splits.json")
     sidecar = manifest.with_name("comparison.json")
     planned = None
@@ -69,6 +69,13 @@ def split(root, manifest):
     require(sessions and sets, "Assign both comparison_sessions and comparison_sets")
     require(not sessions & identifiers("reserved_sessions") and not sets & identifiers("reserved_sets"),
             "Comparison overlaps a final reserved session or set")
+    if reserved:
+        sessions, sets = identifiers("reserved_sessions"), identifiers("reserved_sets")
+        require(sessions and sets, "Reserve both sessions and physical sets before training")
+        for key,held in (("training_sessions",sessions),("training_sets",sets)):
+            if key in rules:
+                require(not held & identifiers(key), f"Reserved test overlaps {key}")
+        planned = None
     training = json.loads(manifest.read_text(encoding="utf-8-sig"))
     require(isinstance(training, list) and training, "Expected a nonempty assisted.json training manifest")
     hashes = set()
@@ -81,9 +88,13 @@ def split(root, manifest):
     return sessions, sets, hashes, planned
 
 
-def select(root, manifest,skip_corrupt=False):
+def select(root, manifest,skip_corrupt=False, *, reserved=False):
     """Select by saved time before inspecting labels. A retry cannot replace an unlabeled first view."""
-    sessions, sets, training, planned = split(root, manifest)
+    sessions, sets, training, planned = split(root, manifest,reserved=reserved)
+    if reserved:
+        require(not skip_corrupt, "Resolve damaged records before final scoring")
+        development,_ = select(root,manifest)
+        training.update(h for row in development for k,h in row["hashes"].items() if k.endswith(".png"))
     captures = root.resolve()/"captures"
     folders = {d.name.casefold(): d for d in captures.iterdir() if d.name.casefold() in sessions}
     require(folders.keys() == sessions, "Missing comparison session")
@@ -113,13 +124,18 @@ def select(root, manifest,skip_corrupt=False):
             if p["synthetic"] or not p.get("camera") or p.get("manual_boxes") or not label.is_file():
                 skipped["not a labeled camera frame"] += 1
                 continue
-            if p.get("collection", "comparison") not in ("pool", "comparison"):
+            allowed = ("pool","reserved") if reserved else ("pool","comparison")
+            if p.get("collection", "comparison") not in allowed:
                 skipped["outside declared comparison group"] += 1
                 continue
             require(label.resolve() == label, "Linked annotation file")
             try:
                 a = read_json(label)
                 name = a.get("set", "").strip()
+                if reserved:
+                    require(physical_sets(p)<=sets and
+                            all(s.strip().casefold() in sets for s in p.get("session_sets",[])),
+                            "Reserved session mentions a different physical set")
                 if planned is not None:
                     entry = planned.get(session.name.casefold()+"/"+p["roll_id"])
                     if entry is None:
@@ -326,10 +342,17 @@ def write_summary(report, root, folder):
     (folder/"index.html").write_text(body, encoding="utf8")
 
 
-def compare(root, candidate, manifest, output,skip_corrupt=False,profile=None):
+def compare(root, candidate, manifest, output,skip_corrupt=False,profile=None, *, reserved=False):
     root, candidate, manifest = root.resolve(), candidate.resolve(), manifest.resolve()
     require(not output.exists(), "Choose a fresh comparison directory")
-    selected, skipped = select(root, manifest,skip_corrupt)
+    if reserved:
+        frozen = read_json(candidate/"trial.json")
+        require(profile is None and not skip_corrupt and
+                frozen["training_manifest_sha256"]==digest(manifest) and
+                frozen["splits_sha256"]==split_digest(root,manifest) and
+                frozen["installed"]==model_hashes(INSTALLED) and frozen["candidate"]==model_hashes(candidate),
+                "Final replay requires the frozen trial, original split and native views")
+    selected, skipped = select(root, manifest,skip_corrupt,reserved=reserved)
     provenance = dict(training_manifest_sha256=digest(manifest), splits_sha256=split_digest(root,manifest),
                       runner_sha256=digest(RUNNER), installed=model_hashes(INSTALLED),
                       candidate=model_hashes(candidate), cpu=os.environ.get("PROCESSOR_IDENTIFIER",platform.processor()),
@@ -344,7 +367,9 @@ def compare(root, candidate, manifest, output,skip_corrupt=False,profile=None):
         folder = root/"captures"/row["session"]/row["frame_id"]
         require(all(digest(folder/key) == value for key,value in row["hashes"].items()),
                 "Comparison capture changed during replay")
-    report = dict(protocol="Development comparison. First camera frame per roll. Automatic count, single frame, "
+    label = "Reserved test" if reserved else "Development comparison"
+    report = dict(cohort="reserved" if reserved else "development",
+                  protocol=f"{label}. First camera frame per roll. Automatic count, single frame, "
                   "saved empty reference when available. Excludes decode and model loading. Includes first use. "
                   "Alternating reader order. Training exclusions are relative to the supplied manifest.",
                   provenance=provenance, frames=selected, skipped=skipped, **summarize(selected,result))
@@ -366,9 +391,11 @@ if __name__ == "__main__":
         parser.add_argument(option,type=Path,required=True)
     parser.add_argument("--skip-corrupt",action="store_true",help="Omit damaged camera records and count exclusions")
     parser.add_argument("--webcam-profile",choices=SIZES,help="Replay paired, reduced camera views instead of native images")
+    parser.add_argument("--reserved",action="store_true",help="Explicit final replay of frozen trial on preassigned reserved rolls")
     args = parser.parse_args()
     try:
-        report = compare(args.root,args.candidate,args.manifest,args.output,args.skip_corrupt,args.webcam_profile)
+        report = compare(args.root,args.candidate,args.manifest,args.output,args.skip_corrupt,args.webcam_profile,
+                         reserved=args.reserved)
     except (KeyError,ValueError,TypeError,OSError,subprocess.SubprocessError) as exc:
         parser.error(str(exc))
     print(json.dumps({role:report[role] for role in ROLES},indent=2))

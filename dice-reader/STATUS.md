@@ -2,6 +2,8 @@
 
 ## ML detection
 
+The [matched trial](../docs/guides/capture-trials.md#train-with-matched-dice-and-whole-trays) can adapt a separate detector to approved frames and new renders. Run `python dice-reader/evaluation/smoke_capture_trial.py --detector` from the root to exercise training, Windows ML checks and paired replay on generated examples. This workflow check provides no physical accuracy estimate. The installed detector remains synthetic-only.
+
 [Run Capture](out/capture/DiceReader/DiceReader.exe) · [Compare detections](out/evaluations/locator/index.html) · [Remaining work](../TODO.md#detection-improvements)
 
 **Check the count on busy surfaces.** On 24 new synthetic rolls, Capture read 14 exactly, withheld seven totals and gave three wrong totals because it missed dice. With a matching empty photo it read 17 rolls exactly and withheld the rest. We have yet to measure accuracy on an independent set of physical mixed rolls.

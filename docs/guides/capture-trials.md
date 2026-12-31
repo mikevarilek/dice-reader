@@ -1,6 +1,6 @@
 # Try a new reader on your own dice
 
-Open [Review Dice.cmd](../../Review%20Dice.cmd) and choose **Capture plan**. The plan shows what you have, where the reader made mistakes and what to photograph next. A trial trains a separate copy of the reading models. Both readers use the same installed ML detector. To investigate missed dice, [test the detector on full trays](train-reader.md#check-the-detector).
+Open [Review Dice.cmd](../../Review%20Dice.cmd) and choose **Capture plan**. The plan shows what you have, where the reader made mistakes and what to photograph next. The default trial keeps the detector fixed. To teach it new surfaces or include newly matched dice, use the [whole-tray trial](#train-with-matched-dice-and-whole-trays). Both options leave the installed reader intact.
 
 ## Decide which dice to set aside
 
@@ -87,6 +87,41 @@ This runs six training trials. Each pair shares synthetic sampling, class slots 
 Open `dice-reader/out/evaluations/trials/first-pass/index.html`. Compare exact rolls, wrong totals, withheld rolls, misses, extra boxes and false totals on empty trays. Check whether a drop in errors came at the cost of fewer answers. Expand **Changed outcomes** for the original photo, exact labels, per-die guesses and extra boxes. Check **Same outcome** too. Two wrong rolls can have different errors. Inspect individual predictions, box matches, timings, label sources and excluded frames in `report.json`. Commands, model hashes, Windows ML checks and training logs live under `dice-reader/out/checkpoints/trials/first-pass/`. The training manifest and patch weights live under `dice-reader/out/cache/trials/first-pass/`.
 
 Both readers see the same pixels and any saved empty reference. They estimate the count themselves. Timing includes the first prediction and excludes opening the image and loading the models. This one-frame replay cannot test locking, flicker or rerolls. It can guide development. Reserve new sessions for an accuracy claim. No trial installs weights or changes the production recipe.
+
+### Train with matched dice and whole trays
+
+After approval, ask Codex to [train on the reviewed captures](../../skills/train-captures/SKILL.md). The skill renders new views of each eligible matched die and checks the mesh, masks and visible numbers before training. The development proof stays out of the training batch.
+
+For a manual run, first check the [detector training inputs](train-reader.md#train-the-capture-detector) and `dice-reader/out/checkpoints/locator/prints/step-4800.npz`. Set `$profile` to the exact finish JSON from a **Reviewed close** proof and `$batch` to the corresponding completed training batch under `render-review/datasets/`. Follow the [skill's render and audit steps](../../skills/train-captures/SKILL.md#make-training-images) to produce `audit.json`, `audit.npz` and `pixels.json` inside the batch. Use a fresh name. Repeat `--matched` for each finish. Omit it to train on approved photos and the original synthetic data alone.
+
+~~~powershell
+$name = 'whole-tray-01'
+python -B dice-reader/learning/capture_trial.py $name --steps 100 --locator-steps 100 --matched $profile $batch
+~~~
+
+The trial checks the source approvals and their revisions against its own training split. A profile or proof using a comparison or reserved view stops the run. Each matched batch supplies crops for the reading models and full scenes for the detector. The first updates sample each synthetic crop source once. Subsequent updates favor larger sources in proportion to the square root of their size.
+
+The detector starts from the installed synthetic checkpoint. It uses the approved full frames listed in this trial, including unreadable dice, empty trays and labeled lookalikes. For each category in a batch of 48 patches, one of eight slots draws from approved photos and one from new renders when available. The original synthetic scenes fill the remaining slots. If the only approvals are empty trays without boxes, only the detector changes. Check `detector/training.jsonl`, `trial.json` and the model logs under the trial checkpoint directory. The update budgets are starting points for experiments.
+
+### Score a frozen candidate
+
+The training command already produces a development comparison. To measure accuracy on previously reserved rolls, finish development first. Use the [physical protocol](physical-rolls.md) and confirm that the sets, sessions and artwork were reserved before matching or training. Run this separate command only for an intended final evaluation. The checker requires the original split, manifest and frozen model hashes. Never tune or pick a candidate using these results.
+
+~~~powershell
+$out = 'dice-reader/out'
+$models = "$out/checkpoints/trials/$name"
+$manifest = "$out/cache/trials/$name/assisted.json"
+$final = "$out/evaluations/trials/$name/reserved"
+python -B dice-reader/evaluation/compare_capture.py --candidate $models --manifest $manifest --output $final --reserved
+~~~
+
+To explain changes over time, set `$report` to the current `report.json` and `$previousReport` to the previous one from the same evaluation group. Omit `--previous` for the first report.
+
+~~~powershell
+python -B dice-reader/evaluation/trial_changes.py $report --previous $previousReport
+~~~
+
+Open `changes.html` beside the current report. Compare the installed reader and candidate on identical frames. Check the previous candidate on unchanged rolls too. If the installed reader stayed the same, its score on the older and expanded sets measures how the mix affected that reader. Look for actual differences in the number of dice, their size and type. Changed labels, reassigned images and dropped rolls can also shift the average. Prior test rolls now serve as regression checks.
 
 ### Check the detector at lower resolutions
 

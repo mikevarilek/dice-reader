@@ -9,6 +9,7 @@ from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import compare_capture as replay
+import trial_changes
 import compare_webcams
 from review_jobs import save_json, read_json
 from trial_split import plan
@@ -170,6 +171,36 @@ class CompareCapture(unittest.TestCase):
         self.assertEqual([r["frame_id"] for r in rows],["new"])
         self.assertEqual(sum(skips.values()),3)
 
+    def test_reserved_replay_keeps_development_separate_and_checks_duplicates(self):
+        self.frame()
+        path=self.pooled("final","black",name="reserved")
+        rows,_=replay.select(self.root,self.manifest,reserved=True)
+        self.assertEqual([r["session"] for r in rows],["final"])
+        rows,_=replay.select(self.root,self.manifest)
+        self.assertEqual([r["session"] for r in rows],["session-a"])
+        Image.new("RGB",(160,80),"red").save(path/"frame.png")
+        with self.assertRaisesRegex(ValueError,"overlaps"):
+            replay.select(self.root,self.manifest,reserved=True)
+
+    def test_final_replay_checks_frozen_trial_before_scoring(self):
+        self.frame()
+        self.pooled("final","black",name="reserved")
+        frozen=dict(installed={"model":"old"},candidate={"model":"new"},
+                    splits_sha256=replay.split_digest(self.root,self.manifest),
+                    training_manifest_sha256=replay.digest(self.manifest))
+        save_json(self.root/"trial.json",frozen)
+        results=[dict(index=0,installed=result([]),candidate=result([read()],3))]
+        with patch.object(replay,"RUNNER",self.runner), patch.object(replay,"replay",return_value=results) as run, \
+                patch.object(replay,"model_hashes",side_effect=lambda path:frozen["installed" if path==replay.INSTALLED else "candidate"]):
+            r=replay.compare(self.root,self.root,self.manifest,self.output,reserved=True)
+            self.assertEqual(r["cohort"],"reserved")
+            self.assertEqual([row["session"] for row in r["frames"]],["final"])
+            for key in ("candidate","installed","splits_sha256","training_manifest_sha256"):
+                save_json(self.root/"trial.json",dict(frozen,**{key:"changed"}))
+                with self.assertRaisesRegex(ValueError,"frozen trial"):
+                    replay.compare(self.root,self.root,self.manifest,self.output/"changed",reserved=True)
+            self.assertEqual(run.call_count,1)
+
     def test_incomplete_first_photo_cannot_be_replaced_by_retry(self):
         folder = self.frame()
         label = folder/"annotation.json"
@@ -286,6 +317,8 @@ class CompareCapture(unittest.TestCase):
         self.assertEqual(report["installed"]["latency_ms"]["observations"],3)
         self.assertEqual(report["frames"][0]["installed"]["matches"],{"0":0})
         self.assertEqual(report["provenance"]["training_manifest_sha256"],replay.digest(self.manifest))
+        changes=trial_changes.write(self.output/"report.json")
+        self.assertIn("1/2 (50.0%)",changes.read_text(encoding="utf8"))
 
     def test_same_sum_does_not_hide_wrong_dice(self):
         self.frame(truth=[die(),die(x=50)])

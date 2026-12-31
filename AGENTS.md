@@ -41,6 +41,8 @@ For the [numbered d6 workflow](docs/guides/render-numbered-d6.md) run the valida
 
 ## Reviewing new camera captures
 
+For requests to train after capture review, follow [train-captures](skills/train-captures/SKILL.md). Check current training membership for every matched finish and background. Report paired changes separately from changes in the evaluation set. Keep reserved scoring separate from development.
+
 When the user asks to process new dice captures, follow the [process-captures skill](skills/process-captures/SKILL.md). It coordinates independent reviews and finds possible Blender references. For agent review of new captures, follow [the review procedure](docs/guides/review-loop.md#agent-review). Use the queue and assigned visual tasks only. Preserve original labels. Keep agent responses separate from explicit user approvals. Never import an agent response as a human decision. Read the current die library index before matching a physical die. Only approved development references can supply training styles. Use [independent proof review](docs/guides/review-reproduction.md) to check the artwork and finish.
 
 For [capture trials](docs/guides/capture-trials.md), exclude both comparison and final reservations from training. Replay only the assigned development comparison sessions and physical sets. Keep trial models separate from installed weights. Use the shared [capture policy](dice-reader/learning/capture_policy.py) for camera data and derived styles. Exclude entire rolls for every set present. A damaged record stops review by default. Report any exclusions when using `--skip-corrupt`. Single-frame replay cannot verify temporal stability.

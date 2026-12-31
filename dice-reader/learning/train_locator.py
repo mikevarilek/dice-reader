@@ -67,6 +67,7 @@ class Locator(Model):
 class Sampler:
     def __init__(self, rows, images, seed):
         self.images = images
+        self.draws = [0]*len(images)
         self.rng = random.Random(seed)
         self.positive, self.negative, self.empty = [], [], []
         for i, r in enumerate(rows):
@@ -85,7 +86,8 @@ class Sampler:
         rng = self.rng
         target = (0,0,0,0,0,0,0)
         if kind == 0:
-            im = self.images[rng.choice(self.empty)]
+            i = rng.choice(self.empty)
+            im = self.images[i]
             span = rng.uniform(.12,.94)*im.height
             cx, cy = rng.random()*im.width, rng.random()*im.height
         else:
@@ -111,6 +113,7 @@ class Sampler:
             cy -= dy/scale
             if kind != 2:
                 target = (1,dx/8,dy/8,2*math.log(w*scale/32),2*math.log(h*scale/32),int(kind!=1),blocked)
+        self.draws[i] += 1
         # Pad edge patches with black just as at inference.
         im = im.transform((64,64), Image.Transform.EXTENT,
                           (cx-span/2,cy-span/2,cx+span/2,cy+span/2),Image.Resampling.BILINEAR)
@@ -125,8 +128,14 @@ class Sampler:
             im = im.filter(ImageFilter.GaussianBlur(rng.uniform(.25,.85)))
         return np.asarray(im), target
 
-    def batch(self, n, rng):
-        samples = [self.sample(i%6) for i in range(n)]
+    def batch(self, n, rng, additions=()):
+        # One of eight slots per category for each new population when available.
+        samples = []
+        for i in range(n):
+            kind = i%6
+            source = additions[i//6] if i//6<len(additions) else self
+            pool = source.empty if kind==0 else source.negative if kind==1 else source.positive
+            samples.append((source if pool else self).sample(kind))
         x = np.array([s[0] for s in samples], dtype='f')
         y = np.array([s[1] for s in samples], dtype='f')
         x *= rng.uniform(.64,1.35,(n,1,1,1)).astype('f')
@@ -146,17 +155,27 @@ def main():
     args = cli.parse_args()
     if args.prints < 0 or args.steps <= 0:
         cli.error("Use a positive step count and nonnegative batch count")
+    train(args)
+
+
+def train(args, *, matched=(), approved=(), installed=None):
     args.out.mkdir(parents=True,exist_ok=False)
-    rows, images = load(args.out,args.session,args.prints,args.near)
+    rows, images = load(args.out,args.session,args.prints,args.near,matched=matched,approved=approved)
     rng = np.random.default_rng(args.seed)
-    sampler = Sampler(rows,images,args.seed)
+    base = len(rows)-len(approved)-sum(r.get("matched",False) for r in rows)
+    sampler = Sampler(rows[:base],images[:base],args.seed)
+    additions = []
+    middle = len(rows)-len(approved)
+    for first,last in [(base,middle),(middle,len(rows))]:
+        if first<last:
+            additions.append(Sampler(rows[first:last],images[first:last],args.seed+len(additions)+1))
     model = Locator(rng,args.near)
     if args.start:
         # Resume only from a recorded synthetic training population. An old
         # camera checkpoint could carry sets that have since been reserved.
         prior_recipe=json.loads((args.start.parent/"recipe.json").read_text())
         prior_manifest=args.start.parent/"training.jsonl"
-        if (prior_recipe["sessions"] or prior_recipe.get("prints",0)>args.prints or
+        if (prior_recipe["sessions"] or prior_recipe.get("trial") or prior_recipe.get("prints",0)>args.prints or
                 prior_recipe["hashes"]["training.jsonl"]!=sha256(prior_manifest.read_bytes()).hexdigest()):
             raise ValueError("Check the starting model's training population")
         allowed={(r["file"],r["sha256"]) for r in rows if r["source"]=="synthetic"}
@@ -171,10 +190,12 @@ def main():
             model.layers[-1].b[:6] = prior.layers[-1].b
         else:
             model.load(args.start)
+    if installed and model.onnx_bytes(spatial=(384,640)) != installed.read_bytes():
+        raise ValueError("Starting locator does not match the installed detector")
     start = time.monotonic()
     acc = []
     for step in range(1,args.steps+1):
-        x,y = sampler.batch(48,rng)
+        x,y = sampler.batch(48,rng,additions)
         lr = (.0007 if args.start else .0018)*(.1+.9*math.cos(step/args.steps*math.pi/2)**2)
         acc.append(model.train_batch(x,y,step,lr))
         if step%250 == 0 or step == args.steps:
@@ -190,6 +211,10 @@ def main():
                           [Path(__file__), Path(__file__).with_name("locator_data.py"),
                            Path(__file__).with_name("dice_network.py"),args.out/"training.jsonl",
                            *args.out.glob("step-*.*")]})
+    if additions:
+        record.update(trial=True, approved=len(approved), matched=middle-base)
+        record["trial_draws"] = {row["file"]:count for row,count in
+            zip(rows[base:],(n for source in additions for n in source.draws),strict=True)}
     (args.out/"recipe.json").write_text(json.dumps(record,indent=2))
 
 

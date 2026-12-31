@@ -161,7 +161,38 @@ def diagnostics(records):
     return counts
 
 
-def trial_advice(root,records,links,blocked):
+def backgrounds(root, cards, records, blocked, training, skip_corrupt):
+    """Offer whole trays for visual comparison. A note never approves a frame."""
+    rows = []
+    for card in cards:
+        key = card["id"]
+        if key in blocked or not card["revision"]:
+            continue
+        _,p,_,job,decision = records[key]
+        a = decision["annotation"]
+        pos,neg = failure_tags(p,a)
+        note = None
+        path = job/("background-"+card["revision"]+".json")
+        if path.exists():
+            try:
+                item = read_json(path)
+                require(item["job"]==key and item["revision"]==card["revision"] and
+                        item["status"] in ("new","covered","uncertain") and
+                        all(isinstance(item[k],str) and item[k].strip()
+                            for k in ("surface","evidence","next_step")), "Invalid background observation")
+                note = item
+            except BAD_DATA as exc:
+                damaged(path,exc,skip_corrupt)
+        rows.append(dict(job=key, revision=card["revision"], session=p["session"], roll=p["roll_id"],
+                         image=card["image"], preview=card["preview"], empty=bool(a["empty"]),
+                         missed=pos.count("missed"), false_accepted=neg.count("false accepted"),
+                         no_die=len(neg), training=key in training, note=note,
+                         note_file=path.relative_to(root).as_posix()))
+    return sorted(rows,key=lambda r:(not r["training"],not r["empty"],-r["false_accepted"],
+                                     -r["missed"],-r["no_die"],r["session"],r["job"]))
+
+
+def trial_advice(root,records,links,blocked,training):
     if blocked:
         return "Resolve duplicate photos or invalid replies before a trial."
     if not any(r[4] for r in records.values()):
@@ -170,6 +201,7 @@ def trial_advice(root,records,links,blocked):
         train, automatic = trial_plan(records,links,read_json(root/"splits.json"), preview=True)
     except ValueError as exc:
         return str(exc)
+    training.update(key for key,record in train.items() if record[4])
     for *_,approval in train.values():
         if approval:
             a = approval["annotation"]
@@ -177,6 +209,8 @@ def trial_advice(root,records,links,blocked):
                                              for d in a["dice"]):
                 source = str(len(automatic["frames"]))+" possible comparison photos" if automatic else "an assigned comparison"
                 return "A development trial has training examples and "+source+". Run the trial checks before drawing conclusions."
+    if training:
+        return "Only the detector can learn from these trays. Approve a readable die or a background box to update the reading models too."
     return "Approve a readable die or a confirmed background box for training."
 
 
@@ -200,10 +234,13 @@ def intake(root, cards, groups, records, links, counts, summary, skip_corrupt=Fa
     warnings = {w["image"]:w["flags"] for w in summary["layout"]["warnings"]}
     pending = [dict(id=c["id"], stage=c["stage"], image=c["preview"], reasons=c["reasons"],
                     blocked=blocked.get(c["id"])) for c in cards if c["status"]!="approved" or c["id"] in blocked]
+    training = set()
+    advice = trial_advice(root,records,links,blocked,training) if cards else "Capture a few rolls to begin."
     report = dict(active=len(cards), approved=summary["approved"], pending=pending, excluded=counts,
                   batches=batches, blocked=blocked, breakdown=diagnostics(records),
                   next_photos=summary["requests"], live=summary["live_failures"], saved=summary["failures"],
-                  trial=trial_advice(root,records,links,blocked) if cards else "Capture a few rolls to begin.",
+                  trial=advice, training_jobs=sorted(training),
+                  backgrounds=backgrounds(root,cards,records,blocked,training,skip_corrupt),
                   candidates=candidates(root,groups,records,blocked,warnings,skip_corrupt),
                   finishes=possible_finishes(root,groups,blocked))
     save_json(root/"review/intake.json",report)

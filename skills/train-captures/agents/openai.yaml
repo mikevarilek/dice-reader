@@ -1,0 +1,4 @@
+interface:
+  display_name: "Train Dice Reader"
+  short_description: "Render matched dice and compare readers on the same rolls"
+  default_prompt: "Use $train-captures after capture review to render new dice, train a candidate and explain accuracy changes on old and added rolls."

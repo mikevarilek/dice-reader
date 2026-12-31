@@ -16,7 +16,7 @@ from capture_loop import approve
 from review_jobs import read_json, save_json
 
 
-def exercise(t, output=None, pairs=False, webcam_profiles=False):
+def exercise(t, output=None, pairs=False, webcam_profiles=False, detector=False):
     # The test folder mimics camera capture records so the real selection code runs.
     # Keep these synthetic fixtures entirely separate from the camera collection.
     f=t.capture()
@@ -48,7 +48,11 @@ def exercise(t, output=None, pairs=False, webcam_profiles=False):
         a.update(session="compare",set="test")
         save_json(root/'prediction.json',p)
         save_json(root/'annotation.json',a)
-    report=run(t.data,t.root/'scratch','fixture',steps=2)
+    report=run(t.data,t.root/'scratch','fixture',steps=2,locator_steps=2 if detector else 0)
+    if detector:
+        record = read_json(t.root/'scratch/checkpoints/trials/fixture/trial.json')
+        if record["detector"]["recipe"]["approved"]!=1 or record["installed"]["locator.onnx"]==record["candidate"]["locator.onnx"]:
+            raise AssertionError("Expected a separate detector trained on one approved fixture")
     split=read_json(t.root/"scratch/cache/trials/fixture/comparison.json")
     if split["comparison_sessions"]!=["compare"] or len(split["frames"])!=2:
         raise AssertionError("Automatic split did not retain the full comparison session")
@@ -99,11 +103,12 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--report",type=Path,help="Keep a demo report in a new folder")
     parser.add_argument("--pairs",action="store_true",help="Also exercise three matched pairs")
+    parser.add_argument("--detector",action="store_true",help="Also update and verify the detector")
     parser.add_argument("--webcam-profiles",action="store_true",help="Also test simulated 1080p and 1440p tray replays")
     args = parser.parse_args()
     fixture = Loop()
     fixture.setUp()
     try:
-        exercise(fixture,args.report,args.pairs,args.webcam_profiles)
+        exercise(fixture,args.report,args.pairs,args.webcam_profiles,args.detector)
     finally:
         fixture.doCleanups()

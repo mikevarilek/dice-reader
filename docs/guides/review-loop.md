@@ -12,10 +12,13 @@ Ask Codex in this checkout to **process my new dice captures**. The [process-cap
 |---|---|
 | Review | Open a roll to correct it. The coordinator skips completed stages, identical photos under different rolls and invalid replies that need attention. |
 | Blender references | Inspect up to three distinct printed faces per approved die. The shortlist favors sharp, large views near the lens axis and includes a 6 or 9 when possible. |
+| Backgrounds | Compare whole approved photos with the surfaces we already render. Start with clear trays, missed dice and false detections. Open the original to inspect details such as wood grain or printed illustrations. |
 | Lookalikes | Compare resin, texture, ink and numerals. Two dice visible together may share a finish. Keep their identities separate. A proposed match never changes a label. |
 | Results | Check approved examples by angle, type, printed score, size, lighting or calibration source. Counts reflect the photos you collected. Use a separate trial to compare readers. |
 
 The coordinator reads `local-data/review/intake.json`. Its batches contain up to four IDs per reviewer. One refresh can produce new second readings to assign. Repeated runs reuse valid decisions. If a photo or annotation changes, refresh again before using its references.
+
+The coordinator records visual observations beside the review that supplied the photo. A new approval or reservation retires the old observation from the page. **Training view** reflects the current trial split. A pattern marked **new** is a proposal for future renders. The [training skill](../../skills/train-captures/SKILL.md) can already use the approved full photo to train the detector.
 
 The shortlist suggests a visual inspection when two different prints have clear views at least 100 pixels across the die and six pixels across the mark. It prefers angles up to 20° and accepts unknown angles for visual inspection. Glare or low contrast can produce false warnings. These are starting points for choosing reference photos. They never remove a roll from training. For a d4, measure one apex numeral separately. Keep the full upward group in the label.
 

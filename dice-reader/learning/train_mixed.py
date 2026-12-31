@@ -113,6 +113,12 @@ def stream(args,rng):
     acc=[]
     start=time.perf_counter()
     best=-1
+    # Small matched batches can be missed entirely in short trials. Reserve one
+    # update per source, then return to the usual square-root sampling weights.
+    cover = bool(getattr(args,"paired_sampling",False) and args.extra)
+    if cover and args.steps<len(sources):
+        raise ValueError("Allow at least one update per synthetic source")
+    used = np.zeros(len(sources),dtype=np.int64)
     for i in range(1,args.steps+1):
         lr=args.lr*(.07+.93*.5*(1+np.cos(np.pi*i/args.steps)))
         lr*=min(1,.2+i/140)
@@ -120,7 +126,9 @@ def stream(args,rng):
         num_glyph=0 if is_shape else round(size*args.glyph_ratio) if train else size
         if size>num_glyph:
             if len(sources)>1:
-                train=sources[rng.choice(len(sources),p=weights)]
+                source=i-1 if cover and i<=len(sources) else rng.choice(len(sources),p=weights)
+                used[source]+=1
+                train=sources[source]
             nphoto=round(size*args.photo_ratio) if photo else 0
             nhard=round(size*args.negative_ratio) if hard else 0
             npairs=round(.16*size) if paired else 0
@@ -187,6 +195,8 @@ def stream(args,rng):
                 model.save(args.out.with_suffix(".npz"))
                 log.append("saved")
             print(" ".join(log),flush=True)
+    if cover:
+        print("Synthetic updates",json.dumps(dict(zip(map(str,[args.dataset,*args.extra]),used.tolist()))))
 
 
 if __name__=="__main__":

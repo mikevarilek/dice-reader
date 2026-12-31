@@ -1,8 +1,3 @@
-* When we train, do we iterate on the existing model or do we fully retrain, just on the same data + new data?
-* process-captures should also be on the lookout for new potential backgrounds for the synthetic data (like a wood pattern or illustration that we haven't seen before) I assume this would mainly benefit the dice detector ML
-* Another skill for post process-captures skill, that generates the new synthetic data using the new dice, does the training on the new real data and synthetic data, and generates a report on the changes in accuracy (we may see regression as we add more final test data that is more difficult or just different, the report should note this if the agent believes that is the case and back it up with real data).
-
-
 # Open work on Capture
 
 Start with the [installed reader](dice-reader/README.md). The [current results](dice-reader/STATUS.md#ml-detection) cover synthetic rolls and one recorded session. The checks below need fresh evidence.
