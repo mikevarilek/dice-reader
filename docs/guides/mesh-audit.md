@@ -12,12 +12,12 @@ The reference orders are collector entries d8_2, d10_1, d12_3 and d20_4 in [Alea
 
 ## Reproduce the generator audit
 
-Run from the workspace root. Use a Python environment with NumPy and Pillow, plus Blender and the Windows fonts required by the renderer. The Blender audit refuses a loaded project. Use only a new background process. The CLI writes local JSON and compressed NumPy sidecars. The optional ray pass scales with projected die area and is intended for small pilots.
+Run from the workspace root. Choose a new report folder for `$check`. Use Python with NumPy and Pillow, Blender and the Windows fonts required by the renderer. The Blender audit refuses a loaded project. Use only a new background process. The CLI writes local JSON and compressed NumPy sidecars. The optional ray pass scales with projected die area and is intended for small pilots.
 
 ```powershell
 $blender = "C:\Program Files\Blender Foundation\Blender 5.0\blender.exe"
 $check = "render-review/poly-checks"
-New-Item -ItemType Directory -Force $check | Out-Null
+New-Item -ItemType Directory -Path $check -ErrorAction Stop | Out-Null
 python blender-dice/validation/audit_geometry.py --self-test --output "$check/geometry.json"
 & $blender --background --factory-startup --python-exit-code 1 --python blender-dice/validation/audit_meshes.py -- --output "$check/mesh"
 python blender-dice/validation/audit_fonts.py "$check/mesh" --output "$check/fonts.json"
@@ -37,7 +37,7 @@ For the random pilot replace renderer arguments after `--out $batch` with `--sty
 For the revised engraving pilot, use another fresh output directory.
 
 ```powershell
-$batch = "render-review/poly-pilot/new-diverse"
+$batch = "render-review/datasets/new-diverse"
 & $blender --background --factory-startup --python-exit-code 1 --python blender-dice/renderer/render_polyhedra.py -- --out $batch --styles citrus,pearl,orchid,ruby,ivory,amber --rigs gray --poses 1 --trays 6 --samples 12 --seed 81472 --split train --diverse --all-types
 & $blender --background --factory-startup --python-exit-code 1 --python blender-dice/validation/audit_meshes.py -- --styles citrus pearl orchid ruby ivory amber --variant 81472 --batch $batch --output "$check/new-diverse"
 python blender-dice/validation/audit_fonts.py "$check/new-diverse"
@@ -47,14 +47,14 @@ python blender-dice/validation/audit_pixels.py $batch "$check/new-diverse" --ray
 For the calibrated pilot, run the following with another fresh output directory.
 
 ```powershell
-$batch = "render-review/poly-pilot/new-calibrated"
+$batch = "render-review/datasets/new-calibrated"
 & $blender --background --factory-startup --python-exit-code 1 --python blender-dice/renderer/render_polyhedra.py -- --out $batch --calibrated --rigs carbon,woven --poses 1 --trays 6 --samples 12 --seed 53147 --split train --all-types
 & $blender --background --factory-startup --python-exit-code 1 --python blender-dice/validation/audit_meshes.py -- --calibrated --variant 53147 --batch $batch --output "$check/new-calibrated"
 python blender-dice/validation/audit_fonts.py "$check/new-calibrated"
 python blender-dice/validation/audit_pixels.py $batch "$check/new-calibrated" --rays
 ```
 
-For historical pilots, use the matching cached mesh sidecars and add `--wall` to read the corrected labels. To inspect failures in the original masks omit `--wall` and pass `--min-iou 0`.
+For historical pilots, point `$check` at the matching cached mesh files under `render-review/poly-checks`. Use fresh destinations for any new audits. Add `--wall` to read the corrected labels. To inspect failures in the original masks omit `--wall` and pass `--min-iou 0`.
 
 ```powershell
 python blender-dice/validation/audit_pixels.py render-review/poly-pilot/proof "$check/ivory" --rays --wall --proof
@@ -100,10 +100,10 @@ The later [frozen synthetic test audit](#frozen-synthetic-test-sets) checked 4,2
 
 ## Independent checks
 
-1. [../blender-dice/validation/audit_geometry.py](../../blender-dice/validation/audit_geometry.py) reconstructs a convex hull from all supporting triples. It checks all faces, edge incidence, vertex valences, winding, outward normals, planarity, dimensions, adjacent-face angles for the [five regular solids](https://mathworld.wolfram.com/PlatonicSolid.html), numbering rings, opposites, mark handedness and containment, and all 60 resting orientations. The d10 is a [pentagonal trapezohedron](https://en.wikipedia.org/wiki/Pentagonal_trapezohedron) with ten congruent planar kites. Pole radius is 1 and belt radius is 10/11. Alternating belt heights have magnitude (1 − cos 36°)/(1 + cos 36°), imposed by coplanarity. The audit rejected 65 deliberate defects, including swapped opposing pairs and reversed text.
-2. [../blender-dice/validation/audit_meshes.py](../../blender-dice/validation/audit_meshes.py) inspects Blender's final triangles. It pairs directed edges, visits connected triangles, checks Euler characteristic, signed volume, body and paint winding, paint containment, wall separation, non-neighbor BVH intersections and actual ground contact. All 48 style/shape combinations passed, totaling 362,188 triangles and 480 placements. This checks settled geometry only. It does not establish physical roll fairness.
-3. [../blender-dice/validation/audit_fonts.py](../../blender-dice/validation/audit_fonts.py) compares 96×96 orthogonal ray probes of each engraved mark to 21 independent FreeType rasters using the same original font file. After checking and separating cues, 544/544 matched the intended token with minimum/median intersection over union (IoU) of 0.905/0.974. All 521 visibly horizontally asymmetric references favored normal over mirrored text. Near-symmetric glyphs alone cannot determine mirror orientation.
-4. [../blender-dice/validation/audit_pixels.py](../../blender-dice/validation/audit_pixels.py) projects the measured mesh back into the camera, checks the die and mark boxes, face polygons, oriented quads, cues and scoring convention, and inspects the actual RGB through the recess opening. With `--rays` it checks the scoring mask against first-hit rays from each actual camera. The ray probe includes wall occlusion. The 0.97 default minimum IoU is a development gate for these sizes. Very small score masks can lose several percent to one edge pixel.
+1. [The geometry audit](../../blender-dice/validation/audit_geometry.py) reconstructs a convex hull from all supporting triples. It checks all faces, edge incidence, vertex valences, winding, outward normals, planarity, dimensions, adjacent-face angles for the [five regular solids](https://mathworld.wolfram.com/PlatonicSolid.html), numbering rings, opposites, mark handedness and containment, and all 60 resting orientations. The d10 is a [pentagonal trapezohedron](https://en.wikipedia.org/wiki/Pentagonal_trapezohedron) with ten congruent planar kites. Pole radius is 1 and belt radius is 10/11. Alternating belt heights have magnitude (1 − cos 36°)/(1 + cos 36°), imposed by coplanarity. The audit rejected 65 deliberate defects, including swapped opposing pairs and reversed text.
+2. [The mesh audit](../../blender-dice/validation/audit_meshes.py) inspects Blender's final triangles. It pairs directed edges, visits connected triangles, checks Euler characteristic, signed volume, body and paint winding, paint containment, wall separation, non-neighbor BVH intersections and actual ground contact. All 48 style/shape combinations passed, totaling 362,188 triangles and 480 placements. This checks settled geometry only. It does not establish physical roll fairness.
+3. [The glyph audit](../../blender-dice/validation/audit_fonts.py) compares 96×96 orthogonal ray probes of each engraved mark to 21 independent FreeType rasters using the same original font file. After checking and separating cues, 544/544 matched the intended token with minimum/median intersection over union (IoU) of 0.905/0.974. All 521 visibly horizontally asymmetric references favored normal over mirrored text. Near-symmetric glyphs alone cannot determine mirror orientation.
+4. [The pixel audit](../../blender-dice/validation/audit_pixels.py) projects the measured mesh back into the camera, checks the die and mark boxes, face polygons, oriented quads, cues and scoring convention, and inspects the actual RGB through the recess opening. With `--rays` it checks the scoring mask against first-hit rays from each actual camera. The ray probe includes wall occlusion. The 0.97 default minimum IoU is a development gate for these sizes. Very small score masks can lose several percent to one edge pixel.
 
 ## Original development pilots
 
@@ -171,7 +171,7 @@ The geometry audit checks opposite sums, text handedness and exact ring orders s
 
 [Standard d20](../../render-review/poly-neighbors-standard/crops/wood_ocean_d20_000_20.png) · [Reflected d20](../../render-review/poly-neighbors-reflected/crops/wood_ocean_d20_000_20.png) · [Scrambled d20](../../render-review/poly-neighbors-scrambled/crops/wood_ocean_d20_000_20.png)
 
-[../blender-dice/validation/audit_paired_layouts.py](../../blender-dice/validation/audit_paired_layouts.py) pairs the same 180 crops, 18 nonempty rolls and one empty control by `pair_id`. It compares the projected face boundaries before reading their labels. Position resolves multiple inscriptions on a d4 face. For both alternatives, scoring masks match the standard layout pixel for pixel. Recorded scoring quads differ by at most 0.0001 pixel, allowing for rounding. See the [paired measurements](../../render-review/poly-checks/neighbor-pairs.json).
+[The paired layout audit](../../blender-dice/validation/audit_paired_layouts.py) pairs the same 180 crops, 18 nonempty rolls and one empty control by `pair_id`. It compares the projected face boundaries before reading their labels. Position resolves multiple inscriptions on a d4 face. For both alternatives, scoring masks match the standard layout pixel for pixel. Recorded scoring quads differ by at most 0.0001 pixel, allowing for rounding. See the [paired measurements](../../render-review/poly-checks/neighbor-pairs.json).
 
 | Comparison with standard | Changed numbers at 1,504 other mark positions | Larger changed positions decoded correctly in both views | Side text rotations over 3° | Largest projected side center displacement |
 |---|---:|---:|---:|---:|
@@ -181,6 +181,8 @@ The geometry audit checks opposite sums, text handedness and exact ring orders s
 Changes in the scrambled set occurred only on d8, d12 and d20, at 107, 270 and 648 positions respectively. The layout comparisons also include changes in side text orientation, placement and surface appearance. Averaging absolute RGB differences within the scoring mask for each die, then across all 288 dice, gave 0.36 channel levels for reflection and 0.29 for scrambling on a 0–255 scale. Even the scoring pixels can vary slightly when the object is reoriented. The controls measure sensitivity to the combined layout changes.
 
 ## Tray detection on the same workstation
+
+This historical test measures the original Studio foreground algorithm. For automatic Capture measurements, [test the ML detector](train-reader.md#check-the-detector).
 
 [Detection.cs](../../dice-reader/desktop/Detection.cs) compares each frame with the supplied empty tray at a preview width up to 560 px. It compensates for exposure, channel shifts and noise, uses a tighter color threshold on dark neutral backgrounds, and tolerates stronger shadows on bright backgrounds. A comparison of local texture changes along two axes helps locate dark, mottled surfaces. Where the background gives an unambiguous match, it moves the reference by up to six preview pixels. Camera rotations and large changes still require a new reference. Overlapping fragments can join into a single box. For an elongated component with two dense ends and a narrow bridge, the pixel distribution along its longest axis can support two boxes. Ambiguous wide obstructions still require repositioning.
 
@@ -202,7 +204,7 @@ The first seven rows include 21 empty references compared with themselves. The l
 Run the detection test from `dice-reader` after the normal check build. A separate check executable was used locally to avoid concurrent writes to the user package. The [previous detection method](../../dice-reader/out/evaluations/desktop/audit/previous-detection.cs.txt) and per-frame baseline CSVs remain in the local audit output directory.
 
 ```powershell
-$folders = "poly-dev","poly-variants","poly-variants2","poly-pilot/calibrated","poly-cal","poly-cal-dev","numbered-d6"
+$folders = "poly-dev","datasets/poly-variants","datasets/poly-variants2","poly-pilot/calibrated","datasets/poly-cal","poly-cal-dev","numbered-d6"
 $batches = @($folders | ForEach-Object { "../render-review/$_" }) + "out/replay"
 foreach ($data in $batches) {
     .\out\Check.exe detect $data

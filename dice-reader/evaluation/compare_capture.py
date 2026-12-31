@@ -20,9 +20,8 @@ PROJECT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT/"learning"))
 import review_captures as audit
 from review_captures import read_json, require
-from review_jobs import SAFE
 from webcam_profiles import SIZES, SEED, geometry, simulate
-from capture_policy import BAD_DATA, damaged, identifiers as physical_sets
+from capture_policy import BAD_DATA, SAFE, damaged, identifiers as physical_sets
 
 INSTALLED = PROJECT/"out/capture/DiceReader"
 RUNNER = PROJECT/"out/evaluations/capture/CaptureChecks.exe"

@@ -5,16 +5,10 @@ import json
 from pathlib import Path
 import re
 
+from box_matching import iou
 from replay_first_preview import ROOT, SOURCES, read_csv
 
 RENDER=ROOT.parent/"render-review"
-
-
-def iou(a,b):
-    x,y,w,h=a
-    i,j,u,v=b
-    shared=max(0,min(x+w,i+u)-max(x,i))*max(0,min(y+h,j+v)-max(y,j))
-    return shared/(w*h+u*v-shared)
 
 
 def status(result,d):

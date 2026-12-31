@@ -1,5 +1,4 @@
-# This is an output directory. Only the hand-written guides belong in Git.
+# Keep the local viewer index in Git. Rendered batches stay on this machine.
 /*
 !/.gitignore
 !/README.md
-!/STATUS.md

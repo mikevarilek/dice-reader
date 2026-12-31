@@ -1,68 +1,88 @@
-# Render and read a specific roll
+# Render a roll and check the result
 
-[Compare two Windows builds on 16 mixed rolls](../render-review/studio-custom/readings.html) · [Same roll at native 720p, 1080p and 4K](../render-review/studio-native.html) · [Change the veins on a marbled die](../render-review/studio-marble.html)
+To see whether Capture can find and read a specific mix of dice, render a tray and open the roll PNG in [Capture](../dice-reader/README.md). To compare the two archived Windows builds with a supplied count and an empty photo, use [the separate comparison](#compare-the-archived-readers).
 
-The [Windows app](../docs/guides/studio-desktop.md) includes **Roll lab** for immediate local trials without Blender. For a portable set of 24 full 3D scenes, [extract the example pack](../dice-reader/out/releases/DiceReader-Tabletop-Trials.zip) and open Start.html. The developer workflow here renders new physical arrangements. A separate Blender render is required for every view.
-
-![Twelve freshly rendered dice with repeat types on felt](../render-review/studio-custom/trays/fc2aab1da4e0_roll_0003.png)
-
-The example above uses four d6s, two d8s, one d12, one d20, two d10s and two d4s. The reader returned 46. [Inspect the scoring regions and any disagreements](../render-review/studio-custom/readings.html#batch=custom&file=fc2aab1da4e0_roll_0003.png&view=after).
+For a quick test without Blender, choose **Roll lab** in Capture or extract [Tabletop Trials](../dice-reader/out/releases/DiceReader-Tabletop-Trials.zip) and open `Start.html`. Keep these demos out of training and independent evaluation.
 
 ## Set the outcome you want to test
 
-From the workspace root in PowerShell, ordinary Python can inspect a proposed roll without loading Blender. It shows scores, printed text and the finish for each die. Omitting a value draws one using the recorded seed.
+From the workspace root, preview a roll with Python. The plan lists the score, printed text and finish for each die. The seed determines any unspecified values.
 
 ~~~powershell
 python blender-dice/renderer/render_custom_rolls.py --plan --dice "2d20 + d8=7 + d10=0" --seed 812
-python blender-dice/validation/test_custom_rolls.py
 ~~~
 
-- Specify one to twelve dice per expression. Supported shapes are d4, d6, d8, d10, d12 and d20. Separate terms with spaces or plus signs. There are no arithmetic modifiers.
-- `2d8=7` sets both d8s to 7. `d8=7 + d8=1` sets one of each. A d10 showing 0 scores 10, so d10=0 and d10=10 produce the same face.
-- Repeat the --dice argument to request different mixes in one batch. --repeat 3 runs the entire list three times. Fixed marks stay fixed. Unspecified values and poses can change.
-- For one matching set use --styles lagoon. A comma-separated list cycles through shuffled colors within a tray. The [finish and surface tables](renderer/dice_materials.py) define the presets. Tip-only fonts require d4s throughout. Ordinary dice are numbered, with 6/9 cues and the d4 read at its apex.
-- Choose diffuse, desk, window, softbox, tent or webcam lighting. Choose 1200x800, 1440x960, 1280x720, 1920x1080 or 3840x2160. Set --tilt to 0–12 degrees off vertical. The two 3:2 modes use a 1200 × 800 placement projection. The 16:9 modes share a 1280 × 720 placement projection. The output is rendered at the requested size. This stops a pixel margin from changing the arrangement. Different aspect ratios can still change a pose.
-- The seed controls separate streams for values, material assignment, lighting, placement and path tracing. Keep seed, recipe, order, layout, collection of finishes and field of view fixed for comparisons. Verify world matrices in scenes.jsonl before treating results as paired. A camera-angle change can alter pose visibility and cause placement to be resampled. Use [the matched angle generator](../docs/reports/camera-angles.md) to study angle independently.
+With seed 812, the two d20s show 18 and 5. The d8 shows 7. The d10 shows 0 and scores 10, for a total of 40.
 
-## Make an offline comparison
+| Choose | How |
+|---|---|
+| Dice and scores | Use one to twelve numbered d4, d6, d8, d10, d12 or d20 dice. Separate terms with spaces or plus signs. `2d8=7` sets both d8s to 7. `d8=7 + d8=1` sets one of each. A d10 showing 0 scores 10, so `d10=0` and `d10=10` give the same face. |
+| Number of rolls | Repeat `--dice` for different mixes. `--repeat 3` runs the whole list three times. Fixed scores stay fixed. Other scores and poses can change. |
+| Finish | Use `--styles lagoon` for a matching set or a comma-separated list to cycle through shuffled finishes. [See the presets](renderer/dice_materials.py). Tip-only fonts require d4s throughout. Read the d4 at its apex. |
+| Lighting | Set `--light` to `diffuse`, `desk`, `window`, `softbox`, `tent` or `webcam`. |
+| Camera | Use `--tilt` from 0 to 12 degrees off vertical. Set `--resolution` to `1200x800`, `1440x960`, `1280x720`, `1920x1080` or `3840x2160`. |
 
-Use [the same Blender and font setup as Studio](../docs/guides/render-training-data.md#start-with-a-small-inspection), with the source workspace and both Windows releases. The launcher looks for BLENDER_EXE, then Blender on PATH, then Blender 5.0 under Program Files. Use a new destination every time. The generator refuses an existing output folder or a saved Blender scene. It runs with factory startup. This workflow needs the two existing Windows ZIPs in dice-reader/out and dice-reader/out/evaluations/studio/baseline. It performs no download or training.
+For paired comparisons, keep the seed, recipe order, layout, finishes and field of view fixed. The renderer plans poses at 1200 × 800 for 3:2 or 1280 × 720 for 16:9. It then renders at the requested resolution. Changing aspect ratio or camera angle can still change placement. Check the world matrices in `scenes.jsonl` before treating two renders as the same roll. The [angle study](../docs/reports/camera-angles.md) shows how to vary the camera independently.
 
-~~~powershell
-python blender-dice/renderer/render_custom_rolls.py --read --out render-review/my-first-rolls --seed 812 --dice "2d20 + d8=7 + d10=0" --dice "d4=4 + d6=6 + d8 + d10 + d12=12 + d20" --repeat 2 --styles lagoon,shell --tray flannel
-~~~
+## Test Capture on a new tray
 
-Open readings.html in the output directory. **Before** and **After** show the old and Studio Windows results. Switch to the reference view to check actual marks. The windows subdirectory contains the replay records. The trays directory contains the original input PNGs. The first image is the matching empty reference. For a direct desktop comparison, use **Open empty tray** once, then set the count and use **Open roll** for each occupied image.
-
-The [launcher](renderer/render_custom_rolls.py) waits for the Blender child. Two local background renders stalled during shutdown after writing the final settings. The --read path lets active rendering finish without a time limit. If the process remains after the complete settings file appears for 90 seconds, it warns, closes just that background child and validates the completed output. A nonzero process exit otherwise fails the run. A render-only session has no parent watchdog.
-
-For a render without running the reader, pass the same options after Blender's separator and omit --read. The separate comparison command can verify or resume a finished dataset. The reader gets no labels. The [validator](../dice-reader/evaluation/evaluate_custom_rolls.py) cross-checks requested scores, recipe hashes, mask IDs, camera settings, matching empty frame and file dimensions. If the output is incomplete, render to a fresh folder.
+Use [Blender 5.0 and the Windows fonts](../docs/guides/render-training-data.md), Python with the [analysis dependencies](../requirements.txt) and [Capture](../README.md#build-from-git). Run from the repository root in PowerShell. Choose a **new** output folder. The default flannel tray needs no scans.
 
 ~~~powershell
 $blender = 'C:\Program Files\Blender Foundation\Blender 5.0\blender.exe'
 $flags = @('--background','--factory-startup','--python-exit-code','1','--threads','2','--python')
-& $blender @flags blender-dice/renderer/render_custom_rolls.py -- --out render-review/new-demo --dice "2d10=0 + d6=6 + 3d4" --seed 717
+& $blender @flags blender-dice/renderer/render_custom_rolls.py -- --out render-review/new-demo --dice "2d20 + d8=7 + d10=0" --seed 812
+if ($LASTEXITCODE) { throw "Blender failed. Check the output before continuing." }
 Push-Location dice-reader
 python evaluation/evaluate_custom_rolls.py ../render-review/new-demo --labels
-python evaluation/evaluate_custom_rolls.py ../render-review/new-demo
-python evaluation/evaluate_custom_rolls.py ../render-review/new-demo --verify
 Pop-Location
 ~~~
 
-For independent checks of the mesh, projected inscriptions, visibility masks and known-position print, use a new audit folder. These tests require the separate Python packages in [the Studio setup](../docs/guides/render-training-data.md). --rays -1 checks every view.
+Wait for `settings.json` and a **Verified custom request** message. If either is missing, check the error and render to a fresh folder. The [validator](../dice-reader/evaluation/evaluate_custom_rolls.py) checks the request, labels, mask IDs, camera settings, empty reference and image dimensions.
+
+Press **O** in Capture and open the file ending in `_roll_0000.png` under `render-review/new-demo/trays/`. Check that Capture found four dice and compare their individual scores with the plan. The file ending in `_empty.png` is the reference. Capture can read the occupied photo on its own.
+
+To check the mesh and the visible paint independently, use a new audit folder. The option `--rays -1` checks every view.
 
 ~~~powershell
 & $blender @flags blender-dice/validation/validate_blender_meshes.py -- --batch render-review/new-demo --output render-review/new-demo-audit --rays -1
 python blender-dice/validation/validate_dataset.py render-review/new-demo render-review/new-demo-audit --report render-review/new-demo-audit/report.json
 ~~~
 
+## Compare the archived readers
+
+The `--read` option tests the original and Studio readers. Both receive an empty image and a supplied count. Keep these results separate from automatic detection in Capture.
+
+Restore `DiceReader-win-x64.zip` and `DiceReader-Studio-win-x64.zip` under `dice-reader/out/releases/`. The [launcher](renderer/render_custom_rolls.py) looks for `BLENDER_EXE`, then Blender on `PATH`, then Blender 5.0 under Program Files. Choose a fresh output folder.
+
+~~~powershell
+python blender-dice/renderer/render_custom_rolls.py --read --out render-review/my-first-rolls --seed 812 --dice "2d20 + d8=7 + d10=0" --dice "d4=4 + d6=6 + d8 + d10 + d12=12 + d20" --repeat 2 --styles lagoon,shell --tray flannel
+~~~
+
+Open `readings.html` in the output folder. **Before** shows the original build and **After** shows Studio. Switch to the reference view to check the marks. The `windows` folder holds the replay records. The `trays` folder holds the original input images.
+
+To compare an existing demo such as `new-demo`, use the following commands. The second command checks the stored results and rebuilds the viewer.
+
+~~~powershell
+Push-Location dice-reader
+python evaluation/evaluate_custom_rolls.py ../render-review/new-demo
+python evaluation/evaluate_custom_rolls.py ../render-review/new-demo --verify
+Pop-Location
+~~~
+
+Two local Blender runs stalled during shutdown. The launcher allows unlimited rendering time. If Blender is still running 90 seconds after `settings.json` appears, the launcher checks the frame count, closes its background process and verifies the output. A direct Blender render has no such timeout.
+
 ## Recorded experiments
 
-These are hand-picked **post-release demonstrations** with new poses, some familiar training and demo finishes, separated silhouettes and known counts. Keep them out of training and independent test estimates.
+These hand-picked Studio demonstrations use new poses, some familiar finishes, separated dice and known counts. Keep them out of training and independent tests. [Compare native resolutions](../render-review/studio-native.html) or [change the veins on a marbled die](../render-review/studio-marble.html).
 
 ### Known mixes
 
-The first 16 [felt trays](../render-review/studio-custom/readings.html) used a 1920 × 1080 render with Garnet, Frost, Reef and Dusk. The first preview got 6 of 16 exactly right and withheld ten. Studio returned all 16 exactly. The [independent checks](../render-review/studio-qa/custom/report.json) verified 120 die projections and matched all 160 scoring marks at their known locations. These images preceded the fixed placement-projection change. New reproductions with the same seed can differ if a near-edge placement is resampled.
+![Twelve dice on felt](../render-review/studio-custom/trays/fc2aab1da4e0_roll_0003.png)
+
+Studio returned 46 for [this roll](../render-review/studio-custom/readings.html#batch=custom&file=fc2aab1da4e0_roll_0003.png&view=after) of four d6s, two d8s, one d12, one d20, two d10s and two d4s.
+
+The first 16 [felt trays](../render-review/studio-custom/readings.html) used a 1920 × 1080 render with Garnet, Frost, Reef and Dusk. The original reader got 6 of 16 exactly right and withheld ten. Studio returned all 16 exactly. The [independent checks](../render-review/studio-qa/custom/report.json) verified 120 die projections and matched all 160 scoring marks at their known locations. These images preceded the fixed placement-projection change. New reproductions with the same seed can differ if a near-edge placement is resampled.
 
 ### Repeated dice
 
@@ -96,7 +116,7 @@ The three wrong totals and one withheld result became exact when the pattern cha
 
 ## Commands for the recorded batches
 
-Run the following only in a new output tree with the required assets. The native comparison generator expects these specific directory names. The article's galleries link the local results. The original commands ran on Blender 5.0.0, Cycles OptiX and Windows x64.
+Run the following only in a new output tree with the required assets. The native comparison generator expects these specific directory names. Restore the [scanned surfaces](../assets/surfaces/README.md) for felt and oak. The original commands ran on Blender 5.0.0, Cycles OptiX and Windows x64.
 
 ~~~powershell
 python blender-dice/renderer/render_custom_rolls.py --read --out render-review/studio-custom --seed 580761 --tray felt --light window --resolution 1920x1080 --styles garnet,frost,reef,dusk --dice '2d20 + d8=7 + d10=0' --dice '2d4=3 + 2d6 + d8 + d10=6 + d12=9 + d20=20' --dice 'd4 + d6 + d8 + d10 + d12 + d20' --dice '4d6 + 2d8 + d12 + d20 + 2d10 + 2d4' --repeat 4

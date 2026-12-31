@@ -1,6 +1,8 @@
-# CPU timing on the Windows release
+# CPU timing on the Windows Studio release
 
-These are controlled timing checks on **one** AMD Ryzen 7 5800 machine with 8 cores and 16 logical processors. They show whether the reader keeps up when Windows schedules it on fewer processors. They cannot predict the speed of other CPUs. In particular, Windows ML still detected the full physical machine when the process was restricted. Runtime thread scheduling on a native two- or four-core machine could differ considerably.
+Studio confirmed the six-die example in 1.34 seconds with all 16 logical processors available. With four available it took 3.80 seconds. Both runs used the same AMD Ryzen 7 5800 with eight cores. Restricting Windows to fewer processors tests scheduling on this computer. It cannot predict performance on other CPUs.
+
+See [Capture timings](../../dice-reader/STATUS.md#cpu-and-live-behavior) for the current reader.
 
 [Check the script](../../dice-reader/evaluation/benchmark_cpu.ps1) · [Sequence design](roll-sequences.md) · [Full results](studio-results.md)
 

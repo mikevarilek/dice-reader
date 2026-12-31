@@ -1,12 +1,14 @@
-# Finding dice in a calibrated tray
+# How Studio finds dice in a calibrated tray
 
-[Detection.cs](../../dice-reader/desktop/Detection.cs) compares an empty tray and the current camera frame. It returns candidate rectangles in the current frame at source resolution. It does this before the user’s expected die count or any model scores enter the decision. [Tray.Analyze](../../dice-reader/desktop/Tray.cs) checks the count, size and predictions separately. A good rectangle can still produce a wrong reading or no total.
+Studio needs an empty reference photo. [Capture](../../dice-reader/STATUS.md#ml-detection) can start with dice already in view. It uses a trained detector and can use the tray comparison described here to recover missed dice.
+
+In Studio, [Detection.cs](../../dice-reader/desktop/Detection.cs) compares the empty tray and the occupied frame. It returns candidate boxes in source pixels before it sees the expected count or model scores. [Tray.Analyze](../../dice-reader/desktop/Tray.cs) checks the count, size and predictions separately. A good box can still produce a wrong reading or no total.
 
 ## Why six dice on wood were a problem
 
 The previous detector compared the change in the red, green and blue channels. A cast shadow on brown wood can dim each channel by a similar *fraction* while changing each by a very different *amount*. The darker part of a translucent red die can do the reverse. Parts of the same die then appeared as separate objects.
 
-The detector now asks what the calibrated background color would look like at the observed brightness. For a darkened pixel, it scales the reference RGB by the ratio of the channel sums, then measures the spread of the three remaining differences. This suppresses proportional dimming while recovering color changes. Near black, ratios are unreliable. The detector retains separate checks for strong light and dark changes, exposure drift and color noise.
+The revised detector asks what the calibrated background color would look like at the observed brightness. For a darkened pixel, it scales the reference RGB by the ratio of the channel sums, then measures the spread of the three remaining differences. This suppresses proportional dimming while recovering color changes. Near black, ratios are unreliable. The detector retains separate checks for strong light and dark changes, exposure drift and color noise.
 
 On dim trays, weak changes can bridge fragments of a textured face when supported by stronger pixels and edges along both axes. These links do not seed detections, count toward the minimum size, expand the measured box or add weight to the test that separates touching dice. Bright surfaces can reflect color across a whole shadow, so they do not use those links. A broad patch of faint brightening can itself provide foreground evidence on a dark tray. On a bright tray, pale regions need stronger neighboring marks. This keeps a smooth highlight from becoming a candidate in the focused check.
 
@@ -129,4 +131,4 @@ $models = @(
 .\out\Check.exe poly out/shape.onnx out/token.onnx $batch "$report/roll" trays @models
 ```
 
-This command uses the current desktop models. The earlier four-model comparison used only the production, refinement and guard options. For the tightly spaced dice, set `$batch` to `..\render-review\studio-close\dev\tight`. For challenge batches such as `..\render-review\studio-guard-dev`, use `challenge` in place of `trays` on the last line. Challenge scenes can include deliberately invalid rolls. Review their rejection flags and positive controls separately. Timing from this comparison is unsuitable for throughput estimates because other work was running on the same host.
+This command uses the Studio desktop models. The earlier four-model comparison used only the production, refinement and guard options. For the tightly spaced dice, set `$batch` to `..\render-review\studio-close\dev\tight`. For challenge batches such as `..\render-review\studio-guard-dev`, use `challenge` in place of `trays` on the last line. Challenge scenes can include deliberately invalid rolls. Review their rejection flags and positive controls separately. Timing from this comparison is unsuitable for throughput estimates because other work was running on the same host.

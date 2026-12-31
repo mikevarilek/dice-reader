@@ -4,19 +4,24 @@ Run [DiceReader.exe](out/capture/DiceReader/DiceReader.exe). Capture automatical
 
 ## ML detection
 
-Capture uses a local model to find all six dice shapes. Keep all 13 model files beside the EXE. You can start with dice in view. For a printed mat, clear the tray, click **Set empty tray**, then roll. Retake that photo if the camera, mat or lighting changes. Capture checks whether enough of the scene still matches before using the reference to recover missed dice.
+Capture uses a local model to find numbered d4, d6, d8, d10, d12 and d20 dice. Keep all 13 model files beside the EXE. The reader can start with dice in view.
 
-**Check the count even when a total appears.** A small, overlapping or camouflaged die can disappear from the sum. Separate the dice and frame the tray more tightly if needed. Compare [annotated examples](out/evaluations/locator/index.html) and [test results](STATUS.md#ml-detection). See [build instructions](../README.md#build-from-git) and the [training recipe](STATUS.md#reproduce-the-detector-comparison).
+**Check the count before trusting a total.** A small, overlapping or camouflaged die can disappear from the sum. See [annotated examples](out/evaluations/locator/index.html) and [test results](STATUS.md#ml-detection). Developers can [build the app](../README.md#build-from-git) or [train the detector](../docs/guides/train-reader.md#train-the-capture-detector).
 
 ## Read a roll
 
-Point the camera down at a plain, contrasting surface. Roll the dice with room between them. The app counts the dice it finds, waits for a stable reading and watches for movement. Roll again when ready. **Ctrl+R** starts a new roll explicitly in either view. In **More tools**, Capture also watches for changes before an empty reference is available.
+1. Aim the camera straight down. A plain, contrasting surface works best. Use **More tools** to select a smaller tray area if needed.
+2. On a printed mat, remove all dice and hands, let the image settle and click **Set empty tray**. Retake the photo if the camera, mat or lighting changes. Capture can use the photo to recover missed dice when enough of the background still matches.
+3. Roll with space between the dice. Check the boxes and values when the result appears. If a die is missing, separate the dice or move the camera closer.
+4. Roll again when ready. Movement releases the held result. **Ctrl+R** starts a new roll explicitly in either view.
 
-Capture checks a steady, clear tray for small objects and waits for movement before using that view as a background. If the mat itself gets boxes, remove all dice and hands, wait for the image to settle and click **Set empty tray**. You can also choose **More tools** to select a smaller tray area.
+| What you see | What happens next |
+|---|---|
+| **Waiting for a still roll** | Capture checks for movement. If the dice have stopped and the message stays, press **R** or click **Read now**. This reads one fresh frame without saving or confirming it. |
+| **Reading dice** | Capture checks up to three photos. Two strong, matching layouts can finish early. |
+| A held reading | Capture keeps the strongest photo supporting the decision and watches for movement. Press **Space** to review that photo. |
 
-**Waiting for a still roll** means Capture is checking movement. **Reading dice** means it is checking up to three photos in the background. Two strong, matching layouts can finish early. Capture keeps the strongest photo supporting the winning layout. It monitors movement without repeatedly classifying a held result. If the dice are stationary and the reader keeps waiting, press **R** or click **Read now**. This checks one fresh frame without saving a photo. Check the result carefully because it has no confirming votes. Movement restarts automatic reading.
-
-**Check the count and values.** A missed die can leave a plausible partial total. A stationary result can still be wrong. Printed numbers on d4, d6, d8, d10, d12 and d20 dice are supported.
+Capture can also learn a background from a steady, clear tray. It checks for small objects and waits for movement before using that view as a reference.
 
 ## Start a camera session
 
@@ -27,7 +32,7 @@ Enter all set or tray IDs for this session, separated by commas. For example, `j
 ## Label a snapshot
 
 1. In automatic mode press **Space** to label the exact photo behind the result. If a read is still in progress, Capture waits for the decision. Use **Shift+Space** for a fresh photo. This ignores the first 0.8 seconds after the keypress and waits for at least four frames spanning half a second without significant motion. **Esc** cancels either wait. Both time out after eight seconds.
-2. A held photo keeps its suggestions. A fresh photo gets its own reading and may differ from the live result. Check the amber box. **Enter** confirms a suggestion. To correct it, use **Tab** or **Shift+Tab** to change type and type the printed number. Read a d4 at the raised tip. A d10 printed 0 scores 10.
+2. A held photo keeps its suggestions. A fresh photo gets its own reading and may differ from the live result. Check the amber box. **Enter** confirms a suggestion. To correct it, use **Tab** or **Shift+Tab** to change the die type, then enter the printed number. Read a d4 at the raised tip. A d10 printed 0 scores 10.
 3. Review every die, including any the reader missed. When all boxes are done, press **Enter** again to save. Choose **Save no dice** only when the photo contains no dice.
 4. Wait for the live view before rolling again. The camera pauses while you edit. **Space** reopens your latest corrections for an unchanged roll. Motion or a stale camera feed clears them.
 
@@ -48,9 +53,9 @@ The app saves the original photo before review. This checkout writes to `local-d
 
 The prediction includes the reader version, SHA-256 hashes of the executable and all thirteen models, the camera mode and the settings the driver reports at save time. Controls such as focus, exposure, gain and white balance vary by camera. Automatic settings may change between the exposure and the save, especially on a paused frame.
 
-You can also draw a box around a distracting object and press **N**. The app saves those regions in `no_die_boxes`. Saving labels does not retrain the reader. See [an example](out/evaluations/capture/no-die.png).
+To label an extra distracting object, press **A**, draw its box and press **N**. The app saves those regions in `no_die_boxes`. Saving labels does not retrain the reader. See [an example](out/evaluations/capture/no-die.png).
 
-For everyday use, confirm or correct the values you can see. You can fill in missing boxes and IDs later through [Review Dice.cmd](../Review%20Dice.cmd). The [review guide](../docs/guides/review-loop.md) covers agent drafts, approval history, grouped references and recovery from damaged files. For an independent box study, enter the set ID, draw new boxes with **A** and mark each readable numeral with **M**. Adjusted suggestions still count as assisted. [Collect physical rolls](../docs/guides/physical-rolls.md) explains how to separate tests from training.
+For everyday use, confirm or correct the values you can see. You can fill in missing boxes and IDs later through [Review Dice.cmd](../Review%20Dice.cmd). The [review guide](../docs/guides/review-loop.md) covers agent drafts, approval history, grouped references and recovery from damaged files. For independent boxes, enter the set ID and drag a new rectangle directly over the current suggestion. Use **M** to mark the readable numeral. Moving or resizing a suggestion still counts as assisted. **A** adds a die and keeps the current suggestion for later review. [Collect physical rolls](../docs/guides/physical-rolls.md) explains how to separate tests from training.
 
 Open **Capture plan** in the review page for missing faces and conditions. You can [train and compare a candidate](../docs/guides/capture-trials.md) on separate development rolls without replacing the installed reader.
 

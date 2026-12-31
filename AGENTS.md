@@ -21,7 +21,7 @@ Read [README](README.md), the [d6 investigation](dice-reader/INVESTIGATION.md) a
 | Blender scripts, independent checks and viewers | `blender-dice/renderer/`, `blender-dice/validation/` and `blender-dice/galleries/` |
 | Training batches and other renders | `render-review/datasets/` for training and `render-review/` for reviews, demos and testing |
 
-Keep reusable vision separate from devices and display code. Use Python for analysis and Blender tools. For real photos to editable Blender dice follow the [match-dice skill](skills/match-dice/SKILL.md). Use the existing geometry and inspect the reference and rendered marks.
+Keep reusable vision separate from devices and display code. Use Python for analysis and Blender tools. To recreate a physical die in Blender, follow the [match-dice skill](skills/match-dice/SKILL.md). Use the existing geometry and inspect the reference and rendered marks.
 
 ## Desktop changes
 
@@ -47,7 +47,7 @@ For [capture trials](docs/guides/capture-trials.md), exclude both comparison and
 
 ## Training and evaluation
 
-Follow [training](docs/guides/train-reader.md), [evaluation](docs/guides/evaluate-studio.md) and the [physical protocol](docs/guides/physical-rolls.md). Confirm inputs exist first. From `dice-reader/` use `learning/run_training.py` for production, `--workflow evaluation` for photo controls and folds, and `--workflow experiments` for older guard runs. Keep fold predictions with checkpoints. `run_baseline_pipeline.py` covers earlier inputs.
+Follow [training](docs/guides/train-reader.md), [evaluation](docs/guides/evaluate-studio.md) and the [physical protocol](docs/guides/physical-rolls.md). Confirm inputs exist first. From `dice-reader/` use `learning/run_training.py` for Studio weights, `--workflow locator` for Capture detection, `--workflow evaluation` for photo controls and folds, and `--workflow experiments` for older guard runs. Keep fold predictions with checkpoints. `run_baseline_pipeline.py` covers earlier inputs.
 
 - Use only reviewed annotation.json labels. Save raw frames including empty trays, misses and failures. Record set, die, camera, session and roll IDs, type, body and scoring boxes, printed mark, score and readability. Split by physical set and session before augmentation. Group repeated views and simulated sensor replays. Avoid mirrored text. Keep training away from reserved data and [Roll Lab sprites](docs/guides/roll-lab.md), including derivatives.
 - Use `reviewed_appearance` in [d6_boxes.csv](dice-reader/checks/d6_boxes.csv) and group-excluded models for the 240 development photos. The deployment marks, shape and token models saw all 240. The old groups overlap. Match real folds and example counts in comparisons. Photo-derived styles are development inputs. Published Studio tests are regression cases. Reserve fresh physical sets and sessions for independent tests.

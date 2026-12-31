@@ -20,13 +20,13 @@ Styles use installed fonts from `C:/Windows/Fonts`. If the panel reports a missi
 
 ## Build an inspection scene
 
-Use Blender 5 on Windows with the local fonts listed under `SETS` in [renderer/render_d6.py](renderer/render_d6.py). The inspector uses the same [engraved mesh generator](renderer/render_polyhedra.py) as the new polyhedral capture job. It needs no project file, add-on installation, camera, desk texture or model. In the Blender Text Editor, open [renderer/inspect_dice.py](renderer/inspect_dice.py) from disk and run it in Object Mode. It creates and switches to a new scene, preserving existing scenes. Start with a fresh Blender session if you want a standalone project.
+Use Blender 5 on Windows with the local fonts listed under `SETS` in [renderer/render_d6.py](renderer/render_d6.py). The inspector uses the same [engraved mesh generator](renderer/render_polyhedra.py) as the mixed-dice renderer. It builds its own scene. In the Blender Text Editor, open [renderer/inspect_dice.py](renderer/inspect_dice.py) from disk and run it in Object Mode. It creates and switches to a new scene, preserving existing scenes. Start with a fresh Blender session if you want a standalone project.
 
 From the workspace root, this opens an inspection scene containing one example of each shape.
 
 ```powershell
 $blender = 'C:\Program Files\Blender Foundation\Blender 5.0\blender.exe'
-& $blender --factory-startup --python blender-dice/renderer/inspect_dice.py
+& $blender --factory-startup --python-exit-code 1 --python blender-dice/renderer/inspect_dice.py
 ```
 
 To write a project copy and CPU preview, choose a **new** destination directory. The background commands refuse existing destinations and input projects. The first produces six shapes with their highest result showing. The second places every result in order on a grid, reusing each mesh. The last opens a single interactive die.
@@ -34,7 +34,7 @@ To write a project copy and CPU preview, choose a **new** destination directory.
 ```powershell
 & $blender --background --factory-startup --python-exit-code 1 --python blender-dice/renderer/inspect_dice.py -- --out render-review/inspect-six --preview
 & $blender --background --factory-startup --python-exit-code 1 --python blender-dice/renderer/inspect_dice.py -- --all-values --out render-review/inspect-all --preview
-& $blender --factory-startup --python blender-dice/renderer/inspect_dice.py -- --sides 10 --value 10 --style ocean
+& $blender --factory-startup --python-exit-code 1 --python blender-dice/renderer/inspect_dice.py -- --sides 10 --value 10 --style ocean
 ```
 
 Omit `--preview` to save only `dice.blend`. The default style is ivory. The linked six-shape PNG and all-values project above came from the two default ivory layouts in Blender 5.0.0. A separate background reload of the 60-pose scene found 60 render-visible dice, six shared meshes, maximum absolute rotation component error below 0.00000028 and maximum distance from the lowest vertex to the table below 0.00000012 in model units. The default scene in the original factory startup remains separate.
@@ -77,7 +77,7 @@ The scrambled version is a deliberate stress test. Its upper rings in the same o
 
 ## Checks
 
-With Python and NumPy, run the first two commands. They cover topology, exact dimensions, poses, mark containment, d4 separation, d6 rotation compatibility and viewer consistency. The net builder checks that every fold coincides in both faces, all faces preserve orientation and no two polygons overlap. Regenerate only the embedded viewer coordinates with `python blender-dice/renderer/build_geometry_viewer.py --update` after changing the specification. The last command runs the optional historical probe.
+Run these two commands with Python and NumPy. They cover topology, exact dimensions, poses, mark containment, d4 separation, d6 rotation compatibility and viewer consistency. The net builder checks that every fold coincides in both faces, all faces preserve orientation and no two polygons overlap. Regenerate only the embedded viewer coordinates with `python blender-dice/renderer/build_geometry_viewer.py --update` after changing the specification.
 
 ```powershell
 python blender-dice/validation/test_polyhedra.py -v
@@ -86,9 +86,10 @@ python blender-dice/renderer/build_geometry_viewer.py
 
 An offline headless browser check also exercised all 60 poses, checked glyph transform handedness, the number of visible faces from above and below, d4 mark selection, narrow-screen layout and one-page net printing. Geometry checks establish shape and labeling consistency. Real-camera recognition still requires separately labeled photographs and roll tests.
 
-The nine NumPy tests now cover 180 poses across all three layouts. Run the [panel probe](renderer/check_blender_panel.py) from the workspace root for the Blender-side insertion tests.
+The nine NumPy tests cover 180 poses across three layouts. To test insertion from the Blender sidebar, run the [panel probe](renderer/check_blender_panel.py) from the workspace root.
 
 ```powershell
+$blender = 'C:\Program Files\Blender Foundation\Blender 5.0\blender.exe'
 & $blender --background --factory-startup --python-exit-code 1 --python blender-dice/renderer/check_blender_panel.py
 ```
 

@@ -1,6 +1,6 @@
 # Try a synthetic roll
 
-Open **Roll lab** in the Windows reader. A roll with one of each type appears immediately. You can use the lab offline without a webcam, a Python environment or a Blender installation.
+Open **Roll lab** in the Windows reader to try one die of each type. The lab supplies the empty tray and expected count. To check automatic detection on mixed rolls, use [Capture’s full-tray replay](train-reader.md#check-the-detector). You can use the lab offline without a webcam, a Python environment or a Blender installation.
 
 - Use **+** and **−** to select up to 12 dice, including repeats. **One each** and **Clear** change the selection. Press **Roll** to use it. **Random mix** chooses at least two different types and rolls immediately.
 - Choose **Mixed colors** or a specific finish. **Retry values** keeps the numbers and changes the positions and angles. Change the finish first to try the same results in a different color.
@@ -32,7 +32,7 @@ The lab opens the first wrong accepted roll, or the first withheld roll if there
 
 The [desktop compositor](../../dice-reader/desktop/RollLab.cs) builds an image from [studio examples](../../render-review/studio-lab) and a common reference plate. Each finish has one rendering for every legal result, with one ordinary zero-based d10 and an apex-reading d4. The packer extracts the bodies and estimates soft contact shadows from a matched empty frame. The simulator changes positions and in-plane angles while keeping the dice separated. It reuses the same render for the same finish, type and value. There are no collisions or actual roll dynamics.
 
-The production `Tray.Analyze` call receives the displayed frame before overlays, the empty reference, the expected count and the mixed reader's predictor. It must find and classify the dice itself. The comparison then pairs boxes one to one at intersection over union of at least 0.50. Every type, value and location must match, with no missing or extra detection and a total returned, for a complete success. The displayed time covers that one analysis call. It excludes composition, resizing, camera simulation and the interface.
+The lab passes the original image, empty reference, expected count and mixed reader to `Tray.Analyze`. That function finds and classifies each die before the lab draws the overlays. The comparison then pairs boxes one to one at intersection over union of at least 0.50. Every type, value and location must match, with no missing or extra detection and a total returned, for a complete success. The displayed time covers that one analysis call. It excludes composition, resizing, camera simulation and the interface.
 
 These are demonstration assets. The examples can expose problems such as a wrong type with the right sum. They cannot estimate real webcam accuracy or measure the stability of a burst. Keep the sprite sheets and generated scenes out of model training, physical evaluation and personal calibration. The lab does not write captures, change the teaching profile or use a live camera as input.
 
@@ -47,7 +47,7 @@ if (!(Test-Path -LiteralPath $lab)) {
 }
 ```
 
-Use Python with NumPy and Pillow to prepare the app assets. [../release/pack_roll_lab.py](../../dice-reader/release/pack_roll_lab.py) accepts the dedicated demo split. It requires all 60 results per finish. It refuses to replace an existing output directory. Verification regenerates the files in memory and compares their bytes against the local pack. A different source export or codec version may change the bytes.
+Use Python with NumPy and Pillow to prepare the app assets. [The packer](../../dice-reader/release/pack_roll_lab.py) accepts the dedicated demo split. It requires all 60 results per finish. It refuses to replace an existing output directory. Verification regenerates the files in memory and compares their bytes against the local pack. A different source export or codec version may change the bytes.
 
 ```powershell
 $assets = "dice-reader/out/RollLab"
@@ -57,7 +57,7 @@ if (!(Test-Path -LiteralPath $assets)) {
 python -s -B dice-reader/release/pack_roll_lab.py $lab $assets --verify
 ```
 
-The four sprite sheets, empty tray and manifest occupy about 10.6 MiB in the original build. Use the normal [build prerequisites](studio-desktop.md) and staged models. Run the following from `dice-reader` after building. The test writes reports to `out/rolllab-report`.
+The four sprite sheets, empty tray and manifest occupy about 10.6 MiB in the original build. Use the [Studio build instructions](../../DEVELOPMENT.md#build-the-windows-app) and staged models. Run the following from `dice-reader` after building. The test writes reports to `out/rolllab-report`.
 
 ```powershell
 .\out\Check.exe rolllab
@@ -81,7 +81,7 @@ To compare reader builds on identical images, run this command from `dice-reader
 | `mixed` | 402917 | 40 | One each of d4, d6, d8, d10, d12 and d20 in assorted finishes |
 | `shell` | 170616 | 20 | Two d8s and one d10 in the pale marbled Shell finish |
 
-Use the `lab` group in [../evaluation/evaluate_checkpoint.py](../../dice-reader/evaluation/evaluate_checkpoint.py) to evaluate the trays. The first row of `scenes.jsonl` is the empty tray paired with itself. The next 100 rows contain 540 dice in total. The export labels every row as `source=synthetic` and `split=demo`. All three series draw from the same sprite pack. Keep them together as a separate development diagnostic and exclude them from training and blind evaluation.
+Use the `lab` group in [the checkpoint evaluator](../../dice-reader/evaluation/evaluate_checkpoint.py) to evaluate the trays. The first row of `scenes.jsonl` is the empty tray paired with itself. The next 100 rows contain 540 dice in total. The export labels every row as `source=synthetic` and `split=demo`. All three series draw from the same sprite pack. Keep them together as a separate development diagnostic and exclude them from training and blind evaluation.
 
 The boxes come from the authored silhouettes and scoring marks transformed with the sprites. `die_xywh` rounds the body bounds out to integer pixels. `mark_xywh` bounds the projected scoring rectangles, including all three d4 tip labels, so it can include more background than a tight visible ink mask. Use that distinction when interpreting oracle crops. All 240 replay labels, finishes and die boxes matched the original full-size replay CSV. All 540 scoring regions fit their dice and all body boxes were disjoint within each roll.
 

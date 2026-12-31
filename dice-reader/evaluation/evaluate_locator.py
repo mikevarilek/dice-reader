@@ -9,6 +9,8 @@ import sys
 
 import numpy as np
 
+from box_matching import match_boxes
+
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT/"dice-reader/out"
 SUITES = ("studio-guard-dev", "studio-dev", "studio-dev-camera")
@@ -22,26 +24,14 @@ def scenes(suites):
             yield suite,r,dict(frame=str(directory/r["file"]),empty=str(directory/r["empty_file"]))
 
 
-def iou(a,b):
-    x,y,w,h = a
-    u,v,m,n = b
-    area = max(0,min(x+w,u+m)-max(x,u))*max(0,min(y+h,v+n)-max(y,v))
-    return area/(w*h+m*n-area)
-
-
 def score(truth, result):
     expected = truth["dice"]
     reads = result["predictions"]
-    matched, used = {},set()
-    for overlap,i,j in sorted(((iou(d["die_xywh"],r["box"]),i,j)
-                              for i,d in enumerate(expected) for j,r in enumerate(reads)), reverse=True):
-        if overlap >= .5 and i not in matched and j not in used:
-            matched[i] = reads[j]
-            used.add(j)
-    roll = Counter(frames=1, extra=len(reads)-len(used))
+    matched = match_boxes(expected, reads, prediction_key="box")
+    roll = Counter(frames=1, extra=len(reads)-len(matched))
     per_die = []
     for i,die in enumerate(expected):
-        read = matched.get(i)
+        read = reads[matched[i]] if i in matched else None
         right_type = bool(read and "d"+str(read["Sides"]) == die["dice_type"])
         right = bool(right_type and read["Guess"] == die["value"])
         counts = Counter(dice=1, matched=int(bool(read)),miss=int(not read),

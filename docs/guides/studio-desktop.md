@@ -1,6 +1,6 @@
 # Original Studio controls for Windows
 
-For keyboard snapshots and labels use the [Capture guide](../../dice-reader/README.md).
+These controls belong to the frozen Studio release. For automatic ML detection and keyboard snapshots, use [Capture](../../dice-reader/README.md).
 
 [Windows x64 Studio ZIP](../../dice-reader/out/releases/DiceReader-Studio-win-x64.zip) · [Quick start](../../dice-reader/QUICKSTART.txt) · [Measurements and reproduction](../reports/studio-results.md) · [Compare the two readers](../../render-review/studio-results.html) · [Status](../../dice-reader/STATUS.md)
 
@@ -28,7 +28,7 @@ There are 24 selected trials with 27 pairs of images, including wrong and withhe
 
 ## How much can I trust it?
 
-The Studio ZIP read 175 of 201 mixed synthetic rolls completely correctly and withheld 26. The previous ZIP got 68 right. [All 60 results](../../render-review/studio-values.md) occurred on fully correct mixed rolls. On a separate set with two of each type the new reader got 38 of 48 rolls correct, gave [one wrong total](../../render-review/studio-results.html#batch=dozen&file=baize_tray_0013.png&die=1&view=after) and withheld nine. A separate [camera simulation](../../render-review/studio-results.html#batch=blindcam&file=wool_tray_0022.png&die=3&view=after) also produced a wrong total. Both mistakes involved 1 and 7. [Full results and limits](../reports/studio-results.md).
+The Studio ZIP read 175 of 201 mixed synthetic rolls completely correctly and withheld 26. The earlier ZIP got 68 of those 201 right. [All 60 results](../../render-review/studio-values.md) occurred on fully correct mixed rolls. On a separate set with two of each type Studio got 38 of 48 rolls correct, gave [one wrong total](../../render-review/studio-results.html#batch=dozen&file=baize_tray_0013.png&die=1&view=after) and withheld nine. A separate [camera simulation](../../render-review/studio-results.html#batch=blindcam&file=wool_tray_0022.png&die=3&view=after) also produced a wrong total. Both mistakes involved 1 and 7. [Full results and limits](../reports/studio-results.md).
 
 Only numbered d6s have physical photographs here. With manually drawn body boxes and each appearance group excluded from photo training in turn, the reader correctly accepted 204 of 240 and withheld 36. [Inspect the real photographs](../../render-review/studio-photos.html). These images influenced development. **Physical mixed-dice accuracy is unknown.** Check all boxes and numbers before using a total.
 
@@ -85,27 +85,14 @@ Exit code 0 means a total was returned, 2 means the roll was withheld, and 1 ind
 
 ## Build prerequisites for developers
 
-For a fresh checkout, follow the [developer guide](../../DEVELOPMENT.md). The [restore tool](../../dice-reader/release/restore_build_inputs.py) stages the models and artwork from the published ZIP. The [packager](../../dice-reader/release/verify_release.py) checks startup and known rolls. The [evaluation tools](../../dice-reader/evaluation) run comparisons on local datasets.
+For a fresh checkout, follow the [Studio build instructions](../../DEVELOPMENT.md#build-the-windows-app). The [restore tool](../../dice-reader/release/restore_build_inputs.py) stages the models and artwork from the published ZIP. The [packager](../../dice-reader/release/verify_release.py) checks startup and known rolls. The [evaluation tools](../../dice-reader/evaluation) run comparisons on local datasets.
 
 From the project directory, use 64-bit Windows PowerShell, Visual Studio 2022 C# build tools with the .NET Framework reference assemblies, and the Windows 10 or 11 SDK. The [Studio report](../reports/studio-results.md) lists the package inputs and test commands. Training and regeneration require separate Python packages, Blender and source datasets. Keep each release archive and evaluation folder before building over local outputs.
 
-## Active code
+## Studio source files
 
 - [Desktop interface](../../dice-reader/desktop/ReaderForm.cs), [camera](../../dice-reader/desktop/Camera.cs), [tray selection](../../dice-reader/desktop/TrayArea.cs) and [local review](../../dice-reader/desktop/Review.cs).
 - [Foreground detection](../../dice-reader/desktop/Detection.cs), [mixed reader](../../dice-reader/desktop/PolyReader.cs) and [roll decisions](../../dice-reader/desktop/Tray.cs).
 - [Training guide](train-reader.md), [CPU implementation](../../dice-reader/desktop/Network.cs) and [evaluation](../reports/studio-results.md). The [earlier d6 experiment](../reports/numbered-d6.md) used a separate numeral model.
 - [Roll lab](../../dice-reader/desktop/RollLab.cs), [camera simulation](../../dice-reader/desktop/RollLabSensor.cs) and [reading agreement](../../dice-reader/desktop/FaceReader.cs).
-- [Photo diagnostic](../../dice-reader/INVESTIGATION.md) measures how locating the numeral affects d6 readings.
-
-## Earlier photo diagnostic
-
-From the workspace root, use Python with NumPy and Pillow. The commands below create a developer environment if needed. Package installation needs a package source. The diagnostic itself runs offline.
-
-```powershell
-python -m venv dice-reader/.venv
-.\dice-reader\.venv\Scripts\python.exe -m pip install numpy Pillow
-$env:OPENBLAS_NUM_THREADS = "1"
-.\dice-reader\.venv\Scripts\python.exe dice-reader/evaluation/probe_d6_centers.py
-```
-
-Tested with Python 3.12.14, NumPy 2.3.5 and Pillow 13.0.0. [evaluation/probe_d6_centers.py](../../dice-reader/evaluation/probe_d6_centers.py) reads the 240 files named in [d6_centers.csv](../../dice-reader/d6_centers.csv) from the sibling real-images/d6 directory. It prints counts, automatic center timing, correct predictions under three reference splits and a confusion matrix. No camera, checkpoint or training is needed. It does not change the photos.
+- [Photo diagnostic and command](../../dice-reader/INVESTIGATION.md) for measuring how numeral location affects d6 readings.

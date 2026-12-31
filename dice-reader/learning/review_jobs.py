@@ -9,7 +9,7 @@ from pathlib import Path
 from PIL import Image
 
 from review_captures import check, contains, read_json, require
-from capture_policy import BAD_DATA, damaged, DATA, INPUTS, SAFE, eligible, fingerprint, rules
+from capture_policy import BAD_DATA, damaged, DATA, INPUTS, eligible, fingerprint, rules
 
 REPO = DATA.parent
 

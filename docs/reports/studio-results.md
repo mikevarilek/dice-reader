@@ -2,9 +2,11 @@
 
 [Reader guide](../guides/studio-desktop.md) · [ZIP](../../dice-reader/out/releases/DiceReader-Studio-win-x64.zip) · [Before and after](../../render-review/studio-results.html) · [Each result](../../render-review/studio-values.md) · [Training](../guides/train-reader.md)
 
-The Studio build read **175 of 201 mixed rolls completely correctly** on the original reserved images. The first Windows preview managed 68. Both applications received an empty reference, an occupied tray and the expected count. The camera was near overhead. The reader had to find the dice, identify each type and read each number.
+Studio read **175 of 201 synthetic mixed rolls completely correctly**. The first Windows preview read 68 of the same rolls correctly. Both applications received an empty reference, an occupied tray and the expected count. The camera was near overhead. The reader had to find the dice, identify each type and read each number.
 
-**No physical mixed rolls have been measured.** The only real examples in training or testing were previously examined photographs of individual numbered d6s. All image evidence for d4, d8, d10, d12 and d20 is synthetic. The render engine, family of meshes, conventions and setup assumptions are shared between training and testing. A successful render test cannot tell us the chance of reading an unfamiliar physical set.
+[Capture](../../dice-reader/STATUS.md#ml-detection) uses a different detector, estimates the count and can start without an empty photo. Its results are reported separately.
+
+**Studio’s mixed-roll tests used renders.** The only real examples in this study were previously examined photographs of individual numbered d6s. All images of d4, d8, d10, d12 and d20 dice in the study were synthetic. The render engine, family of meshes, conventions and setup assumptions are shared between training and testing. A successful render test cannot tell us the chance of reading an unfamiliar physical set.
 
 ![Mixed roll from a full Blender scene](../../render-review/studio-blind/trays/onyx_tray_0075.png)
 
@@ -141,7 +143,7 @@ The reader located every die in these views. At 15° it [read a side marked 18](
 
 The [installed checker](../../dice-reader/out/evaluations/studio/release/weights.json) got all 18 tightly spaced test rolls and 8 of 12 rolls with projected contact exactly right. It withheld the other four and all 12 tests with clipping, occlusion, hands or invalid placement. On the separate matched development challenge it got 82 of 84 unobstructed controls right and withheld two. It withheld 78 of 84 non-dice but accepted five keycap examples and one tile. Keep printed objects out of the tray. These are designed challenges with no estimate of how often they happen in play.
 
-The earlier main and textured trays now give [117 of 120](../../dice-reader/out/evaluations/studio/release/main.log) and [38 of 48](../../dice-reader/out/evaluations/studio/release/analogue.log) exact with zero wrong accepted rolls. On the same 18 layouts under three numbering arrangements the new results were 13, 10 and 13 exact, with no wrong accepted roll. Those older inputs were used during development. They are regression checks.
+On the earlier main and textured trays, Studio scored [117 of 120](../../dice-reader/out/evaluations/studio/release/main.log) and [38 of 48](../../dice-reader/out/evaluations/studio/release/analogue.log) exact with zero wrong accepted rolls. On the same 18 layouts under three numbering arrangements the new results were 13, 10 and 13 exact, with no wrong accepted roll. Those older inputs were used during development. They are regression checks.
 
 ## Roll lab and the sample tray pack
 

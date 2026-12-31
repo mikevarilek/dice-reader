@@ -1,6 +1,6 @@
 # Try a new reader on your own dice
 
-Open [Review Dice.cmd](../../Review%20Dice.cmd) and choose **Capture plan**. The plan shows what you have, where the reader made mistakes and what to photograph next. The reader keeps running with its current models throughout a trial.
+Open [Review Dice.cmd](../../Review%20Dice.cmd) and choose **Capture plan**. The plan shows what you have, where the reader made mistakes and what to photograph next. A trial trains a separate copy of the reading models. Both readers use the same installed ML detector. To investigate missed dice, [test the detector on full trays](train-reader.md#check-the-detector).
 
 ## Decide which dice to set aside
 
@@ -30,7 +30,7 @@ Reopen the launcher. A match on **either** a session or a set removes the roll f
 ## Collect examples that help
 
 1. Check pending rolls first. The plan counts approved scores across all six types, then lists missing scores for each physical die. A printed d10 zero scores 10. A literal 10 counts as recorded only. The plan offers missing scores alongside retries and retires a retry after up to two later correct reads. Deliberately placing a face up is useful for training. Keep those staged examples out of the comparison.
-2. Try the suggested angle and light. In review, record **overhead** or **oblique** and use **diffuse**, **side** or **dim** for comparable counts. Save clear trays too. If the reader counts a lookalike, box it as **No die**. A blank tray alone supplies no negative patch.
+2. Try the suggested angle and light. In review, record **overhead** or **oblique** and use **diffuse**, **side** or **dim** for comparable counts. Save clear trays too. If the reader counts a lookalike, box it as **No die**. An empty photo can train the full-frame detector. The patch trial needs a box around a specific object.
 3. Check any proposed physical ID. The tool compares a marked die to approved views of the same type using body color, texture and ink. Suggestions require matching printed numbers and similar glyph shapes. It skips close ties and conflicting matches. Use the proposed ID only if you recognize the object. Changing a box, type or print invalidates that suggestion.
 4. Approve and import the decisions. The **Die library** groups confirmed views. Use [match-dice](../../skills/match-dice/SKILL.md) to fit a finish, then [review the Blender proof](review-reproduction.md) with a second reviewer. Trial training uses the existing synthetic cache. New proof images stay separate.
 
@@ -56,9 +56,17 @@ This developer workflow needs the [Capture build and checker](../../DEVELOPMENT.
 & ".\Review Dice.cmd" --trial first-pass
 ~~~
 
-The trial exports approved examples and checks the comparison split before training. It rejects overlapping session IDs, set IDs and duplicate training images in the comparison. It checks every checkpoint array and re-exports the loaded weights in memory. The result must match the installed ONNX bytes before an update. It starts from the existing weights and runs 100 updates per changed model. Each batch holds 32 patches. **Shape** learns die types and print locations, **token** learns the printed value and **guard** checks whether a candidate resembles a die. Shape takes four real dice and four explicit background patches when available. Token takes four real dice. Guard takes four background patches. Synthetic data fills the other slots. Without positive examples the trial skips token. Without negative examples it skips guard.
+The trial exports approved examples and checks the comparison split before training. It rejects overlapping session IDs, set IDs and duplicate training images in the comparison. It copies `locator.onnx` unchanged. For each model it will update, the trainer checks the checkpoint arrays and verifies that the exported bytes match the installed ONNX file.
 
-The capture plan can request another view after either a live mistake or a mistake on the saved photo. It shows these counts separately. For new automatic snapshots, the sampler compares approved boxes with guesses made on the saved pixels. An earlier live mistake alone leaves that photo at its ordinary sampling weight. It gives a wrong accepted read or accepted background a weight of 4, a withheld read 2 and other patches 1. Positive slots keep the same class mix in both runs. Within each class the weighted sampler mixes equal and error-weighted probabilities equally. Explicit background boxes use the full weights. Misses stay on the capture plan. The detector itself does not train on cropped patches. Unreviewed predictions cannot create targets.
+By default each changed model gets 100 updates of 32 patches each. Synthetic patches fill the remaining slots in each batch.
+
+| Model | Task | Camera patches per update |
+|---|---|---|
+| Shape | Identify the type and locate the print | Four dice and four background patches when available |
+| Token | Read the printed value | Four dice. The trial skips this model without positive examples. |
+| Guard | Reject objects that look like dice | Four background patches. The trial skips this model without negatives. |
+
+The capture plan can request another view after either a live mistake or a mistake on the saved photo. It shows these counts separately. For new automatic snapshots, the sampler compares approved boxes with guesses made on the saved pixels. An earlier live mistake alone leaves that photo at its ordinary sampling weight. It gives a wrong accepted read or accepted background a weight of 4, a withheld read 2 and other patches 1. Positive slots keep the same class mix in both runs. Within each class the sampler gives half the probability to uniform selection and half to selection by error weight. Explicit background boxes use the full weights. Misses stay on the capture plan. Unreviewed predictions cannot create targets.
 
 For a control, run the same budget on the same approvals without the error weights.
 
@@ -76,7 +84,7 @@ This runs six training trials. Each pair shares synthetic sampling, class slots 
 
 ## Read the results
 
-Open `dice-reader/out/evaluations/trials/first-pass/index.html`. Compare exact rolls, wrong totals, withheld rolls, misses, extra boxes and false totals on empty trays. Check whether a drop in errors came at the cost of fewer answers. Expand **Changed outcomes** for the original photo, exact labels, per-die guesses and extra boxes. Check **Same outcome** too. Two wrong rolls can have different errors. Inspect individual predictions, box matches, timings, label sources and excluded frames in `report.json`. Commands, model hashes, Windows ML checks and training logs live under `out/checkpoints/trials/first-pass/`. The training manifest and patch weights live under `out/cache/trials/first-pass/` in the same project.
+Open `dice-reader/out/evaluations/trials/first-pass/index.html`. Compare exact rolls, wrong totals, withheld rolls, misses, extra boxes and false totals on empty trays. Check whether a drop in errors came at the cost of fewer answers. Expand **Changed outcomes** for the original photo, exact labels, per-die guesses and extra boxes. Check **Same outcome** too. Two wrong rolls can have different errors. Inspect individual predictions, box matches, timings, label sources and excluded frames in `report.json`. Commands, model hashes, Windows ML checks and training logs live under `dice-reader/out/checkpoints/trials/first-pass/`. The training manifest and patch weights live under `dice-reader/out/cache/trials/first-pass/`.
 
 Both readers see the same pixels and any saved empty reference. They estimate the count themselves. Timing includes the first prediction and excludes opening the image and loading the models. This one-frame replay cannot test locking, flicker or rerolls. It can guide development. Reserve new sessions for an accuracy claim. No trial installs weights or changes the production recipe.
 

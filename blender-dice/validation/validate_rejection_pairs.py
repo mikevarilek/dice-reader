@@ -91,7 +91,7 @@ def check(base,audit):
                 changed.append(changed_pixels(rgb,background,info["xywh"]))
     require(not controls and len(seen)==meta["frames"],"unmatched frames")
     require(counts==meta["counts"] and set(refs)==set(meta["rigs"]),"incomplete render")
-    for pair,rows in records.items():
+    for rows in records.values():
         require(len(rows)==2,"incomplete pair")
         positive,negative=rows
         require(positive["challenge"]=="control" and negative["reject_roll"],"wrong order")

@@ -2,7 +2,7 @@
 
 On 240 photos of numbered d6s, the template matcher read 46 values correctly with a fixed center, 139 with automatic centering and 175 with a hand-marked center when the original appearance group was excluded. A die can be centered in the image while its top numeral sits near the edge of the crop.
 
-The experiment used one cropped die of known type per image. [A later review](../docs/reports/reviewed-d6-boxes.md) corrected the appearance groups. Use [Studio](../docs/reports/studio-results.md) for current Windows results and [the capture protocol](../docs/guides/physical-rolls.md) for new physical tests.
+The experiment used one cropped die of known type per image. [A later review](../docs/reports/reviewed-d6-boxes.md) corrected the appearance groups. See [Capture](STATUS.md#ml-detection) for current Windows results and [the capture protocol](../docs/guides/physical-rolls.md) for new physical tests.
 
 ## What the d6 experiment measured
 

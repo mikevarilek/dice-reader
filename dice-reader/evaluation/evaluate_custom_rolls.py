@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 import sys
 
-from evaluate_checkpoint import DATA, ROOT, LAB
+from evaluate_checkpoint import DATA, ROOT
 from build_roll_gallery import build, read
 from replay_releases import dimensions, require, run
 

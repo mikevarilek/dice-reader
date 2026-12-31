@@ -4,7 +4,7 @@
 
 Run the commands from the repository root. [Local assets](../../DEVELOPMENT.md#what-to-back-up-outside-git) include fonts and surface textures. The renderer builds each die from [its geometry definition](../../blender-dice/renderer/polyhedra.py). Only the scripts and viewer templates are versioned.
 
-For a new roll or a new training set, start with the [renderer guide](../../blender-dice/README.md). Use these procedures to recreate the earlier mixed and numbered d6 inputs.
+For a new roll or a new training set, start with the [renderer guide](../../blender-dice/README.md). Use the procedures below for the earlier mixed dice. For numbered cubes, start with [a small d6 batch](render-numbered-d6.md#try-a-small-cpu-batch).
 
 ## Generate a labeled set of six shapes
 
@@ -18,7 +18,7 @@ Run the following commands from the workspace root in PowerShell. Use Blender 5.
 $blender = 'C:\Program Files\Blender Foundation\Blender 5.0\blender.exe'
 $capture = @('--background','--factory-startup','--python-exit-code','1','--python','blender-dice/renderer/render_polyhedra.py','--')
 & $blender @capture --out render-review/poly-local-proof --styles ivory --rigs mat --poses 1 --trays 6 --samples 12 --seed 789 --split dev --upright --cpu
-& $blender @capture --out render-review/poly-local-diverse --styles citrus,pearl,orchid,ruby,ivory,amber --rigs gray --poses 1 --trays 6 --samples 12 --seed 81472 --split train --diverse --all-types
+& $blender @capture --out render-review/datasets/poly-local-diverse --styles citrus,pearl,orchid,ruby,ivory,amber --rigs gray --poses 1 --trays 6 --samples 12 --seed 81472 --split train --diverse --all-types
 ```
 
 The first command produces a nearly overhead proof of every value, six mixed rolls and an empty reference. The second makes 360 randomly oriented crops, six rolls with one die of each type, and one empty reference. Check the process exit code and the final `settings.json` before training. A failed job can leave a partial batch.
@@ -50,8 +50,8 @@ The additional fonts are Calibri Bold, Tahoma Bold, Times New Roman Bold, Trebuc
 [renderer/d6_profiles.py](../../blender-dice/renderer/d6_profiles.py) contains the d6 framing, mark dimensions, bevels and surface shaders. These choices use the inspected [real d6 development boxes](../../dice-reader/checks/d6_boxes.csv). The material families also apply to the other solids, where no equivalent photographic calibration was available. The flag changes synthetic scene generation only. It does not adjust webcam settings or use images at runtime.
 
 ```powershell
-& $blender @capture --out render-review/poly-local-calibrated --calibrated --rigs black,grain --poses 1 --trays 6 --samples 16 --seed 53147 --split train --all-types
-python blender-dice/galleries/build_batch_gallery.py render-review/poly-local-calibrated
+& $blender @capture --out render-review/datasets/poly-local-calibrated --calibrated --rigs black,grain --poses 1 --trays 6 --samples 16 --seed 53147 --split train --all-types
+python blender-dice/galleries/build_batch_gallery.py render-review/datasets/poly-local-calibrated
 ```
 
 The calibrated styles are `lemon` (neon yellow with a cyan dot), `cranberry` (transmissive red), `silver` (charcoal swirls), `rose` (pink marbling), `moss` (broad green fields), `ember` (orange with blue ink and a d6 border) and `flake` (white flecks on black). All except lemon use a rounded underline for 6/9. Omit `--styles` to include all seven. A subset can run with only its own font files. Check for `ARLRDBD.TTF`, `GIL_____.TTF`, `GOTHIC.TTF`, `segoeuib.ttf`, `arialbd.ttf` and `tahomabd.ttf` before rendering the full set. Some Windows installations lack the first three.
@@ -123,17 +123,3 @@ For another completed batch from the earlier aperture-based version, use the ori
 ```powershell
 & $blender --background --factory-startup --python-exit-code 1 --python blender-dice/renderer/reproject_masks.py -- $oldBatch
 ```
-
-## Reproduce the earlier numbered d6 experiment
-
-[renderer/render_d6.py](../../blender-dice/renderer/render_d6.py) builds its own scene and engraved dice in Blender's background mode. It uses the TrueType fonts listed in `SETS` from `C:/Windows/Fonts` and color and normal maps in [assets/surfaces](../../assets/surfaces/README.md). No add-on installation, existing scene, API or reader model is needed. Run from the workspace root with a fresh output path.
-
-```powershell
-& 'C:\Program Files\Blender Foundation\Blender 5.0\blender.exe' --background --factory-startup --python-exit-code 1 --python blender-dice/renderer/render_d6.py -- --out render-review/preview01 --cpu --rigs 1 --styles 2 --trays 1 --poses 1 --samples 3 --seed 1207
-python blender-dice/validation/validate_d6.py render-review/preview01
-python blender-dice/galleries/build_d6_gallery.py render-review/preview01
-```
-
-This small CPU check makes 12 crops, one two-die scene and one empty scene. Open the output's index.html. Use higher samples for training. Omit `--cpu` to allow GPU selection. Each pose covers all six values per style and rig. Positive `--trays` adds that many rolls and one empty frame per rig. Use `--trays 0` for crops only.
-
-[Full run, output format, prerequisites and evaluation](render-numbered-d6.md) | [Local gallery](../../render-review/numbered-d6/index.html)

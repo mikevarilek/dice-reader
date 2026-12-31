@@ -1,6 +1,6 @@
 # Render training data in Blender
 
-[Studio](../../blender-dice/renderer/render_dataset.py) renders isolated crops and paired empty and occupied trays for the offline dice reader. It also supplies artwork for Roll Lab. Use Blender only to recreate data. The packaged app uses the resulting local assets.
+To train [Capture’s detector](train-reader.md#train-the-capture-detector), render the [Studio trays](#recreate-the-recorded-batches), [matched lookalikes](#matched-dice-and-non-dice) and [patterned surfaces](../../blender-dice/README.md#detector-scenes). For the reading models, [the Studio renderer](../../blender-dice/renderer/render_dataset.py) also supplies individual crops. Keep the separate Roll Lab artwork out of training.
 
 1. [Run a small batch](#start-with-a-small-inspection) with Blender 5.0, Windows fonts and the [tray scans](../../assets/surfaces/README.md).
 2. [Select the split](#pick-a-split-before-rendering) before generating images for training or evaluation.
@@ -17,12 +17,13 @@ $blender = 'C:\Program Files\Blender Foundation\Blender 5.0\blender.exe'
 $base = @('--background','--factory-startup','--python-exit-code','1','--threads','2','--python')
 $studio = @('blender-dice/renderer/render_dataset.py','--')
 & $blender @base @studio --out render-review/studio-local-pilot --group a --styles garnet,drift,reef,indigo,papaya,char --rigs linen --quick --trays 6 --all-types --samples 24 --seed 71039
+if ($LASTEXITCODE -or !(Test-Path 'render-review/studio-local-pilot/settings.json')) { throw 'Inspect the Blender log before continuing.' }
 python blender-dice/galleries/build_batch_gallery.py render-review/studio-local-pilot
 ~~~
 
-Open the generated index.html. This run renders six mixed views with one die of each type, a shared empty frame and 36 crops showing 1. Toggle paint masks and projected outlines to compare the actual image and labels. The first local [pilot gallery](../../render-review/studio-pilot/index.html) is available on the rendering machine.
+Open the generated `index.html`. This run renders six mixed views with one die of each type, a shared empty frame and 36 crops showing 1. Toggle paint masks and projected outlines to compare the actual image and labels. The first local [pilot gallery](../../render-review/studio-pilot/index.html) is available on the rendering machine.
 
-The generator refuses an existing destination or a saved input scene. Check the exit code and the final settings.json. A partial folder may contain valid PNG files and a truncated manifest. Use a fresh directory to retry. Blender supplies NumPy. OptiX on a supported NVIDIA card is preferred for both Cycles rendering and denoising. Other Cycles backends use Open Image Denoise. Use --cpu for CPU rendering or --raw to omit the final denoiser. Rendering and training have different hardware needs from the reader.
+The generator refuses an existing destination or a saved input scene. Check the exit code and the final settings.json. A partial folder may contain valid PNG files and a truncated manifest. Use a fresh directory to retry. Blender supplies NumPy. OptiX on a supported NVIDIA card is preferred for both Cycles rendering and denoising. Other Cycles backends use Open Image Denoise. Use `--cpu` for CPU rendering or `--raw` to omit the final denoiser. Rendering and training have different hardware needs from the reader.
 
 ## Compare camera and rendered examples
 
@@ -93,7 +94,9 @@ The lab group produces one shared 320 × 320 crop reference, one 1200 × 800 ali
 
 ## Data contract
 
-Studio preserves [the polyhedral label convention](baseline-renderer.md#physical-and-label-conventions). The labels.jsonl and scenes.jsonl paths are relative to the batch. Rely on empty_file in the tray record. A rig can have several paired backgrounds. Empty shots have zero dice and point to themselves. The group, layout, style, variant seed, materials, camera position, projection, lighting and exposure are available in the manifests or settings.json. When the selected layout is mixed, use each individual die's layout. Crops store the die directly in the row. Tray rows include expected_count, arrangement and dice. For a prediction benchmark only supply the expected count when the experiment explicitly calls for it. Box locations, silhouettes, scoring paint and rotations are supervision or diagnostics.
+Studio preserves [the polyhedral label convention](baseline-renderer.md#physical-and-label-conventions). Files in `labels.jsonl` and `scenes.jsonl` use paths relative to the batch. Read `empty_file` from each tray record because a rig can have several paired backgrounds. Empty shots have zero dice and point to themselves. The group, layout, style, variant seed, materials, camera position, projection, lighting and exposure appear in the manifests or `settings.json`. When the selected layout is mixed, use each individual die's layout. Crops store the die directly in the row. Tray rows include `expected_count`, `arrangement` and `dice`.
+
+For a Capture replay, provide the tray image and optionally its empty reference. Keep the count, box locations, silhouettes, scoring paint and rotations for scoring. The Studio release replay also takes the expected count.
 
 Masks are 8-bit images with per-die IDs at pixel centers. They describe visible scoring paint after the recess walls hide parts of the floor and before sampling, denoising, highlights and defocus. Projected mark bounds cover all scoring paint on the floor, including all three repetitions on a d4. Embedded flakes and material effects do not change the geometric masks.
 
@@ -138,7 +141,7 @@ python blender-dice/validation/validate_close_dice.py $close $closeAudit --repor
 python blender-dice/galleries/build_batch_gallery.py "$close/tight"
 ~~~
 
-Append --plan to the first command to test all placements and paint rays without rendering or creating a batch. The geometry audit reuses the same mesh collection across all three subsets. It measures the first pair's gap from a convex hull of point differences, checks the separating planes and contact witnesses in 3-D, and verifies the visibility, clipping, stack support and mask areas against the expected decision. The separate camera ray probes in this command cover tight rolls. The renderer itself also checks intervening objects by casting rays to the scoring paint before it records the labels.
+Append `--plan` to the first command to test all placements and paint rays without rendering or creating a batch. The geometry audit reuses the same mesh collection across all three subsets. It measures the first pair's gap from a convex hull of point differences, checks the separating planes and contact witnesses in 3-D, and verifies the visibility, clipping, stack support and mask areas against the expected decision. The separate camera ray probes in this command cover tight rolls. The renderer itself also checks intervening objects by casting rays to the scoring paint before it records the labels.
 
 ## Matched dice and non-dice
 
@@ -149,7 +152,7 @@ The training group has twelve die finishes including three additional pale sets,
 The manifest for [the training gallery](../../render-review/datasets/studio-guard-train/index.html) and [the development gallery](../../render-review/studio-guard-dev/index.html) is scenes.jsonl. Records alternate between the genuine die and its distractor. Each image has a unique roll_id. Keep both members of each pair_id together. All trials use an expected count of one, except the empty references. Only negative trials have reject_roll set to true. These have an empty dice array and a prop record with its actual projected box. Use a predicted foreground box when measuring detection. Positive trials have exactly one entry in dice. The labels.jsonl file is an alternative single-die index of those same positive tray images, with coordinates in the entire 768 × 512 frame. Count each control once.
 
 ~~~powershell
-$guard = 'render-review/studio-local-guard'
+$guard = 'render-review/datasets/studio-local-guard'
 $guardChecks = 'render-review/studio-local-guard-checks'
 & $blender @base blender-dice/renderer/render_rejection_pairs.py -- --out $guard --split train --seed 659134 --samples 20
 & $blender @base blender-dice/validation/validate_blender_meshes.py -- --batch $guard --output $guardChecks --rays 1
@@ -157,11 +160,11 @@ python blender-dice/validation/validate_rejection_pairs.py $guard $guardChecks -
 python blender-dice/galleries/build_batch_gallery.py $guard
 ~~~
 
-Use --plan to verify placements without rendering. Use --quick for only twelve pairs per rig. A quick run with the production seed is a subset of the same split. Keep it out of training and evaluation. The desktop hard export reads only training rows marked for rejection and keeps trials where its detector actually proposed a suitable single box. Compare the number exported with the original count before interpreting any rejection benchmark.
+Use `--plan` to check placements without rendering and `--quick` for 12 pairs per rig. A quick run with the production seed is a subset of the same split. Keep it out of training and evaluation. The Studio `hard` export reads only training rows marked for rejection and keeps trials where its detector actually proposed a suitable single box. Compare the number exported with the original count before interpreting any rejection benchmark.
 
-## Startup artwork
+## Demo artwork
 
-[renderer/render_app_demos.py](../../blender-dice/renderer/render_app_demos.py) renders [four paired compositions](../../render-review/studio-demos/index.html) on the same 1200 × 800 flannel surface with one shared empty frame. Use this separate workflow for demonstration artwork only. It uses a mix of existing non-reserved materials, including familiar training and Lab finishes. Keep its demo split out of training and performance estimates.
+[renderer/render_app_demos.py](../../blender-dice/renderer/render_app_demos.py) renders [four paired compositions](../../render-review/studio-demos/index.html) on the same 1200 × 800 flannel surface with one shared empty frame. Capture starts the camera. To view the sample images, choose **More tools** and then **Demos**. It uses a mix of existing non-reserved materials, including familiar training and Lab finishes. Keep its demo split out of training and performance estimates.
 
 The clear example always shows 3 on a d4, d6 and d8, 4 on a d10, 7 on a d12 and 20 on a d20, totaling 40. The diagnostic changes the d10 to a printed 0, which means 10. A matte paper disc rests on the tip of the d4. Its radius comes from the projected sight lines to all three apex inscriptions. The diagnostic has an unknown total. The manifest retains the physical value for inspection, with readable set to false on the d4 and no pixels assigned to it in the visible mask.
 
@@ -174,11 +177,11 @@ python blender-dice/validation/validate_app_demos.py $demo $demoChecks --report 
 python blender-dice/galleries/build_batch_gallery.py $demo
 ~~~
 
-Use --designs arc aurora ember jewel to select the desired compositions. Omitting that option renders all four. Use --plan on the first command to check geometry, framing and occlusion without creating files. The independent [demo audit](../../blender-dice/validation/validate_app_demos.py) checks the camera and empty reference, verifies the visible paint against the actual mesh and tests the hidden rays against the inscribed circle of the disc.
+Use `--designs arc aurora ember jewel` to select the desired compositions. Omitting that option renders all four. Use `--plan` on the first command to check geometry, framing and occlusion without creating files. The independent [demo audit](../../blender-dice/validation/validate_app_demos.py) checks the camera and empty reference, verifies the visible paint against the actual mesh and tests the hidden rays against the inscribed circle of the disc.
 
 ## Recreate the recorded batches
 
-Use the workspace-root PowerShell variables from the first example. These are separate runs. Replace existing output paths with fresh folders. Keep test runs closed until evaluation. The earlier proof folders, including both sensor pilots, were development diagnostics and were excluded from the training sets.
+Use the workspace-root PowerShell variables from the first example. These are separate runs. Replace existing output paths with fresh folders. The published suites now serve as regression tests. For new work, reserve fresh rolls before choosing settings. The earlier proof folders, including both sensor pilots, were development diagnostics and were excluded from the training sets.
 
 ~~~powershell
 & $blender @base @studio --out render-review/studio-lab --group lab --poses 1 --samples 36 --seed 97843

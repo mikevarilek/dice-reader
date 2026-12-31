@@ -2,13 +2,12 @@
 
 Choose the output you need. Run the commands from the repository root. Use Blender 5.0 and installed Windows fonts for rendering. Use Python 3.12 with the [analysis dependencies](../requirements.txt) for checks and galleries.
 
-For full trays on patterned backgrounds, see [detector scenes](#detector-scenes).
-
 | I want to… | Start here |
 |---|---|
 | Render a particular roll | [Choose dice, values, camera and output](CUSTOM_ROLLS.md) |
 | Copy the look of a real set | [Fit a finish from photos and save an editable Blender project](../skills/match-dice/SKILL.md) |
 | Inspect geometry or edit a die by hand | [Face numbering, axes and Blender panel](GEOMETRY.md) |
+| Train or test the ML detector | [Render six patterned backgrounds](#detector-scenes) |
 | Generate labeled training images | [Render and split batches](../docs/guides/render-training-data.md) |
 | Check a batch | [Compare Blender meshes, visible paint and image labels](../docs/guides/mesh-audit.md) |
 
@@ -30,13 +29,13 @@ Check the planned dice and values before rendering. The default flannel tray use
 
 Keep training scenes under `render-review/datasets/` and proofs under `render-review/`. Use a new folder for each run. Wait for `settings.json` before opening a gallery or packing images.
 
-[Current validation](STATUS.md) · [Earlier rendering procedures](../docs/guides/baseline-renderer.md)
-
 ## Detector scenes
 
-[Render locator scenes](renderer/render_locator_scenes.py) creates an empty view and labeled trays for each of six backgrounds. The seeds vary the map, mousepad, scratches, tray decoration, cloth and desk. The splits use different finishes on the dice. All splits share artwork templates, so use a new design or a physical session to measure transfer.
+The [scene generator](renderer/render_locator_scenes.py) draws a map, a printed mousepad, a worn table, a decorative tray, patterned cloth and a cluttered desk. Each background gets an empty photo, a single die and a roll with all six types. Set `--trays` to more than two to add mixed rolls. Each image is 960 × 640 pixels. These backgrounds need no scanned textures.
 
-These PowerShell commands record the batches for the [detector comparison](../dice-reader/STATUS.md#ml-detection). Use a clean output tree. The original development batch predates the extra variation in printed artwork. Keep it for paired comparisons.
+Training, development and test batches use different dice finishes. They share artwork templates. Use a new design or a physical session to check how well the detector handles unfamiliar surfaces.
+
+Run the following commands in PowerShell only if the output folders are unused. Keep the original development batch for paired comparisons. Its artwork predates the latest variations in the generator.
 
 ```powershell
 $blender = 'C:/Program Files/Blender Foundation/Blender 5.0/blender.exe'
@@ -49,8 +48,12 @@ foreach ($i in 1..4) {
 & $blender --background --factory-startup --python-exit-code 1 --python $render -- --out render-review/locator-check --split test --seed 190438 --samples 12 --trays 4
 ```
 
+Check `settings.json` against `scenes.jsonl` in each folder. Expect 60 frames in each training batch, 18 in `locator-dev` and 30 in `locator-check`, including six empty frames per batch. Use the [training guide](../docs/guides/train-reader.md#train-the-capture-detector) to train a detector and the [gallery](../render-review/README.md) to inspect the results.
+
 Only the optional obstruction experiment used the extra close-dice batch below.
 
 ```powershell
 & $blender --background --factory-startup --python-exit-code 1 --python blender-dice/renderer/render_close_dice.py -- --out render-review/datasets/locator-near --split train --samples 8 --seed 745681
 ```
+
+[Current validation](STATUS.md) · [Earlier rendering procedures](../docs/guides/baseline-renderer.md)

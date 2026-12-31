@@ -1,4 +1,6 @@
-# Numbered d6 training images
+# Render numbered d6 training images
+
+Start with [a 12-crop CPU check](#try-a-small-cpu-batch) or [reproduce the full batch](#reproduce-from-the-workspace-root). For mixed dice, use [the Studio renderer](render-training-data.md).
 
 [Browse the local batch](../../render-review/numbered-d6/index.html) · [All styles and values](../../render-review/numbered-d6-sheet.png) · [Six dice on leather](../../render-review/numbered-d6/trays/hide_tray_009.png) · [Generator](../../blender-dice/renderer/render_d6.py)
 
@@ -12,20 +14,34 @@ Use these images to supplement real numbered d6 crops, and to prototype numeral 
 
 The 2026-12-29 batch has 768 individual images (8 styles × 4 setups × 4 placements × 6 faces), 40 multi-die scenes with 2–6 dice and 4 empty views. The 928 dice passed the geometry checks. After mapping the top corners to a square, the lowest overlap between a projected numeral mask and its style/value majority mask was 0.731 (intersection over union). This checks label consistency. A shiny, blurry or low-contrast mark can still be unreadable.
 
-## Reproduce from the workspace root
+## Try a small CPU batch
 
-Use a new output directory for each run. Tested with Blender 5.0.0 on Windows, CUDA on a GeForce RTX 3080 Ti. See [capture prerequisites](baseline-renderer.md). Validation and the classifier use Python with NumPy and Pillow. The viewer builder uses only the standard library.
+[renderer/render_d6.py](../../blender-dice/renderer/render_d6.py) builds its own scene and engraved dice in Blender's background mode. It uses the TrueType fonts listed in `SETS` from `C:/Windows/Fonts` and color and normal maps in [assets/surfaces](../../assets/surfaces/README.md). No add-on installation, existing scene, API or reader model is needed. Run from the workspace root with a fresh output path.
 
 ```powershell
-$dir = 'render-review/run02'
+& 'C:\Program Files\Blender Foundation\Blender 5.0\blender.exe' --background --factory-startup --python-exit-code 1 --python blender-dice/renderer/render_d6.py -- --out render-review/preview01 --cpu --rigs 1 --styles 2 --trays 1 --poses 1 --samples 3 --seed 1207
+if ($LASTEXITCODE -or !(Test-Path 'render-review/preview01/settings.json')) { throw 'Inspect the Blender log before continuing.' }
+python blender-dice/validation/validate_d6.py render-review/preview01
+python blender-dice/galleries/build_d6_gallery.py render-review/preview01
+```
+
+This small CPU check makes 12 crops, one two-die scene and one empty scene. Open `render-review/preview01/index.html` and inspect the paint overlays. Use higher samples for training. Omit `--cpu` to allow GPU selection. Each pose covers all six values per style and rig. Positive `--trays` adds that many rolls and one empty frame per rig. Use `--trays 0` for crops only.
+
+## Reproduce from the workspace root
+
+Use a new output directory for each run. Tested with Blender 5.0.0 on Windows, CUDA on a GeForce RTX 3080 Ti. Use the same fonts and maps as in the small CPU batch. Validation and the classifier use Python with NumPy and Pillow. The viewer builder uses only the standard library.
+
+```powershell
+$dir = 'render-review/datasets/run02'
 & 'C:\Program Files\Blender Foundation\Blender 5.0\blender.exe' --background --factory-startup --python-exit-code 1 --python blender-dice/renderer/render_d6.py -- --out $dir --poses 4 --trays 10 --samples 20 --seed 1207
+if ($LASTEXITCODE -or !(Test-Path "$dir/settings.json")) { throw 'Inspect the Blender log before continuing.' }
 python blender-dice/validation/validate_d6.py $dir
 python blender-dice/galleries/build_d6_gallery.py $dir
 $env:OPENBLAS_NUM_THREADS = '2'
 python blender-dice/validation/measure_d6_transfer.py $dir --predictions "$dir/predictions.csv"
 ```
 
-Open `render-review/run02/index.html` next to its image directories. To recheck the existing batch, run just the Python commands with `$dir = 'render-review/numbered-d6'`. Use normal Python mode with assertions enabled for validation. The transfer probe also needs the existing 240 photos and [center annotations](../../dice-reader/d6_centers.csv). It constructs dense similarity matrices and is intended for small pilots.
+Open `render-review/datasets/run02/index.html` next to its image directories. To check the existing batch, run `python blender-dice/validation/validate_d6.py render-review/numbered-d6`. The gallery builder and transfer export overwrite their target files. Keep the original gallery and predictions for comparison. Use normal Python mode with assertions enabled for validation. The transfer probe also needs the existing 240 photos and [center annotations](../../dice-reader/d6_centers.csv). It constructs dense similarity matrices and is intended for small pilots.
 
 ## Data format
 
@@ -39,6 +55,8 @@ Open `render-review/run02/index.html` next to its image directories. To recheck 
 [Four photo and render pairs](../../render-review/numbered-d6/real-vs-synthetic.png) · [All 27 corrections and 9 new errors](../../render-review/numbered-d6/changed.png) · [Predictions for all 240 real photos](../../render-review/numbered-d6/predictions.csv)
 
 The example renders were selected by style and value for comparison. Both predictions are for the same real image. The optional CSV export records automatic reads in `real_only` and `mixed`, and hand-centered reads in the two `guided_` columns. The two example sheets illustrate this run and are separate from the CSV export.
+
+**Historical split.** The [reviewed photo inventory](../reports/reviewed-d6-boxes.md) found that 223 of 240 test photos shared their revised appearance with at least one training photo in their original fold. Use `reviewed_appearance` for new comparisons. The command above repeats the historical grouping.
 
 The CPU experiment ran on a Ryzen 7 5800. It trains the same small rotation-tolerant classifier twice per fold, first with real images and then with the same real images plus the 768 synthetic crops. It uses ridge regression on similarities between color patches at different rotations. Each of seven visually estimated real appearance groups was tested once, with that group excluded from the real training data. All 240 queries are already cropped to one die of known type. Tray scenes were excluded.
 

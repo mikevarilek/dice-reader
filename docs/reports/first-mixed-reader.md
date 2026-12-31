@@ -1,6 +1,8 @@
 # First Windows preview · Reading mixed numbered dice
 
-**Historical results.** See the [Studio report](studio-results.md) for the current reader, commands, models and release package. Files under out/DiceReader now contain Studio. The original reader remains in [the baseline archive](../../dice-reader/out/releases/DiceReader-win-x64.zip).
+This report covers the [first Windows preview](../../dice-reader/out/releases/DiceReader-win-x64.zip). It read 68 of 201 synthetic rolls exactly with a supplied count and empty tray. [Studio](studio-results.md) later read 175 of the same 201 rolls. The folder `out/DiceReader` contains Studio.
+
+[Capture](../../dice-reader/README.md) estimates the count with its own detector. See the [Capture results](../../dice-reader/STATUS.md#ml-detection) for that comparison.
 
 [Desktop guide](../guides/studio-desktop.md) · [Generator](../guides/baseline-renderer.md) · [Independent audit](../guides/mesh-audit.md) · [60 engraved results](../../render-review/poly-checks/proof-sheet.png) · [d6 photo annotations](reviewed-d6-boxes.md)
 

@@ -5,7 +5,6 @@ import random
 
 import bpy
 import numpy as np
-from mathutils import Vector
 
 import render_d6 as base
 import render_polyhedra as poly

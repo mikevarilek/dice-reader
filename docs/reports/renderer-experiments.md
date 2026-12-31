@@ -1,14 +1,14 @@
 # Renderer experiments · 2026-12-30
 
-Training batches moved to `render-review/datasets/`.
+The [Blender renderer](../../blender-dice/renderer) passed its label and panel checks. These experiments test the generated images, labels and handoff to the original and Studio Windows readers. See the [latest renderer checks](../../blender-dice/STATUS.md) for the backgrounds used to train Capture’s detector.
 
 Both Blender rendering paths loaded all nine [shared surface sets](../../assets/surfaces/README.md). The Studio reader correctly read all six dice on a [new oak tray](../../render-review/studio-surfaces-smoke/readings.html) and returned 29.
 
-The reorganized [renderer](../../blender-dice/renderer) passed the Blender label and panel tests. A [new six-die scene](../../render-review/studio-git-smoke/readings.html) passed through both Windows readers. This checks script integration only.
+Both Windows builds processed the [six-die scene](../../render-review/studio-git-smoke/readings.html). This confirms that the scripts run together. It does not establish camera accuracy. Keep training batches under `render-review/datasets/`.
 
 ## Custom rolls and camera studies
 
-[Custom rolls](../../blender-dice/CUSTOM_ROLLS.md) accept repeated dice and specified results. The optional --read command checks both Windows builds. Ten planning and launcher tests passed. Three fully rendered camera sizes retain identical world poses over 24 rolls and 192 labeled dice per size. The [comparison](../../render-review/studio-native.html) verifies this before creating the viewer. Early attempts in studio-h720, studio-h1080 and studio-h2160 used a resolution-dependent placement margin and are excluded. At 1080p a [paired material check](../../render-review/studio-marble.html) changes the dark vein colors on Patina, and fixes the camera and poses. Both lighter variants eliminated three incorrect totals in this particular batch.
+[Custom rolls](../../blender-dice/CUSTOM_ROLLS.md) accept repeated dice and specified results. The optional `--read` command checks the original and Studio ZIPs with a supplied count. Ten planning and launcher tests passed. Three fully rendered camera sizes retain identical world poses over 24 rolls and 192 labeled dice per size. The [comparison](../../render-review/studio-native.html) verifies this before creating the viewer. Early attempts in studio-h720, studio-h1080 and studio-h2160 used a resolution-dependent placement margin and are excluded. At 1080p a [paired material check](../../render-review/studio-marble.html) changes the dark vein colors on Patina, and fixes the camera and poses. Both lighter variants eliminated three incorrect totals in this particular batch.
 
 [Angle checks](camera-angles.md) cover the same 24 rolls from three directions, including all 60 legal outcomes. A separate [eleven-die study](eleven-dice.md) completes the set of rendered roll sizes through twelve. The camera and print checks measure artwork fidelity. Use [reader results](studio-results.md) for automatic recognition.
 
@@ -54,7 +54,7 @@ The [nearby and obstructed rolls](../guides/render-training-data.md#nearby-touch
 | Development | 36 | 12 | 24 | 18 / 18 | 144, 0.9886 | 176/176 and 28/28 |
 | Reserved | 18 | 12 | 12 | 9 / 9 | 72, 0.9960 | 98/98 and 28/28 |
 
-[Startup artwork](../guides/render-training-data.md#startup-artwork) includes four paired layouts with six dice each. The demo audit verified 272 of 272 physical inscriptions and 52 of 52 readable marks over 44 readable dice. Their worst paint-mask IoU was 0.9972. In the four diagnostic frames the paper discs blocked all 3,075 independently cast scoring rays to the d4s. The underlying geometry still exposes other corner digits. The convention requires a visible apex result.
+[Demo artwork](../guides/render-training-data.md#demo-artwork) includes four paired layouts with six dice each. The demo audit verified 272 of 272 physical inscriptions and 52 of 52 readable marks over 44 readable dice. Their worst paint-mask IoU was 0.9972. In the four diagnostic frames the paper discs blocked all 3,075 independently cast scoring rays to the d4s. The underlying geometry still exposes other corner digits. The convention requires a visible apex result.
 
 The [local guide](../../render-review/studio-guide/index.html) passed offline headless Chrome checks at widths of 1,360, 390 and 320 pixels across all 20 examples. The cases include the seven photographed finishes, generated scoring conventions, gap and contact examples, and hidden results. The guide links camera originals locally without embedding them.
 

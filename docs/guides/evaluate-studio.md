@@ -1,6 +1,8 @@
 # Studio evaluation protocol
 
-Compare the [first Windows preview](../../dice-reader/out/releases/DiceReader-win-x64.zip) with [Studio](../../dice-reader/out/releases/DiceReader-Studio-win-x64.zip). The detector, default parameters, component models, local agreement and abstention logic are frozen together. Release hashes identify the evaluated versions. Preserve all cases on either side, including failures. The published comparisons become regression inputs after the first reading.
+Use this protocol to reproduce the two frozen Windows releases. Both take an empty photo and an expected count. For the current reader, [test Capture on a tray image alone](train-reader.md#check-the-detector).
+
+Compare the [first Windows preview](../../dice-reader/out/releases/DiceReader-win-x64.zip) with [Studio](../../dice-reader/out/releases/DiceReader-Studio-win-x64.zip). The detector, default parameters, component models, local agreement and abstention logic are frozen together. Release hashes identify the evaluated versions. Preserve all cases on either side, including failures. These published comparisons now serve as regression tests.
 
 ## Inputs reserved before scoring
 
@@ -16,7 +18,7 @@ The Windows process receives two images, a count and a fresh output path. It has
 
 An **exact** roll has a total and satisfies every check. A **wrong** roll has a total but fails at least one check, including a bad layout with the same numeric sum. Everything without a total is **withheld**. For each individual die, count missing boxes, withheld labels, wrong type, wrong value and correct labels independently of the roll result. Keep accepted mistakes even inside withheld rolls. Report extra boxes and false empty totals separately.
 
-Run [../evaluation/replay_releases.py](../../dice-reader/evaluation/replay_releases.py) on both extracted ZIPs. Independently verify their input and executable archive hashes and the gallery records. As a secondary comparison, run the same threshold rules on the four original and paired groups using the C# checker and the synthetic-only shape-control and token-control checkpoints. All helpers stay fixed. These controls have the same fine-tuning step counts without photo batches. They are a comparison of training recipes. They cannot establish how the physical introduction of other die types would change performance.
+Run [the release replay](../../dice-reader/evaluation/replay_releases.py) on both extracted ZIPs. Independently verify their input and executable archive hashes and the gallery records. As a secondary comparison, run the same threshold rules on the four original and paired groups using the C# checker and the synthetic-only shape-control and token-control checkpoints. All helpers stay fixed. These controls have the same fine-tuning step counts without photo batches. They are a comparison of training recipes. They cannot establish how the physical introduction of other die types would change performance.
 
 ## Before interpreting the results
 

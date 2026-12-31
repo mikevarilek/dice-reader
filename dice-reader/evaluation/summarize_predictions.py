@@ -3,7 +3,6 @@ import argparse
 import csv
 from collections import Counter
 from pathlib import Path
-import statistics
 
 def bucket(rows,key):
     groups={}

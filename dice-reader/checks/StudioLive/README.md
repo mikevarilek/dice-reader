@@ -1,5 +1,9 @@
 # Consecutive throws on the frozen Studio reader
 
+At normal priority, Studio read five consecutive synthetic throws correctly. Under heavy load it timed out on a twelve-die roll. The test supplied the count and a matching empty tray. See [Capture results](../../STATUS.md#camera-checks) for automatic detection on a recorded webcam session.
+
+## Run the Studio check
+
 From `dice-reader` on Windows x64, run the standalone [driver](Run.ps1) with the [desktop build tools](../../../docs/guides/studio-desktop.md). It needs the existing Studio package, ZIP, local checker, [release catalog](../release.sha256), and the local [Studio Dozen](../../../render-review/studio-dozen/scenes.jsonl) and [demo](../../../render-review/studio-demos/scenes.jsonl) fixtures.
 
 ```powershell

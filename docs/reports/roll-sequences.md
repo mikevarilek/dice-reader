@@ -1,8 +1,10 @@
-# Camera timing and stationary rolls
+# Studio timing and stationary rolls
 
 ## Studio release
 
-The released Studio weights, including the upright numeral model, [confirmed the six-die and twelve-die example](../../dice-reader/out/evaluations/studio/final-live.log) in 1.53 and 2.57 seconds respectively. The [stationary replay](../../dice-reader/out/evaluations/studio/final-sequence.log) retained the first decision in 72/72 cases, with zero repeat analyses over 1,068 stationary polls. It returned 52 exact and 20 withheld first decisions. For [consecutive throws, changing a face in place and load sensitivity](../../dice-reader/checks/StudioLive/README.md) see the additional replay. Sustained CPU contention can still prevent commitment. Real camera behavior remains untested. The timing and accuracy tables further below document earlier checkpoints.
+Studio [held its first decision](../../dice-reader/out/evaluations/studio/final-sequence.log) on all 72 synthetic rolls without another analysis during 1,068 stationary polls. It read 52 rolls exactly and withheld the other 20 totals. The [six-die and twelve-die examples](../../dice-reader/out/evaluations/studio/final-live.log) took 1.53 and 2.57 seconds to confirm with the released weights, including the upright numeral model.
+
+[Sustained CPU load](../../dice-reader/checks/StudioLive/README.md) could still prevent Studio from reaching a decision. That study also tests consecutive throws and changes to a face in place. The tables below cover earlier checkpoints. For Capture’s behavior on a recorded webcam roll, see the [4K replay](../../dice-reader/STATUS.md#camera-checks).
 
 ## Live loop with six and twelve mixed dice
 
@@ -30,7 +32,7 @@ The isolated build used SHA-256 prefixes `3B92196BBFF0` for Check.exe, `F553DA5A
 
 The previous timer discarded any unlocked result taking over 800 ms. The next call to [Burst.Ready](../../dice-reader/desktop/Tray.cs) independently discarded old votes after the same interval. At a simulated 100 ms per die, twelve sequential predictions cost 1,200 ms. Even a motionless image could never accumulate three votes. A final fast vote could also freeze the old image before checking whether the dice had moved during inference.
 
-Live analysis now keeps one full-resolution source image per observation. It checks the 80 ms work budget after detection and after each die, then yields to the next camera poll. It watches die patches from the start and accepts a completed observation only on a fresh stationary frame. Confirmed motion, resets and stale input discard pending work. The displayed, inspected and saved prediction uses the actual analyzed exposure. Automatic tracking can still update the preview. A locked result stops the timer.
+Studio keeps one full-resolution source image per observation. It checks the 80 ms work budget after detection and after each die, then yields to the next camera poll. It watches die patches from the start and accepts a completed observation only on a fresh stationary frame. Confirmed motion, resets and stale input discard pending work. The displayed, inspected and saved prediction uses the actual analyzed exposure. Automatic tracking can still update the preview. A locked result stops the timer.
 
 The deterministic checks in `.\out\Check.exe test` simulate twelve predictions at 100 ms each using scripted labels. They reach a decision on poll 39, 4,180 ms after the first poll. A uniformly unclear roll stops after seven observations. Other checks use the numbered-d6 demo with a virtual clock to interrupt a pending lock by motion or missing frames, change the expected count mid-read and verify a manual reroll. These checks leave the 800 ms limit intact. A single model evaluation or driver call that blocks longer than that can still interrupt the vote. Motion completely between polls, a driver repeating stale pixels under new timestamps and real webcam exposure behavior remain untested.
 

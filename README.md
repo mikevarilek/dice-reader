@@ -2,33 +2,31 @@
 
 Read numbered d4, d6, d8, d10, d12 and d20 dice with an overhead webcam on Windows x64. The app runs on the CPU. Photos, labels and model predictions stay on your PC.
 
-Capture uses [local ML detection](dice-reader/README.md#ml-detection) to find dice. For printed surfaces, clear the mat and click **Set empty tray** before rolling. Check the count before trusting a total.
-
-Use **1080p at 15 fps or higher**. We recommend 1440p and prefer 4K. Aim straight down, focus on the print and frame the tray so each die spans at least 100 pixels. These are [provisional camera targets](dice-reader/README.md#webcam-controls).
-
 ## Try Capture
 
-1. Run [DiceReader.exe](dice-reader/out/capture/DiceReader/DiceReader.exe) on the development machine. Keep the models and support folders beside it. If you received a ZIP, extract the whole folder first. If you have only the source, follow the build steps below.
-2. Capture starts the first camera Windows lists. Press **C** to stop it or retry. Roll on a plain surface. Capture counts the dice, holds the result and watches for the next throw. Check the count before trusting the total.
-3. Press **Space** to label the exact photo behind the held result. **Shift+Space** takes a fresh photo. To practice without a camera, choose **More tools** then **Demos**. Let the camera settle. **Enter** confirms a suggestion. **N** marks a box that contains no die. **Tab** changes the die type. Type a number to correct it. Press **Enter** after the last die to save and return to the live view.
+Keep all 13 models and the support folders beside [DiceReader.exe](dice-reader/out/capture/DiceReader/DiceReader.exe). Extract the whole folder if you received a ZIP. If you have only the source, [build Capture](#build-from-git) first.
+
+1. Open the EXE. Capture starts the first camera Windows lists. Press **C** to stop or retry. Without a camera, press **O** to open a photo or choose **More tools** then **Demos**.
+2. Aim straight down and focus on the numbers. Use [1080p at 15 fps or higher](dice-reader/README.md#webcam-controls). Prefer 4K for a large tray and aim for at least 100 pixels across each die.
+3. Roll with space between the dice. The [local detector](dice-reader/README.md#ml-detection) can start with dice in view. On a printed mat, clear the surface and click **Set empty tray** first.
+4. **Check the count before trusting a total.** A missed die can leave a plausible sum. Capture holds the reading until the scene changes.
+
+The reader supports numbered dice, including d4s read at the tip and d10s where 0 scores 10. Pips and percentile dice are outside the training set. [See the test results and limits](dice-reader/STATUS.md).
 
 ## Improve the reader with your rolls
 
-Open [Review Dice.cmd](Review%20Dice.cmd) to compare the original camera photos with your corrections. For a first pass in Codex, ask “Review my new dice captures with agents.” Check the highlighted differences, approve the rolls you trust and drag the downloaded decisions file onto the launcher. The [review guide](docs/guides/review-loop.md) explains how to keep test dice separate and turn different views of one die into Blender references.
+1. Choose **New session** before saving photos. Pick training, comparison or final test and enter the set IDs. Keep test dice separate from training dice.
+2. Press **Space** to review the exact photo behind the held result. **Shift+Space** takes a fresh photo. [Correct the labels](dice-reader/README.md#label-a-snapshot), then press **Enter** after the last die to save.
+3. Open [Review Dice.cmd](Review%20Dice.cmd) to compare photos with corrections. To ask Codex for a first pass, say “Review my new dice captures with agents.” Check the differences, approve the rolls you trust and drag the downloaded decisions file onto the launcher.
+4. Use **Capture plan** to find missing faces. When you have approved examples and separate comparison rolls, [run a trial](docs/guides/capture-trials.md).
 
-Choose **New session** before saving camera photos. Pick training, comparison or final test and enter the set IDs. **Ctrl+R** starts a new roll in the same session. During label review, **Ctrl+D** records each die's set and physical ID. If a damaged file blocks review, follow the [recovery steps](docs/guides/review-loop.md#damaged-records).
+The [review guide](docs/guides/review-loop.md) covers damaged records, training exports and grouping photos of one die for Blender. The [interactive architecture guide](docs/architecture/index.html) shows how a roll becomes a reading and how the models learn.
 
-Choose **Capture plan** to find missing scores and difficult faces. Once you have approved examples and separate comparison rolls, [run a trial](docs/guides/capture-trials.md) to compare a new reader with the installed one.
-
-[Explore the interactive architecture guide](docs/architecture/index.html) to follow a roll, inspect [Blender labels](docs/architecture/index.html#blender) and [compare the models](docs/architecture/index.html#models) that read the dice.
-
-[Keyboard and camera guide](dice-reader/README.md) · [Try specific dice in Blender](blender-dice/CUSTOM_ROLLS.md) · [Match a physical die](skills/match-dice/SKILL.md)
-
-Check each result. The only physical study used individual numbered d6 photos with supplied boxes. Mixed rolls have synthetic regression tests and a local webcam video replay. A stable reading can still be wrong. [See the measurements](dice-reader/STATUS.md).
+[Keyboard and camera guide](dice-reader/README.md) · [Try specific dice in Blender](blender-dice/CUSTOM_ROLLS.md) · [Match a physical die](skills/match-dice/SKILL.md) · [Open work](TODO.md)
 
 ## Build from Git
 
-Git contains source, checksums, reviewed label tables and small test fixtures. **Capture needs two local build inputs.** Put `DiceReader-Studio-win-x64.zip` and the [selected detector](dice-reader/STATUS.md#reproduce-the-detector-comparison) `locator.onnx` in `dice-reader/out/releases/`. Obtain both from the project maintainer or a local backup. The build verifies both hashes. You can run the source tests and render new dice without these files.
+Git contains source, checksums, reviewed label tables and small test fixtures. **Capture needs two local build inputs.** Put `DiceReader-Studio-win-x64.zip` and the [selected detector](dice-reader/STATUS.md#ml-detection) `locator.onnx` in `dice-reader/out/releases/`. Obtain both from the project maintainer or a local backup. The build verifies both hashes. You can run the source tests and render new dice without these files.
 
 Install Python 3.12, Visual Studio 2022 C# build tools, a Windows 10 or 11 SDK and .NET Framework 4.x reference assemblies. Run from the repository root in PowerShell.
 

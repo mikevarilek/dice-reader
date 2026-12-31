@@ -1,8 +1,8 @@
-# Photo matching results
+# Renderer checks and photo matching
 
 ## Detector scenes · 2026-12-31
 
-The [new renderer](README.md#detector-scenes) produced 240 training frames, 18 development frames and 30 follow-up frames on six procedural backgrounds. Blender 5.0 used Cycles with OptiX on an RTX 3080 Ti. The detector training loader checks that visible scoring paint stays within its die box. Map and mousepad patterns still hid some dice in [reader testing](../dice-reader/STATUS.md#ml-detection). Reserve new designs for future tests.
+The [detector scene generator](README.md#detector-scenes) produced 240 training frames, 18 development frames and 30 follow-up frames across six procedural backgrounds. Blender 5.0 used Cycles with OptiX on an RTX 3080 Ti. The [training loader](../dice-reader/learning/locator_data.py) checks each die’s scoring paint against its box. Capture still missed dice on the map and mousepad in [reader testing](../dice-reader/STATUS.md#ml-detection). Reserve new designs for future tests.
 
 ## Controlled print check
 
@@ -18,9 +18,11 @@ Follow [the skill](../skills/match-dice/SKILL.md) to recreate the six face proof
 
 A [separate visual review](../render-review/amber-review-aligned/review.html) compared the six aligned amber d6 development photos with that proof. Faces 2 and 5 looked close. The camera image of 3 was blurry. Face 1 lost resin streaks, 4 had different corner artwork and the underline on 6 was shorter and thinner. Correct labels and visible paint still left these differences. The [review guide](../docs/guides/review-reproduction.md#reproduce-the-amber-example) records the command and inputs. This exercise did not use new camera approvals.
 
-For the mixed scene use the same profile, Blender 5.0 and CPU setup with these commands. Keep existing results by choosing unused output paths.
+For the mixed scene, first create `.local/amber-face.json` with the [amber face guide](../skills/match-dice/SKILL.md#match-the-artwork). Run the following from the repository root in PowerShell. Choose an unused output folder.
 
 ~~~powershell
+$blender = 'C:/Program Files/Blender Foundation/Blender 5.0/blender.exe'
+$base = '--background','--factory-startup','--python-exit-code','1','--python'
 $batch = 'render-review/amber-mixed'
 & $blender @base blender-dice/renderer/render_polyhedra.py -- --out $batch --photo-style .local/amber-face.json --split dev --rigs carbon --poses 1 --trays 1 --all-types --samples 16 --seed 7907 --cpu
 python blender-dice/galleries/build_batch_gallery.py $batch

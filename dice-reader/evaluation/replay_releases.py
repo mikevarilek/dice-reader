@@ -15,7 +15,8 @@ from tempfile import TemporaryDirectory
 from zipfile import ZipFile
 
 from evaluate_checkpoint import DATA,RENDER,ROOT,LAB
-from build_preview_gallery import iou, dimensions
+from box_matching import match_boxes
+from build_preview_gallery import dimensions
 
 
 def require(condition,message):
@@ -44,19 +45,6 @@ def load(group):
         for name in (r["file"],r["empty_file"]):
             require((src/name).resolve().is_relative_to(src.resolve()),"Unexpected scene path")
     return src,rows
-
-
-def match_boxes(truth,guesses):
-    # No two true boxes should claim the same result. Match on location only.
-    edges=sorted(((iou(a["die_xywh"],g["die_xywh"]),i,j)
-                  for i,a in enumerate(truth) for j,g in enumerate(guesses)),reverse=True)
-    pairs={}
-    used=set()
-    for score,i,j in edges:
-        if score>=.5 and i not in pairs and j not in used:
-            pairs[i]=j
-            used.add(j)
-    return pairs
 
 
 def classify(row,output):

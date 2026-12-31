@@ -1,5 +1,7 @@
 # Camera angle diagnostic
 
+Studio read 21 of 24 synthetic rolls exactly from directly overhead. At 30° from vertical, it located every die but withheld all 24 totals. The [reader results](studio-results.md#how-close-to-overhead) show which values went wrong. This report explains how to reproduce the three camera views.
+
 [renderer/render_camera_angles.py](../../blender-dice/renderer/render_camera_angles.py) renders the same 24 six-die rolls at 0°, 15° and 30° off vertical. Each view has one empty reference and 24 occupied frames at 1440 × 960. Use [00](../../render-review/studio-angle/00/scenes.jsonl), [15](../../render-review/studio-angle/15/scenes.jsonl) and [30](../../render-review/studio-angle/30/scenes.jsonl) as three views of one experiment. Every record is synthetic, with group angle and split demo. Keep all three views together and out of training.
 
 Match by pair_id. Each camera image has a unique roll_id. Paths are relative to each angle folder. The usual labels.jsonl is empty because there are no isolated crops. In every roll there is one numbered die of each type. Results vary across rolls and cover all 60 possibilities. The three copies of each roll retain the same results, die IDs, mesh, material, world coordinates, orientation, size, lights, surface, exposure, focus distance and Cycles sample seed. Each of the six finishes appears four times per shape. Read the d4 around the apex and the d10's single 0 as 10.
@@ -29,11 +31,11 @@ The first invocation checks placement and scoring visibility without writing ima
 
 ## What the comparison can show
 
-This experiment isolates a viewpoint change using the same physical dice. Perspective means each die sees a slightly different camera direction. A 30° view can hide a scoring face of a tetrahedron. To retain all three apex marks the generator selects only placements and yaws with positive viewing incidence and at least eight projected paint pixels per inscription at every angle. It also requires separated body bounds and a 20-pixel image margin. The d4s therefore favor the side of the tray closer to the tilted camera. The colors and typefaces come from existing Studio demo and training finishes. This controlled sample cannot estimate accuracy on arbitrary throws, unseen dice sets or real webcams.
+The camera moves while the rendered dice stay fixed. Perspective means each die sees a slightly different camera direction. A 30° view can hide a scoring face of a tetrahedron. To retain all three apex marks the generator selects only placements and yaws with positive viewing incidence and at least eight projected paint pixels per inscription at every angle. It also requires separated body bounds and a 20-pixel image margin. The d4s therefore favor the side of the tray closer to the tilted camera. The colors and typefaces come from existing Studio demo and training finishes. This controlled sample cannot estimate accuracy on arbitrary throws, unseen dice sets or real webcams.
 
 ## Render checks
 
-All 75 images have unique roll IDs. After matching on pair IDs, the physical poses and lighting agreed across all three views. The smallest projected box gap was 23.35 pixels and the smallest frame margin was 35.75 pixels. The independent mesh audit covered 36 meshes, 360 resting placements and 408 inscriptions. Every inscription matched its oriented FreeType stencil, with minimum intersection over union (IoU) of 0.950. Each camera report compares 144 projected paint masks with independent first-hit rays through the actual engraved meshes.
+All 75 images have unique roll IDs. After matching on pair IDs, the simulated poses and lighting agreed across all three views. The smallest projected box gap was 23.35 pixels and the smallest frame margin was 35.75 pixels. The independent mesh audit covered 36 meshes, 360 resting placements and 408 inscriptions. Every inscription matched its oriented FreeType stencil, with minimum intersection over union (IoU) of 0.950. Each camera report compares 144 projected paint masks with independent first-hit rays through the actual engraved meshes.
 
 | Camera and report | Angle at d4 center | Smallest scoring mark in pixels | Median pixels across d4 copies | Median pixels in largest d4 copy per die | Minimum mask IoU | Rendered marks matching known stencil |
 |---|---|---:|---:|---:|---:|---:|

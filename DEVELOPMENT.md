@@ -11,7 +11,7 @@ python -m pip install -r requirements.txt
 python tools/check_workspace.py --git
 ~~~
 
-The check runs geometry and roll planning tests, verifies the training commands and exercises labeling and gallery code with temporary fixtures. It uses no training data, weights or devices. Omit `--git` in an exported source folder. Use `git status --short --untracked-files=all` before staging. Git ignores local images, so check the actual candidate paths when adding a new fixture.
+The check runs geometry and roll planning tests, verifies the training commands and exercises labeling and gallery code with temporary fixtures. With `--git` it also checks file exclusions and follows source links and heading references in Markdown and the architecture guide. It uses no training data, weights or devices. Omit `--git` in an exported source folder. Use `git status --short --untracked-files=all` before staging. Git ignores local images, so check the actual candidate paths when adding a new fixture.
 
 ## Use the photo matching skill
 
@@ -27,7 +27,11 @@ Copy-Item -LiteralPath .\skills\match-dice -Destination $destination -Recurse
 
 ## Build Capture
 
-Use the [Capture build](README.md#build-from-git) for keyboard snapshots and labels. Keep the pinned `locator.onnx` beside the Studio ZIP. Pass `--studio PATH` or `--locator PATH` to specify their locations. Both hashes must match. The detector is a separate Capture input and stays outside the frozen Studio catalog. A build runs from a staging directory. The checks extract a temporary package and exercise automatic counting, an empty tray and missing models. Only a passing build replaces the current app. The previous executable, assets and checker stay under `dice-reader/out/capture/previous/`. The default build produces [DiceReader.exe](dice-reader/out/capture/DiceReader/DiceReader.exe) and runs its checks. Use `--pack` only to create and test a distribution archive. The compiler combines `dice-reader/desktop/` with `dice-reader/capture/`. Capture compiles a temporary copy of `ReaderForm.cs` with hooks for advanced movement tracking, model completeness and atomic publication of the photo reading and live vote. Temporary copies of `Camera.cs` and `CameraDialog.cs` apply [camera guidance](dice-reader/capture/CameraSupport.cs). A temporary copy of `Detection.cs` keeps the minimum object size fixed on larger previews. This copy omits Studio’s automatic demo call and routes snapshots to the checkout when present. [Review and export captures](docs/guides/review-loop.md) separately from the app build. Only the explicit `--preview` command starts with a demo, keeping automated screenshots independent of the camera. The checks run under `RunIsolated`. Screenshots and test binaries go to `dice-reader/out/evaluations/capture/`.
+Follow the [Capture build instructions](README.md#build-from-git) to produce [DiceReader.exe](dice-reader/out/capture/DiceReader/DiceReader.exe). The default inputs are the Studio ZIP and `locator.onnx` beside it. Pass `--studio PATH` or `--locator PATH` to specify other locations. The build checks both file hashes.
+
+The [builder](dice-reader/release/build_capture.py) combines the frozen `desktop/` sources with `capture/` in a temporary folder. It adapts the camera controls, movement checks, model loading and snapshot saving there. Capture starts with the camera. Only `--preview` opens a demo for a screenshot.
+
+The checks run with isolated profiles. They test automatic counting, empty trays and missing or altered models in an extracted copy. Only a passing build replaces the app. Look in `dice-reader/out/evaluations/capture/` for the checker and screenshots and `dice-reader/out/capture/previous/` for the previous build. Use `--pack` with an unused filename to keep a distribution archive. [Review and export captures](docs/guides/review-loop.md) separately.
 
 ## Build the Windows app
 
@@ -59,7 +63,7 @@ python blender-dice/renderer/render_custom_rolls.py --plan --dice "2d20 + d8=7 +
 
 For new images follow [custom rolls](blender-dice/CUSTOM_ROLLS.md) or [dataset capture](docs/guides/render-training-data.md). Use a fresh output folder. Textured trays use [shared tabletop maps](assets/surfaces/README.md). Run `python tools/check_workspace.py --surfaces` to verify all 27 maps after restoring them. The die lettering uses Windows fonts. Keep the empty reference with its roll, labels, masks and settings. [The validation commands](docs/guides/mesh-audit.md) distinguish Blender checks from ordinary Python scripts.
 
-From `dice-reader/` run `python learning/run_training.py` to print the training plan. The default plan builds the original production weights. Use `--workflow locator` to inspect the [Capture detector recipe](dice-reader/STATUS.md#reproduce-the-detector-comparison). Use `--workflow evaluation` or `--workflow experiments` to inspect the other plans. Training requires `--run` and named stages. See [training](docs/guides/train-reader.md) for the earlier baseline, dataset packing and photo splits. The [evaluation protocol](docs/guides/evaluate-studio.md) describes the reserved rolls. The [release comparison](dice-reader/evaluation/replay_releases.py) needs both archived Windows ZIPs and the referenced local image batches.
+From `dice-reader/` run `python learning/run_training.py` to print the training plan. The default plan builds the original production weights. Use `--workflow locator` to inspect the [Capture detector recipe](docs/guides/train-reader.md#train-the-capture-detector). Use `--workflow evaluation` or `--workflow experiments` to inspect the other plans. Training requires `--run` and named stages. See [training](docs/guides/train-reader.md) for the earlier baseline, dataset packing and photo splits. The [evaluation protocol](docs/guides/evaluate-studio.md) describes the reserved rolls. The [release comparison](dice-reader/evaluation/replay_releases.py) needs both archived Windows ZIPs and the referenced local image batches.
 
 ## What to back up outside Git
 

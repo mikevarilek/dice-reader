@@ -68,7 +68,7 @@ def configuration(argv):
     p.add_argument("--raw",action="store_true")
     mode = p.add_mutually_exclusive_group()
     mode.add_argument("--plan",action="store_true",help="Preview the requested faces without rendering")
-    mode.add_argument("--read",action="store_true",help="From ordinary Python, launch Blender and compare both Windows builds")
+    mode.add_argument("--read",action="store_true",help="Launch Blender from Python and compare the original and Studio ZIPs with a known count")
     p.add_argument("--out",type=Path)
     a = p.parse_args(argv)
     a.dice = a.dice or [DEFAULT]
@@ -88,7 +88,7 @@ def configuration(argv):
         p.error("request 1 to 1000 scenes")
     if not a.plan and (not a.out or a.out.exists()):
         p.error("--out must name a new directory")
-    a.sides = tuple(sorted({s for recipe in a.recipes for s,v in recipe}))
+    a.sides = tuple(sorted({s for recipe in a.recipes for s,_ in recipe}))
     a.group, a.rigs = "custom",(a.tray,)
     a.quick = a.large = a.all_types = False
     a.poses = a.extra = a.extra_d4 = 0

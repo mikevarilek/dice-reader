@@ -2,11 +2,13 @@
 
 [Original frame](../../render-review/poly-dev/trays/mat_tray_005.png) · [Camera approximation](../../render-review/poly-sensor/trays/mat_tray_005.png) · [Generator](../../dice-reader/evaluation/simulate_camera_frames.py)
 
-This is a paired development test of the same 72 synthetic rolls. It asks how much the reader changes when dice occupy only 53–99 pixels on their longest side and the image passes through a simulated webcam pipeline. It cannot establish real camera accuracy or a minimum webcam resolution. What matters here is the number of pixels covering each die.
+The [first mixed reader](first-mixed-reader.md) read 55 of 72 synthetic development rolls exactly. After simulated webcam degradation, it read 43 of the same 72 rolls exactly. It found all 252 dice in both runs. The difference came from reading the dice.
+
+In the degraded images, the longest side of each die spanned 53–99 pixels. This replay combines several effects and cannot establish real camera accuracy or a minimum webcam resolution. See [Capture’s webcam guidance](../../dice-reader/README.md#webcam-controls) for setup.
 
 ## Reproduce
 
-Run these commands from `dice-reader` on Windows with NumPy, Pillow, a built `out/Check.exe` and the four mixed ONNX models with matching `.check` files. The script takes about 14 MB of disk space for the replay. The script leaves source images and model files untouched. Use **one** of the first two commands. The first verifies an existing replay byte for byte. The second creates a fresh one and refuses any existing output directory.
+Run these commands from `dice-reader` on Windows with NumPy, Pillow, a built `out/Check.exe` and the four mixed ONNX models with matching `.check` files. The replay needs about 14 MB of disk space and leaves source images and model files untouched. Use **one** of the first two commands. The first verifies an existing replay byte for byte. The second creates a fresh one and refuses any existing output directory.
 
 ```powershell
 python evaluation/simulate_camera_frames.py ../render-review/poly-dev ../render-review/poly-sensor --verify

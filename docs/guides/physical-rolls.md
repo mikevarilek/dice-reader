@@ -1,18 +1,18 @@
-# Checking physical rolls
+# Check physical rolls
 
-The desktop app can save a frame with its displayed reading, then ask you to label what actually happened. The [audit script](../../dice-reader/learning/review_captures.py) reads those files locally. It leaves the originals untouched and never runs a model or contacts a camera.
+Save the first decision for every throw, including missed dice, empty trays and withheld totals. The [audit script](../../dice-reader/learning/review_captures.py) compares saved readings with your labels locally. It leaves the photos and labels untouched.
 
 ## Capture with the keyboard
 
-Follow the [Capture shortcuts](../../dice-reader/README.md). Choose **New session** for each group of sets. Use **Ctrl+D** for set ID, die ID and lighting. Press **M** to box the scoring mark. Confirm each visible die with **Enter**, then save. Wait for the live view to return before making the next throw. The camera pauses during review.
+1. [Choose separate sets and sessions](capture-trials.md#decide-which-dice-to-set-aside) for training, comparison and final testing. Record the camera, lighting, build and number of throws before you start. Select **New session** in [Capture](../../dice-reader/README.md).
+2. Decide whether to provide an empty photo. The detector can start with dice in view. For a printed mat, clear the tray and click **Set empty tray**. Capture can also reuse a clear view after movement. Record which rolls used a reference.
+3. When the roll settles, press **Space** to label the photo behind the held decision. Check the entire tray. For independent boxes, **drag a new rectangle on the photo** around each suggested die. Moving or resizing the suggestion still counts as assistance. Use **A** for a missed die. Press **M** to mark the scoring ink.
+4. Use **Ctrl+D** for set ID, physical die ID and lighting. Confirm each visible die with **Enter**. Use **U** for an unreadable value and **N** for a box containing no die. A photo can contain both dice and rejected objects. Choose **Save no dice** only when you see no dice anywhere in the tray.
+5. Resolve any skipped boxes before saving. **Delete** leaves the roll incomplete. **Ctrl+Z** undoes the last action, including a skip. Press **Enter** again to save and wait for the live view to return before moving the dice.
 
-The automatic camera reader estimates the background when dice are already visible. It can learn a clear reference later. It infers the count. Check the count even when the app gives a total. For compatibility, `expected` stores the number of proposals with a minimum of one in this mode. The audit uses the `AUTO` or `PHOTO` source prefix to group these separately from supplied-count trials. A missed die still counts as a miss.
+Capture infers the count. The compatibility field `expected` records the number of proposals, with a minimum of one. The audit separates automatic inputs from supplied counts using the `AUTO` or `PHOTO` source prefix. A missed die still counts as a miss.
 
-Suggestions are hypotheses until confirmed. Reopening a roll preserves the last corrections while keeping the original machine reading separate. For independent training boxes, skip the suggestions and use **A**. Moving a suggestion keeps its original proposal in `proposal_boxes`. Only independently boxed, readable camera dice with scoring regions and a named set qualify as positive training examples.
-
-Press **N** for a box that contains no die, including an object the reader mistook for one. **Delete** skips a box and leaves the roll incomplete. **U** keeps a real die whose value is unreadable. **Ctrl+Z** undoes the last label or skip. Only confirm **Save no dice** when the entire tray is empty. A mixed photo can contain both dice and rejected boxes.
-
-Capture stores the reviewed rectangles in the optional schema-2 `no_die_boxes` array. Each entry has `box_xywh`, `suggested` and the original `proposal_xywh` or null for a drawn box. The audit counts them as `marked_no_die`. A false prediction still counts as an extra. Older annotations remain valid.
+Capture records rejected boxes in `no_die_boxes`. Each entry has `box_xywh`, `suggested` and the original `proposal_xywh` or null for a drawn box. The audit counts these as `marked_no_die`. A false prediction still counts as an extra. Older annotations remain valid.
 
 ## Record a session with Studio
 
@@ -29,7 +29,7 @@ Use numbered d6s, apex-reading d4s and ordinary single d10s. Keep pips, base-rea
 
 ## Run the local audit
 
-The normal desktop app needs no Python. For this developer audit use Python with Pillow. Run from the workspace root.
+Run this developer check from the repository root with Python and Pillow.
 
 ```powershell
 python dice-reader/learning/review_captures.py --by-type
@@ -71,7 +71,7 @@ The [fixture checks](../../dice-reader/learning/test_review_captures.py) use tem
 
 ## Optional developer step for future training
 
-[prepare_captures.py](../../dice-reader/learning/prepare_captures.py) checks the camera collection for reserved rolls and duplicates, then exports only the sessions named on the command line. It checks each prediction and annotation pair, then takes labels **only** from human entries. To make independent training patches, give each physical set an ID, draw your own body and scoring rectangles and label the actual outcome. For d4, include the repeated marks at the upward vertex. Avoid mixing several physical sets under one ID. With a tray area selected the coordinates are relative to that area. The prediction also records the sensor dimensions and selected rectangle.
+For full-tray detection, follow [the detector training steps](train-reader.md#include-real-trays-in-a-separate-experiment). For independently drawn training patches, [prepare_captures.py](../../dice-reader/learning/prepare_captures.py) checks the camera collection for reserved rolls and duplicates, then exports only the sessions named on the command line. It verifies each prediction and annotation pair and exports human labels only. Give each physical set an ID, draw your own body and scoring rectangles and label the actual outcome. For d4, include the repeated marks at the upward vertex. Avoid mixing several physical sets under one ID. With a tray area selected the coordinates are relative to that area. The prediction also records the sensor dimensions and selected rectangle.
 
 Choose separate evaluation sessions and physical sets before preparing data. A session ID is the directory immediately inside `local-data/captures`. For Studio, use `--root $env:LOCALAPPDATA\DiceReader\captures`. In the following example replace the session and reserved set IDs with your own. Use NumPy and Pillow. Run from the workspace root.
 

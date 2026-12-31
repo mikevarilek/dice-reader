@@ -187,7 +187,7 @@ footer {border-top:1px solid var(--line); padding:21px 0 42px}
             <b>Camera</b><small>Tray pixels</small></a>
           <a href="#detect"><span class="step">02</span>
             <svg viewBox="0 0 44 36"><path d="M3 3h17v17H3zM25 12h16v20H25z" stroke-dasharray="3 3"/><path d="m11 6 5 10H6zM28 17h10v10H28z"/></svg>
-            <b>Find objects</b><small>Candidate boxes</small></a>
+            <b>Find dice</b><small>ML detector</small></a>
           <a href="#read"><span class="step">03</span>
             <svg viewBox="0 0 44 36"><path d="M4 12V4h8m17 0h8v8m0 11v8h-8M12 31H4v-8M26 11q-9-3-10 9a5 5 0 1 0 1-2"/></svg>
             <b>Read each die</b><small>Type and score</small></a>
@@ -245,17 +245,17 @@ footer {border-top:1px solid var(--line); padding:21px 0 42px}
         <h3>Find the dice</h3>
         <p>Capture runs <strong>locator.onnx</strong> on three scaled views of the current image. It predicts boxes around possible dice and scores how much they resemble dice. The reader merges duplicates and checks nearby edges. It can scan smaller regions again for tiny dice.</p>
         <dl><dt>In</dt><dd>Tray pixels and an optional empty photo</dd><dt>Out</dt><dd>Up to 12 boxes in original image coordinates</dd></dl>
-        <p>When the empty photo still matches the scene, changed areas can reveal missed dice. A missed box can make a confident total too low. <a href="../../dice-reader/out/evaluations/locator/index.html">Compare the boxes on the same rolls</a>.</p>
+        <p>When the empty photo still matches the scene, changed areas can reveal missed dice. A missed box can make a confident total too low. <a href="../../dice-reader/out/evaluations/locator/index.html">Compare boxes in the local gallery</a>.</p>
         <p>Aim for at least 100 pixels across the shorter side of each die box. Check the count, even if the total looks plausible. A clear tray and space between dice help separate objects.</p>
-        <div class="links"><a href="../../dice-reader/capture/AutomaticReader.cs">AutomaticReader.cs</a><a href="../../dice-reader/desktop/Detection.cs">Detection.cs</a><a href="../reports/tray-detection.md">Detection tests</a></div>
+        <div class="links"><a href="../../dice-reader/capture/AutomaticReader.cs">AutomaticReader.cs</a><a href="../../dice-reader/capture/DieLocator.cs">DieLocator.cs</a><a href="../../dice-reader/STATUS.md#ml-detection">Detector results</a></div>
       </article>
       <article id="read">
         <h3>Find the scoring number</h3>
-        <p>Windows ML runs trained models on the CPU. The first model checks 16 rotations of the object. It estimates the die type and the position and size of the number that counts. A second model checks for lookalikes.</p>
+        <p>After detection, the shape model checks 16 rotations of each crop on the CPU. It estimates the die type and the position and size of the number that counts. A second model checks for lookalikes.</p>
         <dl><dt>In</dt><dd>One candidate box and the original pixels</dd><dt>Out</dt><dd>A type, a score and an acceptance decision</dd></dl>
         <p>A closer view refines the center. The main numeral reader compares 32 views. Other readers check the surrounding face, the d4 tip or the orientation of ambiguous marks. They share pixels and can make the same mistake.</p>
         <p>For weak readings on colored dice, Capture can separate two color channels and check the print again. The reader can withhold a score if the print is too small, the type is uncertain or the number falls outside its range.</p>
-        <div class="links"><a href="#models">All 13 model files</a><a href="../../dice-reader/desktop/PolyReader.cs">PolyReader.cs</a><a href="../../dice-reader/desktop/FaceReader.cs">FaceReader.cs</a><a href="../../dice-reader/desktop/Network.cs">Network.cs</a></div>
+        <div class="links"><a href="#models">Compare 13 models</a><a href="../../dice-reader/desktop/PolyReader.cs">PolyReader.cs</a><a href="../../dice-reader/desktop/FaceReader.cs">FaceReader.cs</a><a href="../../dice-reader/desktop/Network.cs">Network.cs</a></div>
       </article>
       <article id="hold">
         <h3>Wait for a consistent roll</h3>
@@ -294,7 +294,7 @@ footer {border-top:1px solid var(--line); padding:21px 0 42px}
         <p>Group clear crops by physical die. Two blue d6s may have different fonts or wear. Check those details across angles before combining their images. Use several values and include a 6 or 9 where possible.</p>
         <dl><dt>In</dt><dd>A set ID, die type, physical die ID and reviewed boxes</dd><dt>Out</dt><dd>Per-die references under <code>local-data/dice/approved/</code></dd></dl>
         <p>Choose test sets and sessions <b>before</b> fitting a synthetic die. Use only the current approved development entries in <code>local-data/dice/index.json</code>. A pending crop belongs to one review job until you confirm the physical identity.</p>
-        <p>For each real training patch, the reader samples a simulated 1080p view 45% of the time, 1440p 25% and native detail 30%. These <a href="guides/capture-trials.md#train-for-other-webcams">camera views</a> share a label and stay in one split. Blender can add angles, lighting and combinations of dice.</p>
+        <p>In a photo adaptation trial, the trainer samples a simulated 1080p view 45% of the time, 1440p 25% and native detail 30%. These <a href="../guides/capture-trials.md#train-for-other-webcams">camera views</a> share a label and stay in one split. Blender can add angles, lighting and combinations of dice.</p>
         <div class="links"><a href="../../skills/match-dice/SKILL.md">Match a die</a><a href="../../blender-dice/renderer/fit_photo.py">fit_photo.py</a><a href="#pack">Prepare data</a></div>
       </article>
       <article id="render">
@@ -309,7 +309,7 @@ footer {border-top:1px solid var(--line); padding:21px 0 42px}
         <h3>Keep test rolls out of training</h3>
         <p>Separate physical sets and sessions first. Keep neighboring frames and altered copies of each roll together. Wait for Blender’s <code>settings.json</code> before packing a render batch. Verify the assigned groups and check for exact copies.</p>
         <dl><dt>In</dt><dd>Eligible photos or completed synthetic training batches</dd><dt>Out</dt><dd>Pixels, labels and source records in <code>dice-reader/out/cache/</code></dd></dl>
-        <p>Keep assisted labels separate from independently drawn boxes. Explicit <b>No die</b> examples teach the shape classifier to reject objects. Skipped boxes supply no target.</p>
+        <p>Keep assisted labels separate from independently drawn boxes. The shape classifier can learn from <b>No die</b> examples. A skipped box leaves the roll incomplete. The detector uses complete tray labels.</p>
         <p>Training can vary angle, exposure and noise within each group. Mirroring would reverse the printed numbers.</p>
         <div class="links"><a href="../../dice-reader/learning/capture_loop.py">Assisted export</a><a href="../../dice-reader/learning/prepare_captures.py">Independent boxes</a><a href="../../dice-reader/learning/prepare_datasets.py">Synthetic batches</a><a href="../../dice-reader/evaluation/audit_splits.py">Audit splits</a></div>
       </article>
@@ -317,15 +317,15 @@ footer {border-top:1px solid var(--line); padding:21px 0 42px}
         <h3>Fit the readers in stages</h3>
         <p>The Python trainers use NumPy to adjust small image models. Different training tasks measure errors in shape, print location and symbol. A separate model learns from pairs of dice and distracting objects in similar scenes.</p>
         <dl><dt>In</dt><dd>Prepared training images and earlier model weights</dd><dt>Out</dt><dd>Saved training states and exported models in <code>dice-reader/out/checkpoints/</code></dd></dl>
-        <p>A checkpoint stores learned parameters. ONNX is the file format the desktop reader loads. A matching <code>.check</code> file supplies reference values so developers can compare Windows predictions with the training code.</p>
-        <p>Training is a deliberate developer step. The production recipe names its inputs. Dropping photos into a folder cannot change that recipe.</p>
+        <p>A checkpoint stores learned parameters. ONNX is the file format the desktop reader loads. For the reading models, a <code>.check</code> file supplies reference values. The detector check compares Windows output directly with the Python checkpoint.</p>
+        <p>Saving a photo leaves the installed models unchanged. The <a href="../guides/train-reader.md#train-the-capture-detector">detector recipe</a> learns where to draw boxes. The other models learn from crops inside them.</p>
         <div class="links"><a href="#models">Compare model inputs</a><a href="../guides/train-reader.md">Training guide</a><a href="../../dice-reader/learning/run_training.py">run_training.py</a><a href="../../dice-reader/learning/poly_data.py">poly_data.py</a><a href="../../dice-reader/learning/studio_weights.json">Selected weights</a></div>
       </article>
       <article id="release">
         <h3>Verify the version people run</h3>
         <p>Compare candidate weights on the same development cases. Test selected versions on reserved rolls. Count wrong answers, withheld totals, missing dice and extra objects. Replay the actual package to catch differences from training.</p>
-        <dl><dt>In</dt><dd>Windows source, the verified Studio archive and Capture changes</dd><dt>Out</dt><dd><code>dice-reader/out/capture/DiceReader/</code></dd></dl>
-        <p>The current Capture build compiles a Windows app with Studio’s core and Capture’s interface. It takes models and examples from the verified archive. Trying new weights needs a separate experimental build and fresh checks.</p>
+        <dl><dt>In</dt><dd>Windows source, Studio ZIP and the selected detector</dd><dt>Out</dt><dd><code>dice-reader/out/capture/DiceReader/</code></dd></dl>
+        <p>The build verifies two inputs. Studio’s archive provides twelve reading models and examples. The detector comes from a separate <code>locator.onnx</code> file. Capture checks its hash at startup. Use the replay tools to try new weights without replacing the app.</p>
         <p>Keep the executable, model files, samples, Roll Lab and quick start together. Private captures and personal profiles stay outside the package.</p>
         <div class="links"><a href="../../dice-reader/release/build_capture.py">Build Capture</a><a href="../../dice-reader/release/verify_release.py">Verify a release</a><a href="../../dice-reader/evaluation/replay_releases.py">Replay packages</a><a href="../../DEVELOPMENT.md">Checkout guide</a></div>
       </article>
@@ -681,11 +681,11 @@ footer {border-top:1px solid var(--line); padding:21px 0 42px}
 
   <section id="models" class="section">
     <h2>Which models read a die?</h2>
-    <p>ONNX files hold trained models that Windows can run locally. Capture uses a detector and eleven mixed reading models. The type of die, its size and the agreement between readings determine which checks run. A separate reader for numbered cubes uses the thirteenth file.</p>
-    <p><strong>locator.onnx</strong> learns from boxes in 2,143 full synthetic images, including empty trays and objects that resemble dice. It learns where to look before any type or value is read. A second training stage added 240 of those images on patterned backgrounds. <a href="../../dice-reader/learning/train_locator.py">Training code</a> · <a href="../../dice-reader/capture/DieLocator.cs">Detector</a></p>
+    <p>Capture uses one model to find dice and eleven to read mixed rolls. A thirteenth model reads known numbered cubes. Windows ML runs these ONNX files locally on the CPU.</p>
     <div class="ml-intro">
-<p><b>Try comparing shape with token.</b> One sees an entire die and predicts where to look. The other sees a small patch and reads the print. The pictures below come from the training code applied to synthetic dice.</p>
+<p><b>Start with locator and shape.</b> One finds objects in a tray. The other looks inside a box to identify the die and find the print. Switch the empty photo on and off to see how a missed box changes the sum.</p>
 <div class="ml-shortcuts" hidden>
+<button data-pair="locator shape">Tray vs one die</button>
 <button data-pair="shape token">Whole die vs print</button>
 <button data-pair="shape guard">Die vs lookalike</button>
 <button data-pair="refine interior">Location vs facets</button>
@@ -731,9 +731,45 @@ footer {border-top:1px solid var(--line); padding:21px 0 42px}
 </style>
 <div class="ml-choice" hidden><label>First model<select id="ml-a"></select></label><label>Compare with<select id="ml-b"></select></label></div>
 <div class="ml-grid" aria-live="polite">
+<article data-model="locator">
+      <span class="ml-tag">locator.onnx</span>
+      <h3>Find dice across the tray</h3>
+      <p>In this synthetic roll on a printed map, the reader correctly read the two dice it found. It still missed four dice. Their scores add 17 to the total.</p>
+      <figure id="locator-example">
+        <svg viewBox="0 0 960 640" role="img" aria-label="Six labeled dice on a synthetic tray. Dashed outlines show the labeled boxes. Solid outlines show the reader’s detections." style="display:block;width:100%;max-height:250px">
+          <g fill="none" stroke="#e3b972" stroke-width="6" stroke-dasharray="15 10">
+            <rect x="224" y="36" width="153" height="161"/><rect x="792" y="232" width="137" height="142"/>
+            <rect x="115" y="412" width="114" height="137"/><rect x="499" y="241" width="190" height="176"/>
+            <rect x="463" y="65" width="138" height="141"/><rect x="372" y="459" width="160" height="160"/>
+          </g>
+          <g fill="#47e5cf" fill-opacity=".18" stroke="#47e5cf" stroke-width="7">
+            <g id="loc-auto"><rect x="108" y="419" width="121" height="126"/><rect x="212" y="38" width="165" height="161"/></g>
+            <g id="loc-ref" style="display:none">
+              <rect x="113" y="411" width="116" height="138"/><rect x="224" y="34" width="152" height="163"/>
+              <rect x="372" y="442" width="159" height="176"/><rect x="462" y="65" width="138" height="140"/>
+              <rect x="498" y="240" width="190" height="178"/><rect x="792" y="233" width="135" height="140"/>
+            </g>
+          </g>
+          <g fill="white" text-anchor="middle" font-family="Segoe UI,sans-serif" font-size="50" font-weight="700">
+            <text x="301" y="132">3</text><text x="860" y="320">3</text><text x="172" y="497">3</text>
+            <text x="594" y="346">10</text><text x="532" y="152">3</text><text x="452" y="556">1</text>
+          </g>
+        </svg>
+        <figcaption>One recorded layout from map_001.png<br>Dashed gold shows the labels. Solid green shows detections.</figcaption>
+        <label id="loc-control" hidden><input type="checkbox" id="loc-toggle"> Use the matching empty photo</label>
+        <p aria-live="polite" id="loc-result" style="color:white;margin:8px 0 0;font-weight:bold">2 of 6 dice found · Total 6 instead of 23</p>
+      </figure>
+      <dl>
+        <div class="ml-field"><dt>Image window</dt><dd>Three scaled views share a 640 × 384 color image. A 64 × 64 window moves eight pixels per step. For small objects the reader can scan overlapping tiles again.</dd></div>
+        <div class="ml-field"><dt>What comes out</dt><dd>The model estimates an object’s center, width, height and likelihood of being a die. Capture merges overlapping predictions and checks nearby edges. A matching empty photo can reveal dice hidden in the pattern.</dd></div>
+        <div class="ml-field"><dt>What taught it</dt><dd>Training used 2,143 synthetic frames with 3,468 die boxes. Empty trays and objects such as tiles teach the model which regions to reject. The final stage added 240 patterned scenes.</dd></div>
+      </dl>
+      <div class="ml-stage"><b>objects &rarr; prints</b><p>Started from update 6,000. Saved at <b>4,800</b> of <b>4,800</b> further updates<span class="ml-track" aria-hidden="true"><i style="width:100%"></i></span></p><p>48 examples per training update</p>
+      <a href="../../dice-reader/learning/train_locator.py">Trainer</a><a href="../../dice-reader/capture/DieLocator.cs">Detector</a><a href="../../dice-reader/STATUS.md#fresh-synthetic-follow-up">All 24 rolls</a></div>
+</article>
 <article data-model="shape">
       <span class="ml-tag">shape.onnx</span>
-      <h3>Find the die and its print</h3><p>The detector has drawn a box. Which of six shapes fits it, and where should the reader look for the score?</p>
+      <h3>Identify the die and locate the print</h3><p>The detector has drawn a box. Which of six shapes fits it, and where should the reader look for the score?</p>
       <figure><div class="ml-img"><div><img alt="shape input channel showing brightness" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAAAAAByaaZbAAAFj0lEQVR4nEVWW4tkVxX+1lr7nKrqmu7pnkp3MTNkjEYhEAg+DARJhvZFxF9g/qM+KPgiiUTRh4EQUQl5SAZnBuaSvqR7uqovVefstT5ZpxTrrfbZe6/bd9nyCQQhCAgEBCihFOYiNUDNJQgpQkKgiJAiMNVcgAvgEQIW5kUiuSvXJAAJFhjpw+kQCVVACYAIkDoEEmpenJEsdPOfyLXNZaHIr0FRMOB5OHK75KW5JmBmAyBPQ0OYZ4moQ/rw/KwRTkaBkllmZBo0/vT+srlqdOUn62W9jgyZPRAELXtRsjL9/9UfPqjajYzt6l7jxssvcntWRWyq1lBCKUrLFn70QJpdlbXotGluTjA9/Jlk9E3HCRdVqro61IF4NGcpo1G0nYbrHXvWL0aHH5FRRRjMn3yScbJsAI/marXxOOtN9LLamFJFA/FnQdimK2VokWY34vAAJRTj2UG3PF1vraeXbZiJWxzWv2Ud/y06W5RQ+OVuUNhwT0ajrX3efH/VuFqg9P2kf/RXGCVCS/ZZqK6/2u7X20/f5a1RBVRhW+HrizfmaL1667Zue0OUxB409BeTvjnjVGOnZrKEmDbt1rx2r9i41XefqUuoqCQ+g7s7Bs73zvt9GSCbOAD7UkbTnQuHt/dCRcCqQRUT+ZhfNV9pvL/dVIG8ODnuEloXISbFsiet9KDSFEFGYMwfPfkQT7qdKoGX09l4cZpBTELN1l1d8b2GichMCSq3VWNcn/9k3uZAyh1sz+qRqK8jG1Bt5XrfFW7U0CTJz9nejosfTGbXQu0VqjLHMfpeckDnWExeI3EdkREiOxf84a7eWSYKmxxmyD5f0wGBedmru/KB63CTiOoOrVcvB/t1oFB3cpyNnWOrB6Bea2mmda5Mjie34tCtQP3gSCRndnfW51xlPtsGULp9fdFpi3Ek9yWpPG6ENrm/yASSffp2IiZUWoKc3Hp5X29cfmyI0GDwXinjW2O5fDDAPmef/JNNBlqgb3U3C3JrIKiJ8uOCbr3qF0/e3kgQJCvJ7iV7o3Q24Sz8ZRZYKCF/f1j6lhHHOjtPMXnalrDQCokD0FpvKs3L8yYPpOI9exhWoeLHVirId05jVlI5Um6A8Cttg9HWhtCcXCyiAnTtTyaDOO2LM7LejIcRR6Meo0rLuacc2qcqClktsD6dkIGYXWS+CVpAmkG2+jeRCltoTrBaFe92Lgt1d5nKcxCEaGpZf7OcXIdBvoankKbOiDwGuPqW06mfLRqoCJMpUVcXz58eUYrVXjuxBG+Iq/BFiPuciH/yqG+4Id36+uLfr64DNRobN2GodVANURee7ZrfXe3W9wQnB1JcvF9dvBE5kVkEmzW4Ts3wovDczz8JK0Y30S4Kloy4Ovnm1dLDUagoGGvzTSS+UFIiIYpabp/OFJyuy5X0izMIqwr2r4Ia+TseWuY6yLbDHzv3nl6n70gsv1tYsc5Fga6X62i8/0zShVQLLGdN+c4Q7zhqlK7t5bTcUi0R0cTV4i368T/UqGwqFDUAA+W3LyVKT1Tt+9WesHOGaN3iPvHlv4oGKU7ZcDrFgI9/H4N+VnHp113R43YlGN9h/9kRUkVTH6FJ8oQzVfx3n9Nh2ncpLfLqwFvktZ9Gpp5UV7GNbTLZQsH3vzlGWplzm0d3aermqz9K1ORlKl6CT5l6lTDJLvzlDy7RMbCcm/SddOefK0SDRTNzC/m1SIIqJMzTNpx3H145WVbN2lfnr1cSYunYg+2IbBwIiVlLgCY/08v7hGRSIn3ehoQG1iIdKH05NAanGF4dzIdDUud/Xi+b50cyRJPr+QrwzUo+NrK5uZQHpKQuDGckNW9YRpVgkwqRppAXBPLVMcTI7DNmRs5AhfnySJ/W5LDlQ0PQUF0Gs0lPSAbkgYHj/wHLycOlHxl8xQAAAABJRU5ErkJggg==">Brightness</div><div><img alt="shape input channel showing color range" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAAAAAByaaZbAAAFZElEQVR4nF1W628cNRCfGdt7m7trUtI2ba6UFAKlQMsjCCgIUAEVQUF8QP3nkJD4wBe+AeJRFSiUila8AuJVVKGQEBSStvTS5JLbh+0ZZO/uFdi78+16PTO/Gc/8xngKRpdg/FXfcBvvBFAAUOoPCUizPgxYfSU+IggIYpgJEmFOCOPbaq2AyH/MRUtQ3YcnRKBKa3NhfBXRBNGgXEY6MNjT8UWlKRgLC2vUFX6o0Na2EDRXmGsHBY7N3mhtaSyya8V6kdfC1RWWgI4YMLoUpp681+oyTRgHt3Y8yOCLESLBCuWpxlqcfGaWqOiDSy1x9jPPoSvONzGp3ToFyMFU3IPjtyVa+eu5KlNrJ9xfy7cNe5Kdq9U1AjdNPNdLtTNg+56ENreGxd3ghaSUT3gkokdwAJ7vgWKQJAGWzXxj7dgAHWpyXXei/KyCHCw0mQCv7gDdLlq+nSsm2dLDMgMwDhRnO/LsbK1V18kAcmo8H+yf10eMFWu8SU3L4TYMTCnKWEobSNSk0qud7Otsfj0FXwJ55bWA5vbY3smJBBNBvLOGRAGRAOwch/NPrzxUHNCsBJKCkUTBMplOJ9+0xOZgtBAgRUk6KWdOvv8Kd9ONjtVuQQvOCCpUWKDWxIhpYyG6gJzw/R/P8tlHJSmMLA0mfsULVpRcKwyjygqXy5EKeshWALmFxUzK58+mQwLPem73SzO9762VrM1INNDX1vH2RiDEFk/K2L6/p57p9rtel56cc/7OqXnmpaxUXpZhZedXdXAo1g20SOBkT0vXK99iMKTHyrt2/bq9BeiM0niI9qljcbcoejKO2pEkyRUFDp25vHCOkezBzkSqNCU8YGWMnY42KFbZy2IShXx9ii14T88P9vOgBe7uKRSHWPboUqna0g5hrZxuG2DVTdoFi9YJ8tEDpjOEpEie0kDY6l0guZr7QwGMDlk+rZVJScq1aTLC6LXmUouQZiyMFezsG+9PiBofQXrRgLOF1Xdc1R5Qae8BJcRXSsOMKp/ZWD7gy+WYfCFIF4+rMvUitGdtF1BuLnUCeyADyu3S9rB49PA2IC2FCtIB1+XjrBwQOrXbAihz64ZdObCnpcgljKUArpsWc0V1BIgoG+IAwCsxhVIqn5hKdvZ2oBXxkLPJZjvGibY3UwPfQgXIq39+aCczYePGbpmgMoASJrIEQB75eiUQaUQcegG377H5LN0SnxadntIKchTvb2yqNlsD+EMlENwDPAvI71yEyYc+la6lgtiAY2lhsd3PJQGtvIWKCCiyjSw65IePnGPpazE5tUgYxW/214dhN0BTq1WzJlWsBNc9yT0P/EIvnCYaA5sS2uH2NiS/f0lePHqUYeTbECUJLPY2whUev8+3DpL2JIPBYKtgECnvYBKFCbYuNzUdkk8ALMx9A6TVwayQcmOwXTgWEp5UpQN2Hni1roe4GkBOl/LIj6uQaOEAf03Qlyy8113iK4589u6IlyS2BVg1zA8WynvymvWi8koSB9jiycUZ8KvfNSQeKi4wOcJrf5BPrRCgtXmXfM4CpOyKzDBf/LYm1+hDbDYC+NEbjjkUufKww36Z2p9MAfDYtPKn1xr+/ld/iOPMCTbo/Za4+f2DjTmKCtwHox5UsUbsntGKLL1+FR0AejkM/TkkQO2zsD7mw03WiM2ymnzvTUH2CN3fHieypbj+mSqKjUCk+6b/E4c8mX1iyJ6pUEPYvrGSR3er5hMGHVt8PB+Ephf+Fxb+1Tmb5lcNCKKrE0ANsVH0//VVhKI+ihGt+n/UcbOnxjNG3fFHUZXYgSK/Rr1VXjVm6iNKPB40KOPGAVL0pOJZrMRiYdX4w1MkEoR/AMr2EbNu4PzRAAAAAElFTkSuQmCC">Color range</div></div>
       <figcaption>d12 showing 12 &middot; 48 &times; 48 pixels<br>6 convolution layers &middot; 16 views per inference batch &middot; 883 KiB</figcaption></figure>
       <dl><div class="ml-field"><dt>Image window</dt><dd>A square 1.22 times the candidate’s longest side. The extra margin keeps the outline in view.</dd></div><div class="ml-field"><dt>What comes out</dt><dd>Seven choices, including background, plus a horizontal shift, vertical shift and size for the mark.</dd></div><div class="ml-field"><dt>How it learned</dt><dd>Trained on mixed renders, then adapted with the 240 numbered d6 photos. Each final batch combines 43 synthetic regions with five real cube regions. Training sometimes shifts the window onto the tray to teach rejection.</dd></div><div class="ml-field"><dt>Which errors matter</dt><dd>Classification error plus 0.60 times the clipped position and size errors. Background examples have no target position.</dd></div></dl>
@@ -842,7 +878,7 @@ footer {border-top:1px solid var(--line); padding:21px 0 42px}
 </div>
 <details><summary>How to read the pictures and training runs</summary>
 <p>The pictures show actual normalized inputs, enlarged with no smoothing. Gray is near the local average. Brightness emphasizes edges. Color range measures the difference between the strongest and weakest RGB channel at each pixel. The single-channel readers use the channel with the strongest contrast. Random rotations mean the prints need not appear upright.</p>
-<p>The shared d12 and d4 examples are synthetic crops <code>17381_mat_citrus_d12_000_12</code> and <code>17381_mat_citrus_d4_000_03</code>. The d6 example comes from the separate synthetic cube corpus. These illustrate preprocessing, not prediction scores. The two close readers use the same center here to isolate the rotation change.</p>
+<p>The shared d12 and d4 examples are synthetic crops <code>17381_mat_citrus_d12_000_12</code> and <code>17381_mat_citrus_d4_000_03</code>. The d6 example comes from the separate synthetic cube corpus. These crops show preprocessing. The tray diagram uses measured boxes from one synthetic roll. The two close readers use the same center here to isolate the rotation change.</p>
 <p>Training updates and batch size refer to the last training stage. A batch contains multiple examples for one update. The small bar marks the retained update within that stage. A model initialized from a previous checkpoint has already seen many updates. The 11 mixed reading model files match the selected local ONNX files by hash. The recorded runs show which update was saved. The numbered cube recipe has no original log here.</p>
 </details>
 <h3 class="ml-lead">How does a model learn from a render?</h3>
@@ -850,7 +886,7 @@ footer {border-top:1px solid var(--line); padding:21px 0 42px}
 <p><b>1 &nbsp; Make a question</b>Blender knows which face points up. For a d12 showing 12, the type target is d12. The print target is the string 12. The position target comes from the projected ink.</p>
 <p><b>2 &nbsp; Change the view</b>Python resamples the pixels at different angles and scales. A shifted window can teach a correction, or a rejection if it misses the print. The program transforms the location labels too.</p>
 <p><b>3 &nbsp; Measure the error</b>Small learned filters scan the crop for patterns. Cross-entropy penalizes a confident wrong class more than an uncertain guess. Position errors describe how far and in which direction the window should move.</p>
-<p><b>4 &nbsp; Update and check</b>Adam adjusts the filters using the errors across a batch. The trainer periodically scores checkpoints on development examples when provided. It exports learned filters in ONNX and reference outputs in a matching <code>.check</code> file.</p>
+<p><b>4 &nbsp; Update and check</b>Adam adjusts the filters using the errors across a batch. The trainer periodically scores checkpoints on development examples when provided. The reading models export ONNX weights and reference outputs in a matching <code>.check</code> file. The detector uses <a href="../../dice-reader/evaluation/check_locator.py">a separate check</a> against the training checkpoint.</p>
 </div>
 <details><summary>Which examples reach which model?</summary>
 <p>The main synthetic mix combines original renders, appearance variants, calibration views, crops from trays and Studio batches A, B, C and stone. Camera simulations alter resolution, noise and exposure. They remain paired with their synthetic originals. A larger bank gets more chances to supply a batch, but sampling grows more slowly than the bank size.</p>
@@ -860,11 +896,20 @@ footer {border-top:1px solid var(--line); padding:21px 0 42px}
 <details><summary>Why keep an earlier checkpoint?</summary>
 <p>The arms run scheduled 6,100 updates after loading arms3. At the first check, update 100, it already classified every d4 in its three development banks correctly. Later checks did not improve the combined score for accuracy and alignment. The exported version therefore uses update 100. It still needs checking on physical d4s.</p>
 <p>For new d4 runs, the trainer puts each candidate into a temporary copy of the installed reader. It supplies a box around each development die. The reader locates the print, chooses the size branch and combines its votes. Fewer wrong accepted reads win, then more correct reads. The historical selection above still describes the installed weights.</p>
-<p>Shape and refine combine classification and location errors with different weights. Face and apex balance overall accuracy, performance across types and center error. Oriented gives extra weight to upright views. The two photo-adaptation runs have fixed lengths. The guide’s bars show when a checkpoint was selected and say nothing about its relative accuracy.</p>
+<p>Shape and refine combine classification and location errors with different weights. Face and apex balance overall accuracy, performance across types and center error. Oriented gives extra weight to upright views. The two photo-adaptation runs have fixed lengths. The bars show when the trainer saved each model. Use the evaluation results to compare accuracy.</p>
 </details>
 <div class="links" style="margin-top:15px"><a href="../../dice-reader/learning/dice_network.py">Network and optimizer</a><a href="../../dice-reader/learning/poly_data.py">Pixel transforms</a><a href="../../dice-reader/learning/run_training.py">Training recipes</a><a href="../../dice-reader/learning/studio_weights.json">Installed versions</a><a href="../../dice-reader/learning/train_mixed.py">Mixed trainer</a></div>
 <script>
 (()=>{
+ const toggle=document.getElementById('loc-toggle');
+ document.getElementById('loc-control').hidden=false;
+ toggle.onchange=()=>{
+   document.getElementById('loc-auto').style.display=toggle.checked?'none':'';
+   document.getElementById('loc-ref').style.display=toggle.checked?'':'none';
+   document.getElementById('loc-result').textContent=toggle.checked?
+     '6 of 6 dice found · Correct total 23':'2 of 6 dice found · Total 6 instead of 23';
+ };
+ toggle.onchange();
  const root=document.querySelector('#models'), cards=[...root.querySelectorAll('.ml-grid article')];
  const [a,b]=root.querySelectorAll('.ml-choice select'), pairs=[...root.querySelectorAll('[data-pair]')];
  for(const field of [a,b])for(const card of cards)field.add(new Option(card.dataset.model,card.dataset.model));
@@ -879,7 +924,7 @@ footer {border-top:1px solid var(--line); padding:21px 0 42px}
  }
  for(const btn of pairs)btn.onclick=()=>choose(...btn.dataset.pair.split(' '));
  a.onchange=b.onchange=()=>choose(a.value,b.value);
- choose('shape','token');
+ choose('locator','shape');
  root.querySelector('.ml-shortcuts').hidden=root.querySelector('.ml-choice').hidden=false;
 })();
 </script>
@@ -890,7 +935,7 @@ footer {border-top:1px solid var(--line); padding:21px 0 42px}
 
   <section id="review-process" class="section">
     <h2>Where does a correction go?</h2>
-    <p>Suppose a keycap passes for a d6. Press <kbd>N</kbd> on its box and save. The camera app keeps your correction beside the mistaken prediction. Two separate tools can use this evidence.</p>
+    <p>Suppose a keycap passes for a d6. Press <kbd>N</kbd> on its box and save. The camera app keeps your correction beside the mistaken prediction. Here’s how a saved correction can help with measurement, training and new renders.</p>
     <details open><summary>Measure the mistake</summary>
       <p><a href="../../dice-reader/learning/review_captures.py">review_captures.py</a> scores the first saved decision for each roll by default. It counts the extra box even after you correct the result. If an otherwise empty tray got a total, the report also records that mistake. A successful retry cannot replace the first attempt.</p>
     </details>
@@ -898,6 +943,10 @@ footer {border-top:1px solid var(--line); padding:21px 0 42px}
       <p>Before using any photos for development, reserve test sets and sessions in <code>local-data/splits.json</code>. The <code>refresh</code> action in <a href="../../dice-reader/learning/capture_loop.py">capture_loop.py</a> builds a queue and a private review page. The optional <code>import</code> action copies older captures from the Windows profile.</p>
       <p>Check the whole photo for missed dice. A readable die needs a box around the scoring print. For a d4, include the three inscriptions around the tip. Give the set and each die a consistent ID. Keep unreadable marks unresolved.</p>
       <p>Download the decisions and use <code>approve</code> to validate and record them. The separate <code>export</code> action writes approved examples into a fresh folder under <code>dice-reader/out/cache/</code>. Readable dice go in <code>photos/</code>. The keycap goes in <code>no-die/</code>. The source record in <code>assisted.json</code> lets you trace each crop back to its review.</p>
+    </details>
+    <details><summary>Teach the detector about an entire tray</summary>
+      <p>The installed detector learned from synthetic scenes. To add camera data to a new experiment, finish every box in Capture and assign a set ID. The trainer reads the latest eligible in-app annotation for each roll in the selected training sessions. A separate Review Dice approval cannot replace that annotation.</p>
+      <p>Keep unreadable dice in the scene. The detector needs their location even when the value is unknown. <a href="../guides/train-reader.md#include-real-trays-in-a-separate-experiment">Prepare a camera experiment</a>.</p>
     </details>
     <details><summary>Make more views of a real die</summary>
       <p>Use the approved references for one physical die. Each group’s <code>references.json</code> relates its crops to the original review and records the boxes relative to those crops. For the d4 font match, isolate one visible numeral. Keep the full tip for training labels.</p>
@@ -908,7 +957,7 @@ footer {border-top:1px solid var(--line); padding:21px 0 42px}
   <section id="checks" class="section">
     <h2>What do the tests tell us?</h2>
     <p><a href="../guides/capture-trials.md">Try two readers on the same camera rolls</a> to see which mistakes a change fixes and which it introduces.</p>
-    <p>The published whole-roll tests use synthetic images. The physical study used individual numbered d6 photos with supplied boxes. We still need independent webcam rolls to measure how well Capture counts and reads real mixed dice.</p>
+    <p>The whole-roll accuracy tests use synthetic images. One 4K recording checks timing and stability. The physical study used individual numbered d6 photos with supplied boxes. We still need independent webcam rolls to measure how well Capture counts and reads real mixed dice.</p>
     <details><summary>Capture and Studio answer different questions</summary>
       <p>Capture estimates the count and can start without an empty tray. The published Studio replay supplies the count and an empty reference. A missed object can leave Capture with a plausible partial total. For a complete test, compare every die’s position, type and value, including missing and extra boxes.</p>
       <p><a href="../../dice-reader/checks/capture/CaptureChecks.cs">Capture checks</a> · <a href="../../dice-reader/STATUS.md">Current evidence</a> · <a href="../guides/evaluate-studio.md">Evaluation protocol</a></p>
