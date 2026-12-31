@@ -19,6 +19,7 @@ import render_polyhedra as p
 
 
 POOLS={
+    "train": (("knit","felt","linen","suede"),("aqua","bone","rouge","night","drift")),
     "dev": (("pepper","oak","cream"),("char","garnet","petal","drift")),
     "test": (("wool","walnut","onyx"),("violet","jade","cobalt","lilac")),
 }
@@ -303,7 +304,7 @@ def sample(kind,index,split,inventory,project,rng):
 
 def rolls(subset,split,rig_id):
     if subset=="challenge":
-        count=2 if split=="dev" else 1
+        count={"train":12,"dev":2,"test":1}[split]
         return [(kind,rig_id*count+i) for kind in REASONS for i in range(count)]
     count=12 if subset=="tight" else 4
     if split=="test" and subset=="tight":
@@ -378,7 +379,7 @@ def run(args):
                       rigs=rigs,sides=p.SIDES,frames=len(records),studio=subset!="challenge",
                       assets={a.obj.name:dict(a.report,layout=a.layout) for a in inventory.assets.values()})
             if subset=="challenge":
-                meta.update(categories=REASONS,per_category=6 if args.split=="dev" else 3)
+                meta.update(categories=REASONS,per_category=(len(records)-len(rigs))//len(REASONS))
             (root/"settings.json").write_text(json.dumps(meta,indent=2),encoding="utf8")
         print(f"{subset}: {len(records)-len(rigs)} cases, {len(rigs)} references, "
               f"{time.monotonic()-start:.1f}s",flush=True)
@@ -395,6 +396,8 @@ if __name__=="__main__":
     parser.add_argument("--raw",action="store_true")
     parser.add_argument("--cpu",action="store_true")
     args=parser.parse_args(sys.argv[sys.argv.index("--")+1:])
+    if bpy.data.filepath:
+        parser.error("Use factory startup and an unsaved scene")
     args.group="close"
     args.layout="standard"
     if args.plan:

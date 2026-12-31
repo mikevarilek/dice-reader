@@ -2,11 +2,17 @@
 
 Run [DiceReader.exe](out/capture/DiceReader/DiceReader.exe). Capture automatically opens the first camera Windows lists. If it cannot start, connect a camera or check camera access, then press **C** to retry. You can also press **O** to open a photo or choose **More tools** then **Demos**. Demo labels stay marked as synthetic.
 
+## ML detection
+
+Capture uses a local model to find all six dice shapes. Keep all 13 model files beside the EXE. You can start with dice in view. For a printed mat, clear the tray, click **Set empty tray**, then roll. Retake that photo if the camera, mat or lighting changes. Capture checks whether enough of the scene still matches before using the reference to recover missed dice.
+
+**Check the count even when a total appears.** A small, overlapping or camouflaged die can disappear from the sum. Separate the dice and frame the tray more tightly if needed. Compare [annotated examples](out/evaluations/locator/index.html) and [test results](STATUS.md#ml-detection). See [build instructions](../README.md#build-from-git) and the [training recipe](STATUS.md#reproduce-the-detector-comparison).
+
 ## Read a roll
 
 Point the camera down at a plain, contrasting surface. Roll the dice with room between them. The app counts the dice it finds, waits for a stable reading and watches for movement. Roll again when ready. **Ctrl+R** starts a new roll explicitly in either view. In **More tools**, Capture also watches for changes before an empty reference is available.
 
-You can start with dice in view. On dark mats, Capture looks for dice and printed marks directly. On other surfaces it estimates the mat color. An empty reference is optional and can help separate low-contrast dice. Capture checks a steady, clear tray for small objects and waits for movement before using that view as a background. If the mat itself gets boxes, remove all dice and hands, wait for the image to settle and click **Set empty tray**. You can also choose **More tools** to select a smaller tray area.
+Capture checks a steady, clear tray for small objects and waits for movement before using that view as a background. If the mat itself gets boxes, remove all dice and hands, wait for the image to settle and click **Set empty tray**. You can also choose **More tools** to select a smaller tray area.
 
 **Waiting for a still roll** means Capture is checking movement. **Reading dice** means it is checking up to three photos in the background. Two strong, matching layouts can finish early. Capture keeps the strongest photo supporting the winning layout. It monitors movement without repeatedly classifying a held result. If the dice are stationary and the reader keeps waiting, press **R** or click **Read now**. This checks one fresh frame without saving a photo. Check the result carefully because it has no confirming votes. Movement restarts automatic reading.
 
@@ -40,7 +46,7 @@ Enter all set or tray IDs for this session, separated by commas. For example, `j
 
 The app saves the original photo before review. This checkout writes to `local-data/captures/<session>/<frame>/` at the project root. A copy outside the project uses `%LOCALAPPDATA%\DiceReader\captures\`. Keep the entire folder. The photo is `frame.png`. Capture stores its reading and any separate live decision in `prediction.json`. Your confirmed labels go in `annotation.json`.
 
-The prediction includes the reader version, SHA-256 hashes of the executable and all twelve models, the camera mode and the settings the driver reports at save time. Controls such as focus, exposure, gain and white balance vary by camera. Automatic settings may change between the exposure and the save, especially on a paused frame.
+The prediction includes the reader version, SHA-256 hashes of the executable and all thirteen models, the camera mode and the settings the driver reports at save time. Controls such as focus, exposure, gain and white balance vary by camera. Automatic settings may change between the exposure and the save, especially on a paused frame.
 
 You can also draw a box around a distracting object and press **N**. The app saves those regions in `no_die_boxes`. Saving labels does not retrain the reader. See [an example](out/evaluations/capture/no-die.png).
 

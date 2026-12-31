@@ -1,4 +1,6 @@
-# Render review · 2026-12-30
+# Render review · 2026-12-31
+
+The [detector gallery](../dice-reader/out/evaluations/locator/index.html) compares the same 30 scenes in `locator-check` with and without an aligned empty image. Keep these and `locator-dev` out of training. See [render commands](../blender-dice/README.md#detector-scenes) and [reader results](../dice-reader/STATUS.md#ml-detection).
 
 The [photo-match gallery](photo-round/index.html) includes a six-die tray and a [Blender project](photo-round/matched-dice.blend) based on one d6. See [what was measured](../blender-dice/STATUS.md). Keep these examples in development.
 

@@ -16,9 +16,9 @@ namespace Dice {
             public string empty {get;set;}
         }
 
-        static object Read(PolyReader reader,Frame image,Frame reference) {
+        static object Read(PolyReader reader,Frame image,Frame reference,DieLocator locator) {
             var watch=Stopwatch.StartNew();
-            Roll roll=AutomaticReader.Single(image,reference,reader.PredictCapture);
+            Roll roll=AutomaticReader.Single(image,reference,reader.PredictLocated,locator.Locate);
             watch.Stop();
             return new {
                 latency_ms=watch.Elapsed.TotalMilliseconds, decision=roll.Status, total=roll.Total,
@@ -56,8 +56,11 @@ namespace Dice {
         }
 
         public static void Run(string[] args) {
-            if(args.Length!=5)throw new ArgumentException("--replay INSTALLED CANDIDATE INPUT.jsonl OUTPUT.jsonl");
+            if(args.Length!=5)throw new ArgumentException(
+                "--replay INSTALLED CANDIDATE INPUT.jsonl OUTPUT.jsonl");
             var codec=new JavaScriptSerializer();
+            using(var installed=DieLocator.Bundled(args[1]))
+            using(var candidate=new DieLocator(Path.Combine(args[2],"locator.onnx")))
             using(var a=new PolyReader(args[1]))
             using(var b=new PolyReader(args[2]))
             using(var output=new StreamWriter(new FileStream(args[4],FileMode.CreateNew,FileAccess.Write),new UTF8Encoding(false))) {
@@ -69,8 +72,8 @@ namespace Dice {
                         throw new InvalidDataException("Reference and frame sizes differ");
                     // Alternate processing order to distribute first-use costs.
                     bool first=trial.index%2==0;
-                    var one=Read(first?a:b,image,reference);
-                    var two=Read(first?b:a,image,reference);
+                    var one=Read(first?a:b,image,reference,first?installed:candidate);
+                    var two=Read(first?b:a,image,reference,first?candidate:installed);
                     output.WriteLine(codec.Serialize(new {
                         trial.index, installed=first?one:two, candidate=first?two:one
                     }));

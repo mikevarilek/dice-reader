@@ -1,5 +1,9 @@
 # Photo matching results
 
+## Detector scenes · 2026-12-31
+
+The [new renderer](README.md#detector-scenes) produced 240 training frames, 18 development frames and 30 follow-up frames on six procedural backgrounds. Blender 5.0 used Cycles with OptiX on an RTX 3080 Ti. The detector training loader checks that visible scoring paint stays within its die box. Map and mousepad patterns still hid some dice in [reader testing](../dice-reader/STATUS.md#ml-detection). Reserve new designs for future tests.
+
 ## Controlled print check
 
 On Windows with the Ryzen 7 5800, `python blender-dice/validation/audit_pixels.py render-review/amber-faces render-review/amber-faces/audit --rays --proof` matched all six scoring prints on the existing development proof. The minimum paint mask overlap was 0.9995. Fixed-angle checks now require correct print, upright contrast and full scoring ink. Ordinary batches report uncertainty separately, including partial d4 inscriptions. In a disposable copy, substituting a blank white image for the first crop still gave six nominal token matches. The contrast check flagged that image and stopped the proof. These are checks on a familiar synthetic proof and cannot establish camera accuracy or artistic fidelity.

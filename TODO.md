@@ -13,27 +13,20 @@ See the [Capture guide](dice-reader/README.md) for controls.
 
 - [ ] [Compare a basic 1080p webcam at 15 fps with the 4K camera](docs/guides/capture-trials.md#compare-two-physical-webcams) on the same physical rolls across all six types. Check the 100-pixel warning against missed dice, wrong values and exact rolls. Count each paired roll once.
 
-# Dice detection on textured backgrounds
+# ML dice detection
 
-- [ ] Start with the flecked mat. Trace why [AutomaticReader](dice-reader/capture/AutomaticReader.cs) rejects all 28 single-die scenes before classification. Improve detection so a busy background alone cannot rule out a visible die. Keep an empty reference optional and support automatic counting.
-- [ ] Replay the same scenes with and without a matching empty reference. Track missed and extra boxes separately from type and value errors. Check false totals on empty trays and objects such as keycaps, coins and tiles.
-- [ ] Recheck plain mats and the 4K roll video for accuracy, time to decision and stable results while dice are still.
+[Reader and build instructions](dice-reader/README.md#ml-detection) · [Results and commands](dice-reader/STATUS.md#ml-detection) · [Blender scenes](blender-dice/README.md#detector-scenes)
 
-Baseline from the [synthetic development replay](dice-reader/STATUS.md#automatic-count-on-development-renders). Each row uses the same 28 single-die scenes for both runs. [View the local examples](render-review/surface-tour/index.html).
+- [x] Measure automatic and supplied boxes, trace flecked surfaces, and keep per-frame predictions, model hashes, false totals and timings.
+- [x] Train a CPU detector on full synthetic trays for all six types. Validate paint masks, separate training and evaluation, and compare Python with Windows ML.
+- [x] Add procedural maps, printed mousepads, worn tables, decorative trays, patterned cloth and desk clutter. Test an optional reference, close pairs, small dice and the packaged reader.
+- [x] Pass the original development targets without a reference. All three mats reached 27/28, false totals fell from 5 to 4 in 87 controls, and Studio reached 117/128 automatically and 122/128 with a reference, with no wrong Studio totals.
+- [x] Replay the annotated 4K recording. Keep four decisions under a second with no clipped totals, repeated reads or drifting photos.
+- [x] Make ML detection standard in Capture, training trials and replay. Require the pinned model in each build.
 
-| Surface | Correct without reference | Correct with reference |
-|---|---:|---:|
-| Flecked mat | 0/28 | 28/28 |
-| Woven fabric | 27/28 | 28/28 |
-| Embossed leather | 9/28 | 26/28 |
+## Detection improvements
 
-## Expand training and test backgrounds
-
-Add Blender scenes and collect real examples for each surface. Include empty scenes, single dice and mixed rolls across all six types. Reserve distinct designs and physical capture sessions for evaluation before generating variants.
-
-- [ ] Illustrated gaming playmats
-- [ ] Printed mousepads
-- [ ] Scratched and worn tabletops
-- [ ] Dice trays with decorative borders and logos
-- [ ] Patterned tablecloths
-- [ ] Cluttered desks with everyday objects near the dice
+- [ ] Prevent partial totals. Inspect the three missed-dice failures on the map and mousepad, the four unsafe totals on 24 deliberately incomplete rolls and the two misses in the six-case 100-pixel 4K check. Test stacks, clipping, hands and neighbors of different sizes.
+- [ ] Reduce false totals on keycaps, coins and tiles. Test contaminated and shifted references, printing, exposure changes and focus drift. A reference increased false totals to 6/87 in development.
+- [ ] Collect physical sessions on all six surface families above. Reserve different artwork, dice sets and sessions before training. Review all visible boxes including unreadable dice, empty frames and lookalikes. Compare synthetic-only and mixed training on the same untouched test rolls.
+- [ ] Freeze a new candidate before collecting fresh test results. Compare recall, extras, exact rolls, wrong totals, refusals, startup and sustained CPU latency on both physical cameras. Verify the extracted app offline on a clean Windows system before distribution.

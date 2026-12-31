@@ -2,7 +2,7 @@
 
 Start with [Capture](../dice-reader/README.md) to read or label dice. Use the [checkout guide](../DEVELOPMENT.md) to build the app. Reports link to images and logs that require [local files](../README.md#what-git-leaves-out).
 
-[Explore the interactive system map](architecture/index.html) to inspect the Blender labels, compare all twelve models and try the vote on a live roll.
+[Explore the interactive system map](architecture/index.html) to inspect the Blender labels, explore the detector and compare the twelve reading models and try the vote on a live roll.
 
 ## Guides
 

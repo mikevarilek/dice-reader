@@ -14,6 +14,8 @@ namespace Dice {
             try {
                 if(args.Length==4 && args[0]=="--d4-dev")ReplayCapture.ScoreTips(args[1],args[2],args[3]);
                 else if(args.Length>0 && args[0]=="--video-replay")VideoReplay.Run(args);
+                else if(args.Length>0 && args[0]=="--locator")LocatorReplay.Run(args);
+                else if(args.Length>0 && args[0]=="--locator-parity")LocatorReplay.Parity(args);
                 else if(args.Length>0 && args[0]=="--replay")ReplayCapture.Run(args);
                 else if(args.Length>1 && args[0]=="--check-models")Check.TrialParity(args.Skip(1).ToArray());
                 else Check.CaptureSuite(args.Length>1?args[1]:"out/capture/DiceReader");
@@ -56,12 +58,14 @@ namespace Dice {
                     "checkout snapshots follow the executable");
                 Expect(ReaderForm.CheckoutCaptures(Path.GetPathRoot(Path.GetFullPath(root)))==null,
                     "portable copy uses Windows storage");
+                SmallLocatorChecks(root);
+                using var detector=DieLocator.Bundled(root);
                 var foreground=Frame.Load(root+"sample/mixed.png");
                 var clear=Frame.Load(root+"sample/mixed-empty.png");
-                var found=AutomaticReader.Locate(foreground,null,out var issue);
+                var found=detector.Locate(foreground,null,out var issue);
                 Console.WriteLine("Cold start: "+found.Length+" "+issue+" "+string.Join(" ",found));
-                Console.WriteLine("Clear: "+AutomaticReader.Locate(clear,null,out issue).Length+" "+issue);
-                var reader=new AutomaticReader();
+                Console.WriteLine("Clear: "+detector.Locate(clear,null,out issue).Length+" "+issue);
+                var reader=new AutomaticReader(detector.Locate);
                 int calls=0;
                 long now=0;
                 Read ReadDie(Frame frame,Rectangle box) {
@@ -295,6 +299,13 @@ namespace Dice {
                     // The predictor reads a single mark inside the generated die.
                     var plain=new Frame(1280,720,new byte[1280*720*4]);
                     var three=Patch(plain,400,300,160,200);
+                    // A uniform gray square can be a negative for the learned
+                    // locator. Use a rendered body and control only its center
+                    // pixel for the snapshot pairing test.
+                    var body=foreground.Sample(found[0],160,160);
+                    for(int row=0;row<160;row++)
+                        Array.Copy(body.Data,row*640,three.Data,((300+row)*three.W+400)*4,640);
+                    three=Patch(three,480,380,6,200);
                     var five=Patch(three,480,380,6,30);
                     int passes=0;
                     Read Printed(Frame image,Rectangle box) {
@@ -344,7 +355,8 @@ namespace Dice {
                         File.ReadAllText(Path.Combine(fresh.Folder,"prediction.json")));
                     var live=(System.Collections.Generic.Dictionary<string,object>)snapshot["live_decision"];
                     var hashes=(System.Collections.Generic.Dictionary<string,object>)snapshot["model_sha256"];
-                    Expect(hashes.Count==12 && hashes.ContainsKey("marks.onnx") && hashes.Values.All(v=>((string)v).Length==64)
+                    Expect(hashes.Count==13 && hashes.ContainsKey("locator.onnx")
+                        && hashes.ContainsKey("marks.onnx") && hashes.Values.All(v=>((string)v).Length==64)
                         && ((string)snapshot["reader_sha256"]).Length==64 && snapshot["reader_version"]!=null &&
                         snapshot["camera_settings"]==null && snapshot["camera_fps"]==null,"reader provenance without camera");
                     Expect(priorId==form.CaptureRollId && passes==lockedCalls+1 && fresh.Score=="5" &&

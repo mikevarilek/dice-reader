@@ -56,25 +56,27 @@ def record(path,output):
         f.write("\n".join(lines)+"\n")
 
 
-def pack(path,app=APP):
-    missing=[name for name in ASSETS if not (app/name).is_file()]
+def pack(path,app=APP,*,capture=False):
+    assets=ASSETS+(("locator.onnx",) if capture else ())
+    missing=[name for name in assets if not (app/name).is_file()]
     if missing:
         raise ValueError(f"Build first. Missing {missing}")
     # The output directory can also contain tests, local photos and profiles.
     # Include only known shipping files even when a build folder has been reused.
     path.parent.mkdir(parents=True,exist_ok=True)
     with ZipFile(path,"x",compression=ZIP_DEFLATED) as z:
-        for name in ASSETS:
+        for name in assets:
             z.write(app/name,"DiceReader/"+name)
 
 
 def check(path,app=APP,*,capture=False):
+    assets=ASSETS+(("locator.onnx",) if capture else ())
     with TemporaryDirectory(dir=OUT,prefix="verify with spaces ") as work:
         tmp=Path(work)
         with ZipFile(path) as z:
-            expected=["DiceReader/"+name for name in ASSETS]
+            expected=["DiceReader/"+name for name in assets]
             require(sorted(z.namelist())==sorted(expected),"Unexpected package contents")
-            for file,name in zip(expected,ASSETS):
+            for file,name in zip(expected,assets):
                 require(z.read(file)==(app/name).read_bytes(),f"Stale packaged file: {name}")
             z.extractall(tmp)
         folder=tmp/"DiceReader"
@@ -122,6 +124,18 @@ def check(path,app=APP,*,capture=False):
             require(json.loads(blank.read_bytes())==dict(total=None,dice=[]),"Empty tray produced dice")
         # Damage only the disposable copy. Partial extractions should fail
         # rather than switch to weaker models without telling the user.
+        if capture:
+            original_locator=(folder/"locator.onnx").read_bytes()
+            (folder/"locator.onnx").write_bytes(original_locator+b"changed")
+            run(1,"--auto-read",roll,tmp/"changed.json")
+            require(not (tmp/"changed.json").exists(),"Modified locator accepted")
+            (folder/"locator.onnx").unlink()
+            run(1,"--preview",tmp/"no-locator.png")
+            detail=(tmp/"no-locator.png.log").read_text(encoding="utf-8-sig")
+            require("locator.onnx" in detail and "incomplete" in detail,"Missing detector diagnosis")
+            run(1,"--auto-read",roll,tmp/"no-locator.json")
+            require(not (tmp/"no-locator.json").exists(),"Missing detector produced a result")
+            (folder/"locator.onnx").write_bytes(original_locator)
         (folder/"arms.onnx").unlink()
         run(1,"--preview",tmp/"missing.png")
         detail=(tmp/"missing.png.log").read_text(encoding="utf-8-sig")

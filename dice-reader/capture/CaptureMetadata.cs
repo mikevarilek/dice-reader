@@ -14,13 +14,13 @@ namespace Dice {
         static readonly Assembly app=typeof(ReaderForm).Assembly;
         static readonly string readerHash=HashFile(app.Location);
 
-        static string HashFile(string path) {
+        internal static string HashFile(string path) {
             using(var hash=SHA256.Create())
             using(var stream=File.OpenRead(path))
                 return BitConverter.ToString(hash.ComputeHash(stream)).Replace("-","").ToLowerInvariant();
         }
         static Dictionary<string,string> ModelHashes(string folder) =>
-            PolyReader.RequiredFiles.Concat(new[]{"marks.onnx"})
+            PolyReader.RequiredFiles.Concat(new[]{"marks.onnx","locator.onnx"})
                 .ToDictionary(name=>name,name=>HashFile(Path.Combine(folder,name)));
 
         internal static Dictionary<string,object> CameraSettings(ICameraSettings device) {

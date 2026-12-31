@@ -2,6 +2,8 @@
 
 Choose the output you need. Run the commands from the repository root. Use Blender 5.0 and installed Windows fonts for rendering. Use Python 3.12 with the [analysis dependencies](../requirements.txt) for checks and galleries.
 
+For full trays on patterned backgrounds, see [detector scenes](#detector-scenes).
+
 | I want to… | Start here |
 |---|---|
 | Render a particular roll | [Choose dice, values, camera and output](CUSTOM_ROLLS.md) |
@@ -29,3 +31,26 @@ Check the planned dice and values before rendering. The default flannel tray use
 Keep training scenes under `render-review/datasets/` and proofs under `render-review/`. Use a new folder for each run. Wait for `settings.json` before opening a gallery or packing images.
 
 [Current validation](STATUS.md) · [Earlier rendering procedures](../docs/guides/baseline-renderer.md)
+
+## Detector scenes
+
+[Render locator scenes](renderer/render_locator_scenes.py) creates an empty view and labeled trays for each of six backgrounds. The seeds vary the map, mousepad, scratches, tray decoration, cloth and desk. The splits use different finishes on the dice. All splits share artwork templates, so use a new design or a physical session to measure transfer.
+
+These PowerShell commands record the batches for the [detector comparison](../dice-reader/STATUS.md#ml-detection). Use a clean output tree. The original development batch predates the extra variation in printed artwork. Keep it for paired comparisons.
+
+```powershell
+$blender = 'C:/Program Files/Blender Foundation/Blender 5.0/blender.exe'
+$render = 'blender-dice/renderer/render_locator_scenes.py'
+foreach ($i in 1..4) {
+    & $blender --background --factory-startup --python-exit-code 1 --python $render -- --out "render-review/datasets/locator-train-$i" --split train --seed (853210 + $i) --samples 8 --trays 9
+    if ($LASTEXITCODE) { throw "Render failed for batch $i" }
+}
+& $blender --background --factory-startup --python-exit-code 1 --python $render -- --out render-review/locator-dev --split dev --seed 700361 --samples 8
+& $blender --background --factory-startup --python-exit-code 1 --python $render -- --out render-review/locator-check --split test --seed 190438 --samples 12 --trays 4
+```
+
+Only the optional obstruction experiment used the extra close-dice batch below.
+
+```powershell
+& $blender --background --factory-startup --python-exit-code 1 --python blender-dice/renderer/render_close_dice.py -- --out render-review/datasets/locator-near --split train --samples 8 --seed 745681
+```

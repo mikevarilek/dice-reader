@@ -8,11 +8,13 @@ using DeviceInformation=Windows.Devices.Enumeration.DeviceInformation;
 namespace Dice {
     sealed partial class ReaderForm {
         readonly Timer captureTimer = new Timer { Interval=100 };
-        readonly AutomaticReader automatic = new AutomaticReader();
+        AutomaticReader automatic;
         // WinML bindings and scratch buffers are mutable. Keep the live worker
         // independent from manual reads, the label editor and advanced tools.
         Lazy<PolyReader> liveModel;
-        Read PredictLive(Frame image, Rectangle box) => liveModel.Value.PredictCapture(image,box);
+        DieLocator liveDetector, photoDetector;
+        Read PredictLive(Frame image, Rectangle box) => liveModel.Value.PredictLocated(image,box);
+        Read PredictPhoto(Frame image, Rectangle box) => mixed.PredictLocated(image,box);
         StillCapture waiting;
         bool waitForDecision;
         LabelSession lastLabels;
@@ -61,7 +63,7 @@ namespace Dice {
             }
             if(lastLabels!=null && lastLabels.SameRoll(rollId))
                 throw new InvalidOperationException("This roll has corrections. Press Space to review or Ctrl+R for a new roll.");
-            automatic.ReadNow(current,CaptureTime,mixed.PredictCapture);
+            automatic.ReadNow(current,CaptureTime,PredictPhoto,photoDetector.Locate);
             DisplayAutomatic(automatic.Decision);
         }
         Roll human, original;
@@ -90,7 +92,7 @@ namespace Dice {
             sessionInfo=TextAt(simple,"Choose a group before saving.",16,94,274,28,14,Teal,true);
             ActionAt(simple,"Set empty tray",16,132,132,()=>ReadCurrent(true));
             ActionAt(simple,"Read now    R",156,132,134,()=>ReadCurrent(false));
-            TextAt(simple,"Start with dice in view. An empty reference is optional. Read now checks one frame immediately.",16,169,274,76,15,Gray);
+            TextAt(simple,"Start with dice in view. On printed mats, set an empty tray first. Check the count on each roll.",16,169,274,76,15,Gray);
             TextAt(simple,"Label a photo",16,245,274,30,18,Color.White,true);
             TextAt(simple,"Space labels the held reading. Shift+Space takes a fresh photo. Check each die with Tab, numbers and Enter.",16,275,274,84,15,Gray);
             ActionAt(simple,"Open photo",16,365,132,OpenCapturePhoto);
@@ -155,8 +157,13 @@ namespace Dice {
             FormClosed+=(s,e)=>{
                 captureTimer.Dispose();
                 automatic.Stop();
+                liveDetector.Dispose();
+                photoDetector?.Dispose();
                 if(liveModel.IsValueCreated)liveModel.Value.Dispose();
             };
+            liveDetector=DieLocator.Bundled(Root);
+            automatic=new AutomaticReader(liveDetector.Locate);
+            photoDetector=DieLocator.Bundled(Root);
             Toggle(true);
             if(preview) {
                 // Explicit command-line previews must never photograph the user.
@@ -202,7 +209,7 @@ namespace Dice {
                 cropped=false;
                 source="PHOTO    /    "+source.Substring(source.IndexOf('/')+1).Trim();
                 origin.Text=source;
-                DisplayAutomatic(AutomaticReader.Single(current,null,mixed.PredictCapture));
+                DisplayAutomatic(AutomaticReader.Single(current,null,PredictPhoto,photoDetector.Locate));
                 ShowReviewed();
             }
         }
@@ -257,7 +264,7 @@ namespace Dice {
                 result.Problem=="No dice detected")?Teal:Amber;
             detail.Text=string.Join("     ",result.Dice.Select(d=>d.Accepted?"d"+d.Sides+"   "+d.Guess:"?"));
             caption.Text=result.Dice.Count==0?"Space to label this photo":
-                result.Dice.Count+" found    /    Check values    /    Space to label this photo";
+                result.Dice.Count+" found    /    Check count and values    /    Space to label";
             if(automatic.SingleFrame && ReferenceEquals(result,automatic.Decision)) {
                 if(result.Dice.Count==0 && result.Problem=="")status.Text="No dice found";
                 caption.Text="Single frame    /    Check the count and values before use";
@@ -362,7 +369,7 @@ namespace Dice {
         }
 
         internal void ReceiveFrame(Frame raw, long now, Func<Frame,Rectangle,Read> predict=null, bool asynchronous=false) {
-            if(predict==null)predict=mixed.PredictCapture;
+            if(predict==null)predict=PredictPhoto;
             if(waiting!=null && waiting.Expired(now)) {
                 EndWait("No steady image. Nothing saved. Press Space to try again.");
                 return;
@@ -405,7 +412,7 @@ namespace Dice {
                 // leaving the live vote intact while the editor is open.
                 RestoreMachine();
                 shown=null;
-                DisplayAutomatic(AutomaticReader.Single(frame,empty,predict));
+                DisplayAutomatic(AutomaticReader.Single(frame,empty,predict,photoDetector.Locate));
             } else {
                 burst.Reset();
                 ClearResult("Snapshot ready");

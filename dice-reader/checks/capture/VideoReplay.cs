@@ -32,16 +32,17 @@ namespace Dice {
         }
 
         internal static void Run(string[] args) {
-            if(args.Length!=5 || (args[4]!="auto" && args[4]!="reference"))
-                throw new ArgumentException("--video-replay MODELS INPUT OUTPUT auto|reference");
+            if((args.Length!=5 && args.Length!=6) || (args[4]!="auto" && args[4]!="reference"))
+                throw new ArgumentException("--video-replay MODELS INPUT OUTPUT auto|reference [LOCATOR]");
             var codec=new JavaScriptSerializer();
-            var reader=new AutomaticReader();
             var calls=new ConcurrentQueue<object>();
             var timestamps=new System.Runtime.CompilerServices.ConditionalWeakTable<Frame,Stamp>();
             var clock=new Stopwatch();
+            using(var detector=args.Length==6?new DieLocator(args[5]):DieLocator.Bundled(args[1]))
             using(var model=new LazyModel(args[1]))
             using(var input=new BinaryReader(File.OpenRead(args[2])))
             using(var output=new StreamWriter(new FileStream(args[3],FileMode.CreateNew,FileAccess.Write))) {
+                var reader=new AutomaticReader(detector.Locate);
                 int first=-1,index=0;
                 string prior="";
                 try {
@@ -67,7 +68,7 @@ namespace Dice {
                         Read Predict(Frame frame,Rectangle box) {
                             var net=model.Value;
                             var t=clock.Elapsed.TotalMilliseconds;
-                            var read=net.PredictCapture(frame,box);
+                            var read=net.PredictLocated(frame,box);
                             calls.Enqueue(new {at=ms,ms=clock.Elapsed.TotalMilliseconds-t,
                                 read.Accepted,read.Sides,read.Guess,read.Score,read.Reason});
                             return read;

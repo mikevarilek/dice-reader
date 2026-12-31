@@ -13,6 +13,16 @@ from verify_release import ASSETS, OUT, PROJECT, check, pack
 
 APP = OUT / "capture" / "DiceReader"
 REPORT = OUT / "evaluations" / "capture"
+LOCATOR_HASH = "466ab14fc14635038dc3002dfeda51a176395963e13c47ebd7af26f97dfa8037"
+
+
+def load_locator(path):
+    if not path.is_file():
+        raise FileNotFoundError(f"Missing {path}. Put locator.onnx beside the Studio ZIP or pass --locator PATH.")
+    data = path.read_bytes()
+    if sha256(data).hexdigest() != LOCATOR_HASH:
+        raise ValueError(f"Unexpected detector in {path}. Expected SHA-256 {LOCATOR_HASH}")
+    return data
 
 
 def latest(pattern):
@@ -38,8 +48,8 @@ def compile_app(target, tests=False):
     target.parent.mkdir(parents=True, exist_ok=True)
     # Adapt build-only copies. Fail loudly if a frozen integration point changes.
     with TemporaryDirectory(dir=target.parent) as work:
-        def adapt(name, hooks):
-            source = PROJECT / "desktop" / name
+        def adapt(name, hooks, folder="desktop"):
+            source = PROJECT / folder / name
             code = source.read_text(encoding="utf-8-sig")
             for old, new in hooks.items():
                 if code.count(old) != 1:
@@ -49,6 +59,7 @@ def compile_app(target, tests=False):
             adapted.write_text(code, encoding="utf-8-sig")
             sources[sources.index(source)] = adapted
 
+        adapt("DieLocator.cs", {'ExpectedHash=""': f'ExpectedHash="{LOCATOR_HASH}"'}, "capture")
         adapt("ReaderForm.cs", {
             "readonly string session=Guid.": "string session=Guid.",
             "net=new Network(modelPath);": "modelHashes=ModelHashes(Root);net=new Network(modelPath);",
@@ -61,6 +72,8 @@ def compile_app(target, tests=False):
                 "reader_version=app.GetName().Version.ToString(),reader_sha256=readerHash,model_sha256=modelHashes,",
             'Demo(mixed!=null && File.Exists(Path.Combine(Root,"sample","mixed.png")));': "",
             'Path.Combine(Local,"captures",session,id)': "Path.Combine(CaptureRoot,session,id)",
+            "var required=PolyReader.RequiredFiles;":
+                'var required=PolyReader.RequiredFiles.Concat(new[]{"locator.onnx"}).ToArray();',
             "if(missing.Length>0 && missing.Length<required.Length)": "if(missing.Length>0)",
             "if(settings.Changed) {": "if(settings.Changed) { ResetCaptureRoll();",
             "confirmed_frame=confirmed!=null,": "confirmed_frame=confirmed!=null,live_decision=LiveDecision(),",
@@ -69,6 +82,8 @@ def compile_app(target, tests=False):
             'File.WriteAllText(Path.Combine(path,"prediction.json"),': 'PublishPrediction(Path.Combine(path,"prediction.json"),',
         })
         adapt("Network.cs", {
+            'string outputName="logits")': 'string outputName="logits",int width=0)',
+            "count,channels,side,side": "count,channels,side,width==0?side:width",
             "new LearningModelSession(model, new LearningModelDevice(LearningModelDeviceKind.Cpu))":
                 "CpuSession.Create(model)",
         })
@@ -103,16 +118,18 @@ def compile_app(target, tests=False):
                         f"/out:{target}", *(f"/r:{r}" for r in references), *sorted(sources)], check=True)
 
 
-def build(archive, package):
+def build(archive, package, locator=None):
+    detector = load_locator(locator if locator is not None else archive.with_name("locator.onnx"))
+    destination, report = APP, REPORT
     catalog = {p: h for h, p in (line.split("  ", 1) for line in
                (PROJECT / "checks/release.sha256").read_text().splitlines())}
     if sha256(archive.read_bytes()).hexdigest() != catalog["out/DiceReader-Studio-win-x64.zip"]:
         raise ValueError("Expected the published Studio ZIP.")
     if package and package.exists():
         raise FileExistsError("Choose a new ZIP name.")
-    APP.parent.mkdir(parents=True,exist_ok=True)
-    REPORT.mkdir(parents=True,exist_ok=True)
-    with TemporaryDirectory(dir=APP.parent,prefix="build-") as stage:
+    destination.parent.mkdir(parents=True,exist_ok=True)
+    report.mkdir(parents=True,exist_ok=True)
+    with TemporaryDirectory(dir=destination.parent,prefix="build-") as stage:
         work=Path(stage)
         app=work/"DiceReader"
         with ZipFile(archive) as studio:
@@ -125,20 +142,22 @@ def build(archive, package):
                 if name=="QUICKSTART.txt":
                     data=(PROJECT/"capture"/name).read_bytes()
                 path.write_bytes(data)
+        (app/"locator.onnx").write_bytes(detector)
+        print("Capture detector", LOCATOR_HASH)
         compile_app(app/"DiceReader.exe")
         runner=work/"CaptureChecks.exe"
         compile_app(runner,tests=True)
         subprocess.run([runner,"capture",app],cwd=PROJECT,check=True)
         # Exercise the extracted distribution even for a normal EXE build.
         bundle=work/"Capture.zip"
-        pack(bundle,app)
+        pack(bundle,app,capture=True)
         check(bundle,app,capture=True)
         if package:
             package.parent.mkdir(parents=True,exist_ok=True)
             with bundle.open("rb") as src, package.open("xb") as dest:
                 shutil.copyfileobj(src,dest)
-        publish([(app,APP),(runner,REPORT/runner.name)])
-    print(APP/"DiceReader.exe")
+        publish([(app,destination),(runner,report/runner.name)])
+    print(destination/"DiceReader.exe")
 
 
 def publish(pairs):
@@ -189,5 +208,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--studio", type=Path, default=OUT / "releases/DiceReader-Studio-win-x64.zip")
     parser.add_argument("--pack", type=Path, help="Create and check a new ZIP here")
+    parser.add_argument("--locator", type=Path, help="Path to the pinned Capture detector (default beside the Studio ZIP)")
     args = parser.parse_args()
-    build(args.studio, args.pack)
+    build(args.studio, args.pack, args.locator)

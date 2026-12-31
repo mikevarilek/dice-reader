@@ -33,6 +33,17 @@ class CompareCapture(unittest.TestCase):
         self.training = dict(schema=2, session="train", set="train", id="training", image_sha256="4"*64)
         self.configure()
 
+    def test_comparison_requires_the_detector_and_records_its_hash(self):
+        for name in replay.MODELS:
+            (self.root/name).write_bytes(b"model")
+        with self.assertRaises(FileNotFoundError):
+            replay.model_hashes(self.root)
+        path = self.root/"locator.onnx"
+        path.write_bytes(b"detector")
+        hashes = replay.model_hashes(self.root)
+        self.assertEqual(hashes[path.name], replay.digest(path))
+        self.assertEqual(len(hashes), len(replay.MODELS)+1)
+
     def configure(self):
         save_json(self.root/"splits.json",self.rules)
         save_json(self.manifest,[self.training])

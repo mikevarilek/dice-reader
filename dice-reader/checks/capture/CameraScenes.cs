@@ -20,7 +20,7 @@ namespace Dice {
             // Every exposure has different block noise, including the first
             // image. A vote still needs multiple stable exposures.
             var rng=new Random(12);
-            var reader=new AutomaticReader();
+            var reader=new AutomaticReader(DieLocator.Contours);
             var still=new StillCapture(0);
             int calls=0;
             long time=800;
@@ -74,7 +74,7 @@ namespace Dice {
                    "smallest die triggers advice without withholding the total");
             Expect(CameraSupport.Advice(new Size(1280,720),30,layout).Contains("99 px") &&
                    CameraSupport.Advice(new Size(1280,720),30,layout).Contains("Unsupported"),"combine warnings");
-            var reader=new AutomaticReader();
+            var reader=new AutomaticReader(DieLocator.Contours);
             int calls=0;
             long time=0;
             Read Predict(Frame frame,Rectangle box) {
@@ -89,7 +89,7 @@ namespace Dice {
             var pair=Patch(die,3011,1098,60,180);
             var tiny=Patch(clear,2800,600,48,180);
             var timer=Stopwatch.StartNew();
-            var detected=AutomaticReader.Locate(tiny,clear,out var issue);
+            var detected=DieLocator.Contours(tiny,clear,out var issue);
             timer.Stop();
             Console.WriteLine($"4K detection with reference: {timer.ElapsedMilliseconds} ms, 48 px candidates: {detected.Length}");
             Feed(clear);
@@ -178,7 +178,7 @@ namespace Dice {
 
             id=reader.RollId;
             int start=calls;
-            reader.ReadNow(die,time,Predict);
+            reader.ReadNow(die,time,Predict,DieLocator.Contours);
             Expect(reader.SingleFrame && reader.Decision?.Total==2 && id==reader.RollId &&
                    reader.Fresh(time) && !reader.Fresh(time+901),"explicit read uses the current roll and checks age");
             Feed(die,8);
@@ -186,7 +186,7 @@ namespace Dice {
             Feed(pair);
             Expect(reader.RollId!=id && !reader.SingleFrame && reader.Decision?.Total==4,
                    "movement releases explicit read and restarts automatic voting");
-            reader.ReadNow(clear,time,Predict);
+            reader.ReadNow(clear,time,Predict,DieLocator.Contours);
             Feed(die);
             Expect(reader.Background==null && reader.Decision?.Total==2,
                    "explicit single read cannot silently calibrate a tray");

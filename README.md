@@ -2,6 +2,8 @@
 
 Read numbered d4, d6, d8, d10, d12 and d20 dice with an overhead webcam on Windows x64. The app runs on the CPU. Photos, labels and model predictions stay on your PC.
 
+Capture uses [local ML detection](dice-reader/README.md#ml-detection) to find dice. For printed surfaces, clear the mat and click **Set empty tray** before rolling. Check the count before trusting a total.
+
 Use **1080p at 15 fps or higher**. We recommend 1440p and prefer 4K. Aim straight down, focus on the print and frame the tray so each die spans at least 100 pixels. These are [provisional camera targets](dice-reader/README.md#webcam-controls).
 
 ## Try Capture
@@ -26,7 +28,7 @@ Check each result. The only physical study used individual numbered d6 photos wi
 
 ## Build from Git
 
-Git contains source, checksums, reviewed label tables and small test fixtures. **You need the original Studio ZIP to build Capture with the published models.** Obtain it from the project maintainer or a local backup. Put it at `dice-reader/out/releases/DiceReader-Studio-win-x64.zip`. The build verifies its hash before using it. Without that ZIP you can still run the source tests and render new dice.
+Git contains source, checksums, reviewed label tables and small test fixtures. **Capture needs two local build inputs.** Put `DiceReader-Studio-win-x64.zip` and the [selected detector](dice-reader/STATUS.md#reproduce-the-detector-comparison) `locator.onnx` in `dice-reader/out/releases/`. Obtain both from the project maintainer or a local backup. The build verifies both hashes. You can run the source tests and render new dice without these files.
 
 Install Python 3.12, Visual Studio 2022 C# build tools, a Windows 10 or 11 SDK and .NET Framework 4.x reference assemblies. Run from the repository root in PowerShell.
 
@@ -50,7 +52,7 @@ Back up original photos, annotations, projects and releases separately. **Avoid 
 
 | Local files | How to get them |
 |---|---|
-| Windows ZIPs, executables, 12 ONNX models, five samples and Roll Lab assets | Build Capture above or [restore Studio's 23 inputs](DEVELOPMENT.md#build-the-windows-app). Restore the original comparison ZIPs and Tabletop Trials from backup for exact replays. |
+| Windows ZIPs, executables, 13 Capture models, five samples and Roll Lab assets | Build Capture above or [restore Studio's 23 inputs](DEVELOPMENT.md#build-the-windows-app). Restore the original comparison ZIPs and Tabletop Trials from backup for exact replays. |
 | `local-data/` | The checkout saves camera snapshots, review decisions and per-die references here. Git ignores the folder. Back up the entire folder. |
 | `%LOCALAPPDATA%\DiceReader\` | Camera settings, calibration and captures from Studio, earlier builds or portable copies. Use the [import command](docs/guides/review-loop.md) to copy captures into the checkout. |
 | `dice-image-set/real-images/` | Restore the original files with the names in [the inventory](dice-reader/checks/d6_boxes.csv). The CSV cannot recover pixels. Use [photo tools](dice-image-set/README.md) for a new study. |

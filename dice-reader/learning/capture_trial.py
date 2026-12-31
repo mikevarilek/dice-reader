@@ -62,6 +62,7 @@ def run(root, destination, name, steps=100, focus=True, seed_offset=0, skip_corr
                   training_manifest_sha256=replay.digest(manifest), splits_sha256=split_hash,
                   synthetic_index_sha256=replay.digest(OUT/"cache/poly/train/index.json"), runs={})
     models.mkdir(parents=True,exist_ok=False)
+    shutil.copyfile(replay.INSTALLED/"locator.onnx", models/"locator.onnx")
     for key, stem in catalog.items():
         if key not in recipes:
             shutil.copyfile(replay.INSTALLED/(key+".onnx"), models/(key+".onnx"))

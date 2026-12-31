@@ -34,8 +34,9 @@ namespace Dice {
         static int ReadAutomatic(string[] args) {
             if(args.Length!=3)return 1;
             var image=Frame.Load(args[1]);
+            using(var detector=DieLocator.Bundled(AppDomain.CurrentDomain.BaseDirectory))
             using(var reader=new PolyReader(AppDomain.CurrentDomain.BaseDirectory)) {
-                var roll=AutomaticReader.Single(image,null,reader.PredictCapture);
+                var roll=AutomaticReader.Single(image,null,reader.PredictLocated,detector.Locate);
                 var result=new {total=roll.Total,dice=roll.Dice.Select(d=>new {
                     dice_type=d.Accepted?"d"+d.Sides:null,value=d.Accepted?(int?)d.Guess:null})};
                 using(var file=new StreamWriter(new FileStream(args[2],FileMode.CreateNew,FileAccess.Write)))

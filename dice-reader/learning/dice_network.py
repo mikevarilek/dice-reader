@@ -148,13 +148,16 @@ class Model:
             layer.update(lr,step)
         return hits.mean()
 
-    def onnx_bytes(self):
+    def onnx_bytes(self, spatial=None):
         ops, tensors=[],[]
+        height, width = spatial or (self.side, self.side)
+        h,w_out = height,width
         source="images"
         depth=self.depth
         for i,layer in enumerate(self.layers):
             w,b=layer.folded()
             k,s=layer.k,layer.s
+            h,w_out=(h-k)//s+1,(w_out-k)//s+1
             w=w.reshape(k,k,depth,-1).transpose(3,2,0,1)
             depth=len(b)
             names=[f"kernel{i}",f"bias{i}"]
@@ -165,8 +168,8 @@ class Model:
                 source=f"relu{i}"
                 ops.append(node("Relu",[out],source))
         graph=(fields(1,ops)+field(2,self.name)+fields(5,tensors)
-               +field(11,info("images",[self.batch,self.depth,self.side,self.side]))
-               +field(12,info("outputs",[self.batch,depth,1,1])))
+               +field(11,info("images",[self.batch,self.depth,height,width]))
+               +field(12,info("outputs",[self.batch,depth,h,w_out])))
         model=field(1,7)+field(2,"DiceReader")+field(7,graph)+field(8,field(2,11))
         return model
 

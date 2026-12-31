@@ -25,6 +25,8 @@ TESTS = (
     "dice-reader/learning/test_die_identity.py",
     "dice-reader/learning/test_capture_plan.py",
     "dice-reader/evaluation/test_compare_capture.py",
+    "dice-reader/evaluation/test_evaluate_locator.py",
+    "dice-reader/learning/test_locator.py",
     "dice-reader/release/test_build_capture.py",
 )
 

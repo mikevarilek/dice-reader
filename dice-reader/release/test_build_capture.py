@@ -10,6 +10,17 @@ import build_capture
 
 
 class Publish(unittest.TestCase):
+    def test_capture_requires_the_pinned_detector(self):
+        with TemporaryDirectory() as temp:
+            path = Path(temp)/"locator.onnx"
+            with self.assertRaisesRegex(FileNotFoundError, "locator.onnx"):
+                build_capture.load_locator(path)
+            path.write_bytes(b"untrusted")
+            with self.assertRaisesRegex(ValueError, "Unexpected detector"):
+                build_capture.load_locator(path)
+            with patch.object(build_capture, "LOCATOR_HASH", build_capture.sha256(path.read_bytes()).hexdigest()):
+                self.assertEqual(build_capture.load_locator(path), path.read_bytes())
+
     def test_staging_permissions_stay_private_to_the_build(self):
         with TemporaryDirectory() as temp, patch.object(build_capture, "OUT", Path(temp)):
             root = Path(temp)

@@ -1,4 +1,75 @@
-# Reader status · 2026-12-30
+# Reader status · 2026-12-31
+
+## ML detection
+
+[Run Capture](out/capture/DiceReader/DiceReader.exe) · [Compare detections](out/evaluations/locator/index.html) · [Remaining work](../TODO.md#detection-improvements)
+
+Capture now requires the ML detector for automatic reads, photos, manual retries and video replay. A missing or altered detector stops the app. In a trace of all 28 single-die flecked scenes, the original detector returned one rectangle covering the entire frame. The original locator discarded it at the 55% area limit before classification. Supplying labeled boxes recovered 28/28. Capture locates dice on the current frame and keeps an empty reference optional.
+
+[DieLocator](capture/DieLocator.cs) packs three scaled views into a 640 × 384 RGB image. Every eight pixels the network scores a 64-pixel neighborhood, estimates a box and scores whether the object looks like a die. The reader merges duplicates, checks nearby edges, and can repeat the scan on overlapping tiles of a 960 × 544 view for small candidates. It also uses changed regions to recover missed boxes when at least 60% of a sampled reference matches. This heuristic can accept a contaminated reference. The original 12 model files stay fixed. Capture also checks borderline d6 crops with the existing background classifier at additional scales.
+
+### Paired development results
+
+Each entry counts completely correct rolls with every die matched once at intersection over union ≥ 0.5, the correct type and value accepted, and no extra boxes. The supplied-box column bypasses detection. No count was supplied to the other runs. Camera variants share source rolls with Studio development.
+
+| Synthetic scenes | Previous | ML | Previous + empty | ML + empty | Supplied boxes |
+|---|---:|---:|---:|---:|---:|
+| Flecked mat | 0/28 | 27/28 | 28/28 | 27/28 | 28/28 |
+| Woven fabric | 27/28 | 27/28 | 28/28 | 27/28 | 27/28 |
+| Embossed leather | 9/28 | 27/28 | 26/28 | 26/28 | 28/28 |
+| Studio development | 113/128 | 117/128 | 122/128 | 122/128 | 122/128 |
+| Paired camera variations | 107/128 | 119/128 | 120/128 | 120/128 | 120/128 |
+
+Capture withheld every remaining positive roll in this table. It gave false totals on 4/87 empty or lookalike controls without a reference and 6/87 with one. The previous build gave 5/87 and 6/87. Across all 171 mat scenes the ML reader found all 84 dice but proposed 51 extras without a reference, including objects ultimately rejected. On the first printed development batch the ML reader read 5/12 rolls exactly, or 6/12 with a reference. Close pairs scored 23/36 and 25/36, touching pairs 10/12 both ways. Both configurations gave **four unsafe totals on 24 deliberately incomplete scenes**. An experimental obstruction classifier reduced automatic Studio performance to 102/128. We left it out.
+
+### Fresh synthetic follow-up
+
+We fixed the settings before opening the 30 scenes in `locator-check`. The six artwork families were familiar, with different seeds, layouts and finishes. These examples are now regression inputs. Both runs withheld totals on all six empty scenes.
+
+| Mode | Exact | Wrong total | Withheld | Matched dice | Extra boxes | False empty |
+|---|---:|---:|---:|---:|---:|---:|
+| Current image | 14/24 | 3/24 | 7/24 | 70/84 | 4 | 1/24 |
+| Matching empty photo | 17/24 | 0/24 | 7/24 | 82/84 | 4 | 0/24 |
+
+On these same scenes the previous locator withheld all 24 totals without calibration and matched 0/84 dice. With an empty photo it matched all 84 dice and gave 17 exact rolls, seven withheld and zero wrong totals. The gain from the ML reader was in starting without a reference. Use a clean empty photo for busy surfaces.
+
+All three wrong totals came from missing dice on maps or mousepads. Among matched dice, each mode guessed three types incorrectly and made zero value errors given the correct type. Accepted matched reads were correct on 62/62 and 71/71. In the [first map example](out/evaluations/locator/index.html) both automatic reads were right, yet four dice were missing and the total was 6 instead of 23. On a separate 4K fixture with 100-pixel demo boxes, the coarse pass found 0/6 and the detail pass recovered 4/6. Check the count.
+
+### CPU and live behavior
+
+On Windows x64, Ryzen 7 5800, Windows ML CPU, the automatic pass took 13.1 ms median and 22.6 ms p95 for detection across 580 frames. Full reads took 29.9 and 74.8 ms. With a reference those pairs were 23.4/28.7 and 39.1/88.1 ms. The first detections took 48.3 and 49.2 ms after loading. These measures exclude startup, file decoding and display. Python and Windows ML input tensors matched exactly on three photos and renders. Peak output difference was under 0.000015.
+
+The installed checker replayed 276 frames from the [annotated 4K recording](#camera-checks). From the four settled timestamps it took 815, 533, 544 and 920 ms to show 35, 6, 32 and a withheld total. No clipped interval produced a total. Each held decision kept its boxes and selected frame without repeating predictions. Replay excludes camera driver and screen latency.
+
+Both the installed build and a fresh source export passed 244 checks and extraction tests. On the 171 mat frames and 30 patterned frames without a reference and the 30 patterned frames with a reference, all decisions and predictions matched the original ML experiment. Physical camera trials and a clean offline machine test are pending.
+
+Five fresh processes per build read the six-die sample, wrote a result and exited. From the app directory the command was `DiceReader.exe --auto-read sample/mixed.png OUTPUT.json` with a new destination each time. The original ML build took 422 ms on its first run and 343 ms median. The previous reader took 299 and 303 ms. These include model loading, with Windows file caching enabled. Neither command opens the webcam.
+
+### Reproduce the detector comparison
+
+Run from the workspace root with the developer dependencies, Studio archive, pinned `locator.onnx`, training data and [new renders](../blender-dice/README.md#detector-scenes). Choose unused output paths. For a normal build use [the two release inputs](../README.md#build-from-git) and skip training. The historical comparison used the previous detector before its removal. Stored replay recipes preserve the commands and hashes. The locator workflow uses the five original training batches (1,903 frames, 2,724 boxes) and adds 240 printed frames for 2,143 images and 3,468 boxes. The loader checks each paint mask against its die boxes. Training shared zero roll IDs, pair IDs or file hashes with the 580 replay frames. No camera session was eligible for the mixed-data experiment. Only fully reviewed training sessions with a specific set ID may be added via `train_locator.py --session`.
+
+```powershell
+Push-Location dice-reader
+python learning/run_training.py --workflow locator objects prints --run
+Pop-Location
+$d = 'dice-reader/out/evaluations/locator'
+$model = 'dice-reader/out/checkpoints/locator/prints/step-4800.onnx'
+python dice-reader/release/build_capture.py
+python dice-reader/evaluation/check_locator.py ($model -replace 'onnx$','npz') render-review/locator-dev/trays/map_001.png render-review/studio-guard-dev/trays/dev_flecks_control_010.png dice-reader/out/evaluations/capture/motion-video-01/frame3218.png
+$eval = 'dice-reader/evaluation/evaluate_locator.py'
+python $eval supplied "$d/supplied"
+$suites = '--suite','studio-guard-dev','--suite','studio-dev','--suite','studio-dev-camera','--suite','locator-dev','--suite','studio-close/dev/tight','--suite','studio-close/dev/contact','--suite','studio-close/dev/challenge','--suite','locator-check'
+python $eval installed "$d/frozen" @suites
+python $eval installed "$d/frozen-ref" @suites --reference
+python dice-reader/evaluation/locator_gallery.py render-review/locator-check "$d/frozen" "$d/frozen-ref" "$d/index.html"
+$clip = "$HOME/Pictures/Camera Roll/WIN_20261230_21_00_36_Pro.mp4"
+python dice-reader/evaluation/replay_video.py $clip "$d/default-video.jsonl"
+python $eval installed "$d/default" --suite locator-check --suite studio-guard-dev
+python $eval installed "$d/default-ref" --suite locator-check --reference
+```
+
+The selected detector SHA-256 is `466ab14fc14635038dc3002dfeda51a176395963e13c47ebd7af26f97dfa8037`. Training manifests and recipes live beside the checkpoints. Replay directories contain the invocation and hashes, input pairs, raw detections and summaries by surface, size, count and type. See [automatic](out/evaluations/locator/frozen/summary.json) and [reference](out/evaluations/locator/frozen-ref/summary.json) breakdowns. The optional `occlusion` stage uses the extra close-dice training batch.
 
 ## Capture
 

@@ -29,10 +29,19 @@ def sources(groups):
         "out/cache/studio/"+g+suffix for g in groups for suffix in ("","-trays","-sensor"))
 
 
-WORKFLOWS=("production","evaluation","experiments")
+WORKFLOWS=("production","evaluation","experiments","locator")
 
 
 def commands(workflow="production"):
+    if workflow=="locator":
+        base="learning/train_locator.py out/checkpoints/locator/"
+        return {
+            "objects":base+"objects --steps 10500 --seed 44153",
+            "prints":base+"prints --steps 4800 --prints 4 --seed 174719 "
+                      "--start out/checkpoints/locator/objects/step-6000.npz",
+            "occlusion":base+"occlusion --near --steps 6000 --prints 4 --seed 72649 "
+                         "--start out/checkpoints/locator/prints/step-4800.npz",
+        }
     result=dict(FIRST)
     def add(name,kind,start,options,groups="ab",tip=False):
         base="learning/train_mixed.py "+kind
@@ -186,4 +195,8 @@ if __name__=="__main__":
     for name in args.stages or stages:
         print(name,stages[name],flush=True)
         if args.run:
-            run(name,stages[name])
+            if args.workflow=="locator":
+                subprocess.run([sys.executable,"-s","-B","-u",*stages[name].split()],
+                               env=dict(os.environ,OPENBLAS_NUM_THREADS="1"),check=True)
+            else:
+                run(name,stages[name])

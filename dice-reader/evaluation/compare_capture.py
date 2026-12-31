@@ -35,7 +35,7 @@ def digest(path):
 
 
 def model_hashes(folder):
-    return {name: digest(folder/name) for name in MODELS}
+    return {name: digest(folder/name) for name in (*MODELS,"locator.onnx")}
 
 
 def split(root, manifest):

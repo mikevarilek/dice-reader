@@ -138,8 +138,10 @@ def main():
     parser.add_argument("output", type=Path, help="New .jsonl result file")
     parser.add_argument("--reference", action="store_true", help="Supply the first frame as an empty reference")
     parser.add_argument("--offset-ms", type=int, default=0, help="Start sampling this many milliseconds into the video")
+    parser.add_argument("--locator",type=Path,help="Run the specified candidate locator")
+    parser.add_argument("--runner",type=Path,default=RUNNER,help="Matching CaptureChecks executable")
     args = parser.parse_args()
-    if not RUNNER.is_file() or not MODELS.is_dir():
+    if not args.runner.is_file() or not MODELS.is_dir():
         parser.error("Build Capture with release/build_capture.py first")
     if args.offset_ms < 0 or args.output.exists() or not args.video.is_file():
         parser.error("Use a nonnegative offset, existing local recording and unused output path")
@@ -147,8 +149,9 @@ def main():
     with tempfile.TemporaryDirectory(dir=args.output.parent) as tmp:
         raw = Path(tmp) / "frames.nv12"
         decode(args.video.resolve(), raw, args.offset_ms)
-        subprocess.run([RUNNER, "--video-replay", MODELS, raw, args.output,
-                        "reference" if args.reference else "auto"], check=True)
+        extra = [args.locator] if args.locator else []
+        subprocess.run([args.runner, "--video-replay", MODELS, raw, args.output,
+                        "reference" if args.reference else "auto", *extra], check=True)
     report(args.output)
 
 

@@ -242,10 +242,10 @@ footer {border-top:1px solid var(--line); padding:21px 0 42px}
         <div class="links"><a href="../../dice-reader/capture/CaptureApp.cs">CaptureApp.cs</a><a href="../../dice-reader/capture/CaptureView.cs">CaptureView.cs</a><a href="../../dice-reader/desktop/Camera.cs">Camera.cs</a><a href="../../dice-reader/desktop/TrayArea.cs">TrayArea.cs</a></div>
       </article>
       <article id="detect">
-        <h3>Find what changed</h3>
-        <p>On a dark mat, Capture can find bodies and colored ink in a 480-pixel preview of a single photo. Other surfaces use an estimated mat color. A matching empty reference helps when contrast is low. After three clear observations Capture checks for small patches of contrast. A clear view becomes a reference only after movement. Adding a missed die discards the pending reference.</p>
-        <dl><dt>In</dt><dd>Tray pixels and an estimated or saved background</dd><dt>Out</dt><dd>Up to 12 boxes in the original image coordinates</dd></dl>
-        <p>Connected patches of changed pixels become candidate objects. The detector tries to split some touching pairs. A shadow can add a box. Similar colors can hide a die. The classifier sees only the boxes it receives.</p>
+        <h3>Find the dice</h3>
+        <p>Capture runs <strong>locator.onnx</strong> on three scaled views of the current image. It predicts boxes around possible dice and scores how much they resemble dice. The reader merges duplicates and checks nearby edges. It can scan smaller regions again for tiny dice.</p>
+        <dl><dt>In</dt><dd>Tray pixels and an optional empty photo</dd><dt>Out</dt><dd>Up to 12 boxes in original image coordinates</dd></dl>
+        <p>When the empty photo still matches the scene, changed areas can reveal missed dice. A missed box can make a confident total too low. <a href="../../dice-reader/out/evaluations/locator/index.html">Compare the boxes on the same rolls</a>.</p>
         <p>Aim for at least 100 pixels across the shorter side of each die box. Check the count, even if the total looks plausible. A clear tray and space between dice help separate objects.</p>
         <div class="links"><a href="../../dice-reader/capture/AutomaticReader.cs">AutomaticReader.cs</a><a href="../../dice-reader/desktop/Detection.cs">Detection.cs</a><a href="../reports/tray-detection.md">Detection tests</a></div>
       </article>
@@ -255,7 +255,7 @@ footer {border-top:1px solid var(--line); padding:21px 0 42px}
         <dl><dt>In</dt><dd>One candidate box and the original pixels</dd><dt>Out</dt><dd>A type, a score and an acceptance decision</dd></dl>
         <p>A closer view refines the center. The main numeral reader compares 32 views. Other readers check the surrounding face, the d4 tip or the orientation of ambiguous marks. They share pixels and can make the same mistake.</p>
         <p>For weak readings on colored dice, Capture can separate two color channels and check the print again. The reader can withhold a score if the print is too small, the type is uncertain or the number falls outside its range.</p>
-        <div class="links"><a href="#models">All 12 model files</a><a href="../../dice-reader/desktop/PolyReader.cs">PolyReader.cs</a><a href="../../dice-reader/desktop/FaceReader.cs">FaceReader.cs</a><a href="../../dice-reader/desktop/Network.cs">Network.cs</a></div>
+        <div class="links"><a href="#models">All 13 model files</a><a href="../../dice-reader/desktop/PolyReader.cs">PolyReader.cs</a><a href="../../dice-reader/desktop/FaceReader.cs">FaceReader.cs</a><a href="../../dice-reader/desktop/Network.cs">Network.cs</a></div>
       </article>
       <article id="hold">
         <h3>Wait for a consistent roll</h3>
@@ -681,7 +681,8 @@ footer {border-top:1px solid var(--line); padding:21px 0 42px}
 
   <section id="models" class="section">
     <h2>Which models read a die?</h2>
-    <p>ONNX files hold trained models that Windows can run locally. Mixed mode loads eleven. The type of die, its size and the agreement between readings determine which checks run. A separate reader for numbered cubes uses the twelfth file.</p>
+    <p>ONNX files hold trained models that Windows can run locally. Capture uses a detector and eleven mixed reading models. The type of die, its size and the agreement between readings determine which checks run. A separate reader for numbered cubes uses the thirteenth file.</p>
+    <p><strong>locator.onnx</strong> learns from boxes in 2,143 full synthetic images, including empty trays and objects that resemble dice. It learns where to look before any type or value is read. A second training stage added 240 of those images on patterned backgrounds. <a href="../../dice-reader/learning/train_locator.py">Training code</a> · <a href="../../dice-reader/capture/DieLocator.cs">Detector</a></p>
     <div class="ml-intro">
 <p><b>Try comparing shape with token.</b> One sees an entire die and predicts where to look. The other sees a small patch and reads the print. The pictures below come from the training code applied to synthetic dice.</p>
 <div class="ml-shortcuts" hidden>
@@ -842,7 +843,7 @@ footer {border-top:1px solid var(--line); padding:21px 0 42px}
 <details><summary>How to read the pictures and training runs</summary>
 <p>The pictures show actual normalized inputs, enlarged with no smoothing. Gray is near the local average. Brightness emphasizes edges. Color range measures the difference between the strongest and weakest RGB channel at each pixel. The single-channel readers use the channel with the strongest contrast. Random rotations mean the prints need not appear upright.</p>
 <p>The shared d12 and d4 examples are synthetic crops <code>17381_mat_citrus_d12_000_12</code> and <code>17381_mat_citrus_d4_000_03</code>. The d6 example comes from the separate synthetic cube corpus. These illustrate preprocessing, not prediction scores. The two close readers use the same center here to isolate the rotation change.</p>
-<p>Training updates and batch size refer to the last training stage. A batch contains multiple examples for one update. The small bar marks the retained update within that stage. A model initialized from a previous checkpoint has already seen many updates. The 11 mixed model files match the selected local ONNX files by hash. The recorded runs show which update was saved. The numbered cube recipe has no original log here.</p>
+<p>Training updates and batch size refer to the last training stage. A batch contains multiple examples for one update. The small bar marks the retained update within that stage. A model initialized from a previous checkpoint has already seen many updates. The 11 mixed reading model files match the selected local ONNX files by hash. The recorded runs show which update was saved. The numbered cube recipe has no original log here.</p>
 </details>
 <h3 class="ml-lead">How does a model learn from a render?</h3>
 <div class="ml-how">
