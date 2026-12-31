@@ -67,6 +67,7 @@ class Locator(Model):
 class Sampler:
     def __init__(self, rows, images, seed):
         self.images = images
+        self.items = []
         self.draws = [0]*len(images)
         self.rng = random.Random(seed)
         self.positive, self.negative, self.empty = [], [], []
@@ -74,6 +75,7 @@ class Sampler:
             scale = images[i].width/r["size"][0]
             if not r["boxes"] and not r["negatives"]:
                 self.empty.append(i)
+                self.items.append((0,i))
             for key, samples in [("boxes",self.positive), ("negatives",self.negative)]:
                 for x,y,w,h in r[key]:
                     blocked = key=="boxes" and any(r.get("blocked",[]))
@@ -82,16 +84,18 @@ class Sampler:
                         weight = 4 if blocked else 2
                     samples.extend([(i,(x+w/2)*scale,(y+h/2)*scale,w*scale,h*scale,blocked)]*weight)
 
-    def sample(self, kind):
+                    self.items.append((3 if key=="boxes" else 1,samples[-1]))
+
+    def sample(self, kind, forced=None):
         rng = self.rng
         target = (0,0,0,0,0,0,0)
         if kind == 0:
-            i = rng.choice(self.empty)
+            i = forced if forced is not None else rng.choice(self.empty)
             im = self.images[i]
             span = rng.uniform(.12,.94)*im.height
             cx, cy = rng.random()*im.width, rng.random()*im.height
         else:
-            i,cx,cy,w,h,blocked = rng.choice(self.negative if kind == 1 else self.positive)
+            i,cx,cy,w,h,blocked = forced if forced is not None else rng.choice(self.negative if kind == 1 else self.positive)
             im = self.images[i]
             size = rng.uniform(21,53)
             dx,dy = rng.uniform(-6,6),rng.uniform(-6,6)
@@ -136,6 +140,11 @@ class Sampler:
             source = additions[i//6] if i//6<len(additions) else self
             pool = source.empty if kind==0 else source.negative if kind==1 else source.positive
             samples.append((source if pool else self).sample(kind))
+        return self.encode(samples,rng)
+
+    @staticmethod
+    def encode(samples,rng):
+        n=len(samples)
         x = np.array([s[0] for s in samples], dtype='f')
         y = np.array([s[1] for s in samples], dtype='f')
         x *= rng.uniform(.64,1.35,(n,1,1,1)).astype('f')

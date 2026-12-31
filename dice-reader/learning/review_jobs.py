@@ -122,6 +122,10 @@ def packet(root, folder, p, a):
             boxes += a.get("skipped_boxes", [])
             boxes += [d["die_xywh"] for d in a["dice"]]
             boxes += [n["box_xywh"] for n in a.get("no_die_boxes", [])]
+        # Unprompted sample for measuring misses shared with the reader.
+        blind = int(job.name,16)%10==0
+        if blind:
+            boxes=[]
         regions = []
         for i, b in enumerate(dict.fromkeys(map(tuple, boxes)), 1):
             require(contains([0, 0, *im.size], list(b)), "Candidate outside image")
@@ -135,5 +139,5 @@ def packet(root, folder, p, a):
                 entry.update(file=name, offset=list(area[:2]))
             regions.append(entry)
         save_json(task, dict(id=job.name, digest=digest, image=os.path.relpath(folder/"frame.png", job),
-                             size=list(im.size), overview_size=list(preview.size), regions=regions))
+                             size=list(im.size), overview_size=list(preview.size), regions=regions, unprompted=blind))
     return job

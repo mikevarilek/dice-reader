@@ -18,6 +18,8 @@ if /i "%~1"=="--skip-corrupt" (
 )
 if /i "%~1"=="--refresh" (
     "%PY%" -B dice-reader\learning\capture_loop.py %SKIP%
+) else if /i "%~1"=="--verify" (
+    "%PY%" -B dice-reader\learning\benchmarks.py comparison --open %SKIP%
 ) else if /i "%~1"=="--trial" (
     "%PY%" -B dice-reader\learning\capture_trial.py "%~2" %SKIP%
 ) else if /i "%~1"=="--export" (

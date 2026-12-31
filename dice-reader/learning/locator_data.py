@@ -10,13 +10,15 @@ ROOT = Path(__file__).resolve().parents[2]
 BATCHES = ("train-a", "train-b", "train-c", "train-stone", "guard-train")
 
 
-def synthetic(prints=0,near=False,matched=()):
+def synthetic(prints=0,near=False,matched=(),*,only_matched=False):
     names = ["studio-"+name for name in BATCHES]
     names.extend(f"locator-train-{i}" for i in range(1,prints+1))
     if near:
         names.extend("locator-near/"+key for key in ("tight","contact","challenge"))
     seen = set()
     folders = [(name,ROOT/"render-review/datasets"/name) for name in names]
+    if only_matched:
+        folders=[]
     for name,folder in folders+[("matched",path) for path in matched]:
         if name.startswith("locator-"):
             info = json.loads((folder/"settings.json").read_text())
@@ -65,40 +67,18 @@ def synthetic(prints=0,near=False,matched=()):
 
 
 def real(sessions):
-    from capture_policy import DATA, eligible, rules
-    from review_jobs import validate_input
-    from review_captures import check
-    from prepare_captures import overlaps_die
-
-    active, _ = eligible(DATA, *rules(DATA), validate=validate_input)
-    latest = {}
-    for folder, p, a in active:
-        if p["session"] not in sessions or not a:
-            continue
-        key = (p["session"], p["roll_id"])
-        stamp = (int(p["time"][6:-2]), p["frame_id"])
-        if key not in latest or stamp > latest[key][0]:
-            latest[key] = stamp, folder, p, a
-    found = set()
-    for (session, roll), (_, folder, p, a) in sorted(latest.items()):
-        if (a.get("schema") != 2 or not a.get("complete", True) or a.get("skipped_boxes")
-                or a.get("set", "").strip().lower() in ("", "all")):
-            continue
-        check(p, a, p["width"], p["height"], allow_unscored=True)
-        if not a["dice"] and not a.get("empty"):
-            continue
-        found.add(session)
-        yield dict(file=(folder/"frame.png").relative_to(ROOT).as_posix(),
-                   boxes=[d["die_xywh"] for d in a["dice"]],
-                   negatives=[d["box_xywh"] for d in a.get("no_die_boxes", [])
-                              if not overlaps_die(d["box_xywh"], a["dice"])],
-                   size=[p["width"],p["height"]], roll=roll, pair=roll, surface=a["set"],
-                   session=session, source="camera")
-    if found != set(sessions):
-        raise ValueError(f"No eligible complete labeled frames in {set(sessions)-found}")
+    from capture_policy import DATA
+    from cohorts import current_training
+    from trial_inputs import approved_frames
+    rows=approved_frames(current_training(DATA,export_only=True))
+    chosen=[r for r in rows if r["session"] in sessions]
+    missing=set(sessions)-{r["session"] for r in chosen}
+    if missing:
+        raise ValueError(f"No eligible training approvals for {missing}")
+    yield from chosen
 
 
-def load(out, sessions, prints=0, near=False, *, matched=(), approved=()):
+def load(out, sessions, prints=0, near=False, *, matched=(), approved=(), detail=480):
     rows = list(synthetic(prints,near,matched))
     if sessions:
         rows.extend(real(sessions))
@@ -117,7 +97,8 @@ def load(out, sessions, prints=0, near=False, *, matched=(), approved=()):
                 if not (w > 0 and h > 0 and x >= 0 and y >= 0 and x+w <= im.width and y+h <= im.height):
                     raise ValueError(f"Invalid box {path}")
             # RGB training cache retains aspect ratio. No horizontal mirroring.
-            im.thumbnail((480, 480), Image.Resampling.BILINEAR)
+            side=detail if row["source"]=="camera" else 480
+            im.thumbnail((side, side), Image.Resampling.BILINEAR)
             images.append(im.convert("RGB"))
     with (out/"training.jsonl").open("x", encoding="utf8") as f:
         for row in rows:

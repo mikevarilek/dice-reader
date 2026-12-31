@@ -157,7 +157,8 @@ details p{margin-top:7px;font-size:.91rem}
       <datalist id="lights"><option value="diffuse"><option value="side"><option value="dim"></datalist>
       <label>Camera angle<select id="view"><option value="unknown">Unknown</option><option value="overhead">Overhead</option><option value="oblique">Oblique</option></select></label>
     </div>
-    <p class="hint">Reuse the same set and die IDs across rolls. Use lowercase letters, numbers, _ or -.</p>
+    <div class="row"><label>Surface ID<input id="surface" maxlength="48" placeholder="oak"></label><label>Artwork ID<input id="artwork" maxlength="48" placeholder="optional"></label></div>
+<p class="hint">Leave physical ID blank if unsure. Enter it only for a confirmed match. To split a group, revise the IDs on the affected rolls.</p>
     <hr>
     <div class="row" id="boxHead"><h2 id="boxTitle"></h2><button id="remove">Remove box</button></div>
     <fieldset id="fields">
@@ -167,9 +168,9 @@ details p{margin-top:7px;font-size:.91rem}
       </div>
       <label id="readField"><input type="checkbox" id="unreadable">I can’t read the value</label>
       <p id="convention" class="hint"></p>
-      <div id="match" hidden><p class="hint" id="evidence"></p><button type="button" id="acceptID" style="white-space:normal;overflow-wrap:anywhere"></button></div>
+      <div id="match" hidden><img width="152" id="referenceCrop" alt="Confirmed die for comparison"><p class="hint" id="evidence"></p><button type="button" id="acceptID" style="white-space:normal;overflow-wrap:anywhere"></button></div>
       <label id="groupField">Set for this die<input id="group" maxlength="48" placeholder="Use default set" autocomplete="off"></label>
-      <label id="dieField">Physical die ID<input id="die" maxlength="48" placeholder="e.g. jade-d20" autocomplete="off"></label>
+      <label id="dieField">Confirmed physical die ID<input id="die" maxlength="48" placeholder="e.g. jade-d20" autocomplete="off"></label>
       <div class="row"><button id="body">Redraw box</button><button id="mark">Draw mark</button></div>
     </fieldset>
     <button id="add">+ Add a box</button>
@@ -179,19 +180,22 @@ details p{margin-top:7px;font-size:.91rem}
     <div class="actions"><button id="hold">Hold</button><button id="approve">Approve for development</button></div>
     <p id="policy" class="hint"></p>
     <details><summary>How to finish</summary><p>Green boxes show dice. Draw the scoring print in yellow. Choose No die for a false detection, shown in red. Remove a box to skip it.</p>
-      <p>Hold skips this roll. Download decisions before closing. Only approvals in this tab are included.</p>
+      <p>Download decisions and import the file to save approvals, holds and withdrawals. A held roll stays out of training until you approve it again.</p>
       <p>Drag the downloaded JSON file onto <strong>Review Dice.cmd</strong> in the project folder. The tool imports your approvals and opens the updated review page.</p>
     </details>
   </aside>
 </main>
 <script>
 'use strict';
-const jobs=/*DATA*/null;
-
 const $=id=>document.getElementById(id);
+const jobs=/*DATA*/null;
+const verify=jobs[0]?.verify;
+if(verify){document.querySelectorAll('header a').forEach(a=>a.hidden=true);$('comparison').style.display='none';$('hold').hidden=true;$('edit').querySelector('h2').textContent='Verify first photo · '+verify;$('dieField').style.display='none'}
+
+
 const photo=$('photo'), stage=$('stage'), viewport=$('viewport'), overlay=$('overlay');
 const unsaved=new Set(), staged=new Set(), held=new Set(), emptyChecked=new Set();
-const names={waiting:'Waiting',check:'Check',ready:'Ready',approved:'Approved',reserved:'Reserved'};
+const names={held:'Held',waiting:'Waiting',check:'Check',ready:'Ready',approved:'Approved',reserved:'Reserved'};
 let job, index, entries=[], selected=-1, drawing='', drag=null, scale=1, loaded=false;
 const current=()=>entries[selected];
 const locked=()=>['approved','reserved'].includes(job.status);
@@ -211,8 +215,8 @@ function queue(){
     ticket.querySelector('small').textContent=({staged:'To export',held:'On hold',...names})[status];
   }
   $('progress').textContent=jobs.length+' roll'+(jobs.length===1?'':'s');
-  $('download').disabled=!staged.size;
-  $('download').textContent='Download decisions'+(staged.size?' · '+staged.size:'');
+  $('download').disabled=!(staged.size+held.size);
+  $('download').textContent='Download decisions'+(staged.size+held.size?' · '+(staged.size+held.size):'');
 }
 function openRoll(i){
   index=i;job=jobs[i];
@@ -220,6 +224,7 @@ function openRoll(i){
   selected=entries.length?0:-1;loaded=false;drag=null;drawing='';
   $('set').value=job.labels.set || '';
   $('lighting').value=job.labels.lighting || '';
+  for(const key of ['surface','artwork']){$(key).value=job.labels[key]||'';$(key).disabled=locked()}
   $('view').value=job.labels.view || 'unknown';
   $('lighting').disabled=$('view').disabled=locked();
   $('noDice').checked=emptyChecked.has(job);
@@ -238,7 +243,7 @@ function openRoll(i){
   $('revise').hidden=job.status!=='approved';
   $('set').disabled=locked();
   $('noDice').disabled=locked();
-  $('hold').disabled=locked();
+  $('hold').disabled=job.status==='held';$('hold').textContent=locked()?'Withdraw approval':'Hold';
   $('approve').disabled=locked();
   $('add').disabled=locked();
   $('policy').textContent=locked()?'This '+names[job.status].toLowerCase()+' roll is read-only.':
@@ -256,7 +261,7 @@ function openRoll(i){
 function nextPending(){
   for(let n=1;n<jobs.length;n++){
     const i=(index+n)%jobs.length, j=jobs[i];
-    if(!staged.has(j)&&!held.has(j)&&!['approved','reserved'].includes(j.status)){
+    if(!staged.has(j)&&!held.has(j)&&!['approved','reserved','held'].includes(j.status)){
       openRoll(i);return;
     }
   }
@@ -275,6 +280,8 @@ function matchHint(){
      (group===m.set && item.die_id===m.die_id)||
      entries.some(e=>e!==item&&(e.set||job.labels.set)===m.set&&e.die_id===m.die_id))return;
   $('match').hidden=false;
+  $('referenceCrop').hidden=!m.image;
+  if(m.image)$('referenceCrop').src=m.image;
   $('evidence').textContent=m.reason;
   $('acceptID').textContent='Use '+m.set+' / '+m.die_id;
   $('acceptID').onclick=()=>{
@@ -283,12 +290,12 @@ function matchHint(){
 }
 function changed(){
   staged.delete(job);held.delete(job);unsaved.add(job);
-  job.labels={set:$('set').value.trim(),lighting:$('lighting').value.trim(),view:$('view').value,dice:entries.filter(d=>!neg(d)),no_die:entries.filter(neg).map(d=>d.box)};
+  job.labels={surface:$('surface').value.trim(),artwork:$('artwork').value.trim(),set:$('set').value.trim(),lighting:$('lighting').value.trim(),view:$('view').value,dice:entries.filter(d=>!neg(d)),no_die:entries.filter(neg).map(d=>d.box)};
   if(job.skipped_boxes.length)job.labels.reviewed_skips=$('skipsDone').checked;
   $('result').textContent=describe(job.labels);
   $('issue').textContent='';
   matchHint();
-  $('approve').textContent='Approve for development';
+  $('approve').textContent=verify?'Confirm first photo':'Approve for development';
   queue();
 }
 function render(){
@@ -313,8 +320,8 @@ function render(){
     d4:'Box the group of numbers at the raised tip.'
   })[item.type] || 'Box the top numeral, including any 6 or 9 cue.';
   $('result').textContent=describe(job.labels);
-  $('issue').textContent=!loaded?'Waiting for the full photo.':staged.has(job)?'Approved for download. Editing removes this approval.':held.has(job)?'On hold. This roll won’t be exported.':'';
-  $('approve').textContent=staged.has(job)?'Undo approval':'Approve for development';
+  $('issue').textContent=!loaded?'Waiting for the full photo.':staged.has(job)?'Approved for download. Editing removes this approval.':held.has(job)?'Download and import decisions to persist this hold.':'';
+  $('approve').textContent=staged.has(job)?'Undo approval':verify?'Confirm first photo':'Approve for development';
   matchHint();setDraw('');crops();
 }
 function crops(){
@@ -424,6 +431,8 @@ stage.onpointerup=e=>{
 function validate(){
   if(!loaded)return 'Check that the original image is available and the dimensions match.';
   if(drawing)return 'Finish drawing the box or press Esc to cancel.';
+  for(const key of ['surface','artwork'])if(job.labels[key]&&!idPattern.test(job.labels[key]))return 'Use a short lowercase '+key+' ID.';
+  if(verify&&!job.labels.surface)return 'Enter a surface ID.';
   if(!idPattern.test(job.labels.set))return 'Enter a physical set ID, such as jade. Avoid reserved Windows names or all.';
   const ids=new Set();
   for(const [i,item] of entries.entries()){
@@ -437,11 +446,11 @@ function validate(){
     }
     if(neg(item))continue;
     if(!['d4','d6','d8','d10','d12','d20'].includes(item.type))return prefix+'Choose the die type.';
-    if(!idPattern.test(item.die_id))return prefix+'Enter a physical die ID, such as jade-d20.';
+    if(item.die_id&&(!idPattern.test(item.die_id)||item.die_id==='unknown'))return prefix+'Enter a physical die ID, such as jade-d20.';
     const group=item.set||job.labels.set;
     if(!idPattern.test(group))return prefix+'Enter a valid physical set.';
     const identity=group+'/'+item.die_id;
-    if(ids.has(identity))return prefix+'Give each physical die a distinct ID.';
+    if(item.die_id&&ids.has(identity))return prefix+'Give each physical die a distinct ID.';
     ids.add(identity);
     if(item.text===null)continue;
     const zero=item.type==='d10'&&item.text==='0';
@@ -452,7 +461,7 @@ function validate(){
   if(job.skipped_boxes.length&&!job.labels.reviewed_skips)return 'Check every skipped box before approval.';
   return '';
 }
-$('set').oninput=$('lighting').oninput=$('view').onchange=changed;
+$('surface').oninput=$('artwork').oninput=$('set').oninput=$('lighting').oninput=$('view').onchange=changed;
 $('revise').onclick=()=>{
   if(job.status!=='approved')return;
   job.status='ready';
@@ -510,17 +519,20 @@ $('approve').onclick=()=>{
   if(staged.has(job))nextPending();
 };
 $('hold').onclick=()=>{
-  if(locked())return;
+  if(verify||job.status==='held')return;
+  if(locked()&&!confirm('Withdraw this approval after importing decisions? Training and matching will exclude this view.'))return;
   staged.delete(job);held.add(job);unsaved.add(job);queue();render();nextPending();
 };
 $('download').onclick=()=>{
   const decisions=Array.from(staged,j=>({id:j.id,revision:j.revision,labels:j.labels}));
-  const url=URL.createObjectURL(new Blob([JSON.stringify(decisions,null,2)],{type:'application/json'}));
+  for(const j of held)decisions.push({id:j.id,revision:j.revision,hold:true});
+  const payload=verify?{verify,decisions}:decisions;
+  const url=URL.createObjectURL(new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}));
   const link=document.createElement('a');link.href=url;link.download='decisions.json';
   link.click();setTimeout(()=>URL.revokeObjectURL(url),30000);
-  for(const j of staged)unsaved.delete(j);
+  for(const j of [...staged,...held])unsaved.delete(j);
   $('notice').hidden=false;
-  $('notice').textContent='To import '+decisions.length+' approved roll'+(decisions.length===1?'':'s')+
+  $('notice').textContent='To import '+decisions.length+' decision'+(decisions.length===1?'':'s')+
     ', drag the downloaded JSON file onto Review Dice.cmd in the project folder.'+
     (unsaved.size?' This tab still has unsaved edits or holds.':'');
 };
@@ -536,7 +548,7 @@ if(!jobs?.length){
     button.append(img,title);button.onclick=()=>openRoll(i);$('queue').append(button);
   });
   const requested=jobs.findIndex(j=>j.id===location.hash.slice(1));
-  openRoll(requested>=0?requested:Math.max(0,jobs.findIndex(j=>!['approved','reserved'].includes(j.status))));
+  openRoll(requested>=0?requested:Math.max(0,jobs.findIndex(j=>!['approved','reserved','held'].includes(j.status))));
   window.addEventListener('resize',fit);
   window.addEventListener('keydown',e=>{if(e.key==='Escape'){drag=null;setDraw('');}});
   window.addEventListener('beforeunload',e=>{if(unsaved.size){e.preventDefault();e.returnValue='';}});

@@ -125,7 +125,7 @@ def suggest_identities(root, cards):
         if card["status"] != "approved":
             continue
         labels = card["labels"]
-        usable = [d for d in labels["dice"] if d["type"] in types and d["mark"]]
+        usable = [d for d in labels["dice"] if d.get("die_id") and d["type"] in types and d["mark"]]
         if usable:
             with Image.open(root/card["image"]) as frame:
                 for die in usable:

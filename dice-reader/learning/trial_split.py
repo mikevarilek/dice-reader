@@ -6,7 +6,7 @@ from capture_policy import fingerprint
 from review_captures import require
 
 
-def plan(records, links, rules, *, preview=False):
+def plan(records, links, rules, *, preview=False, verify=False):
     """Use complete first exposures for scoring. Later reviews may identify the set only."""
     if rules.get("comparison_sessions") or rules.get("comparison_sets"):
         require(rules.get("comparison_sessions") and rules.get("comparison_sets"),
@@ -36,12 +36,18 @@ def plan(records, links, rules, *, preview=False):
             first[roll] = stamp, folder, a
 
     approvals = {}
-    for _, p, _, _, decision in records.values():
+    for _, p, _, job, decision in records.values():
+        if (job/"hold.json").exists():
+            fixed.add(p["session"].casefold())
         if decision:
             approvals[p["session"].casefold(), p["roll_id"]] = decision["annotation"]["set"]
     train = {session for session, _ in approvals}
     frames = defaultdict(dict)
     for key, (_, folder, a) in first.items():
+        if verify and groups[key[0]]:
+            name=approvals.get(key) or (a or {}).get("set") or sorted(groups[key[0]])[0]
+            frames[key[0]]["/".join(key)]=dict(set=name,digest=None if preview else fingerprint(folder))
+            continue
         if not a or a.get("assisted") or a.get("synthetic") or not a.get("complete", True) or a.get("skipped_boxes"):
             continue
         name = a.get("set", "").strip() or approvals.get(key)

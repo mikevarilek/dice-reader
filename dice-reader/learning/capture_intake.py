@@ -166,7 +166,7 @@ def backgrounds(root, cards, records, blocked, training, skip_corrupt):
     rows = []
     for card in cards:
         key = card["id"]
-        if key in blocked or not card["revision"]:
+        if key in blocked or card["status"]!="approved":
             continue
         _,p,_,job,decision = records[key]
         a = decision["annotation"]
@@ -198,7 +198,8 @@ def trial_advice(root,records,links,blocked,training):
     if not any(r[4] for r in records.values()):
         return "Review the first rolls and confirm the physical dice before training."
     try:
-        train, automatic = trial_plan(records,links,read_json(root/"splits.json"), preview=True)
+        from cohorts import assignments
+        train, automatic = trial_plan(records,links,assignments(root), preview=True,verify=True)
     except ValueError as exc:
         return str(exc)
     training.update(key for key,record in train.items() if record[4])

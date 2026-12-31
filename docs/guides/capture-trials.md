@@ -1,6 +1,6 @@
 # Try a new reader on your own dice
 
-Open [Review Dice.cmd](../../Review%20Dice.cmd) and choose **Capture plan**. The plan shows what you have, where the reader made mistakes and what to photograph next. The default trial keeps the detector fixed. To teach it new surfaces or include newly matched dice, use the [whole-tray trial](#train-with-matched-dice-and-whole-trays). Both options leave the installed reader intact.
+Open [Review Dice.cmd](../../Review%20Dice.cmd) and choose **Capture plan**. The plan shows what you have, where the reader made mistakes and what to photograph next. A trial adapts the detector and eligible readers, then compares them with the installed reader. Your installed app stays in place.
 
 ## Decide which dice to set aside
 
@@ -8,9 +8,9 @@ Press **Space** to label a roll. Capture creates a session ID on launch and save
 
 When you [run a trial](#run-a-local-comparison), the [splitter](../../dice-reader/learning/trial_split.py) groups photos that share a session, a known physical set or an identical camera image. A mixed roll can link several sets. The trial holds out about one in five eligible groups, with at least one for comparison and approved examples left for training. It stops if there is no safe division.
 
-The choice uses a repeatable shuffle of the session IDs. The same inputs produce the same comparison across training seeds. Each trial saves its selection in `comparison.json` beside `assisted.json` in its cache. Photos stay in place and the review queue stays available. Adding photos or identifying more sets can change the next trial’s split.
+The first trial preparation records roles in `local-data/roles.json`. Each new session inherits the role of any connected set or image. An unrelated new approved session joins training once comparison groups exist. A generic export also pins its training groups, even if only one group exists. Collect a second independent group for validation. Restore the registry from backup if it disappears. A new link between different roles stops the run.
 
-Only the first saved photo of a roll can score. Give it a complete label in Capture. A later approval can supply a missing set name. It cannot replace the first photo or correct its ground truth for the comparison. Results describe development performance on this split. The trial cannot detect unrecorded physical identities or undo earlier use of a die for training or Blender.
+Keep physical set, surface and artwork IDs separate. Use the same set ID across appearances of a physical set. Use a surface ID like `oak` for material, and an artwork ID for a particular print or illustration. Reserve distinct artwork IDs before matching or training when measuring transfer to new designs.
 
 ### Independent tests and existing assignments
 
@@ -25,7 +25,7 @@ Keep fresh physical sets and sessions aside for a [final accuracy test](physical
 }
 ~~~
 
-Reopen the launcher. A match on **either** a session or a set removes the roll from the active review queue, die library and assisted training export. An explicit comparison requires **both** a listed session and a listed set in the original annotation.
+Reopen the launcher. A match on **either** a session or a set removes the roll from the active review queue, die library and assisted training export. Use both session and set lists for each explicit assignment. Add `reserved_artwork` for designs you want to withhold. Back up the whole ignored local-data folder with the checkpoints and caches. Git cannot restore these decisions.
 
 ## Collect examples that help
 
@@ -50,78 +50,66 @@ The views share one label, roll ID, split and sampling weight. Each export store
 
 ## Run a local comparison
 
-This developer workflow needs the [Capture build and checker](../../DEVELOPMENT.md), NumPy, Pillow, the packed synthetic training set under `dice-reader/out/cache/poly/train/` and the matching Studio checkpoints in `dice-reader/out/checkpoints/studio/`. A source-only checkout lacks these local inputs. Run from the repository root with a fresh lowercase trial name.
+Use the [developer setup](../../DEVELOPMENT.md), installed Capture checker, matching Studio checkpoints, packed `out/cache/poly/train` and full detector scenes, including the four locator training batches. Run from the repository root.
+
+~~~powershell
+& ".\Review Dice.cmd" --verify
+~~~
+
+**Verify the first photo of every comparison roll.** The browser hides predictions and prior boxes. Draw each body and scoring region from scratch. Name the set and surface. A cancelled first label still needs verification. A retry cannot supply the answer. Download decisions and drag the JSON onto **Review Dice.cmd**. When two readings disagree, inspect the evidence and confirm the correct answer on the disputed photo. Retain the original and independent labels. The verifier lists unresolved cases and exclusions and blocks scoring until all first exposures have decisions.
 
 ~~~powershell
 & ".\Review Dice.cmd" --trial first-pass
 ~~~
 
-The trial exports approved examples and checks the comparison split before training. It rejects overlapping session IDs, set IDs and duplicate training images in the comparison. It copies `locator.onnx` unchanged. For each model it will update, the trainer checks the checkpoint arrays and verifies that the exported bytes match the installed ONNX file.
+Each epoch shuffles and uses every eligible example once with normal augmentation. It adds shifted crops for rejection, balances synthetic groups and repeats scarce camera examples up to seven extra times before adding error practice and batch padding. Each pass covers the detector's individual boxes, marked lookalikes and clear trays. Shape uses eligible positive and negative crops. Token needs a readable print. Guard updates when there are explicit negatives. A literal d10 “10” and unreadable dice still teach the detector. Other specialist weights stay fixed.
 
-By default each changed model gets 100 updates of 32 patches each. Synthetic patches fill the remaining slots in each batch.
-
-| Model | Task | Camera patches per update |
-|---|---|---|
-| Shape | Identify the type and locate the print | Four dice and four background patches when available |
-| Token | Read the printed value | Four dice. The trial skips this model without positive examples. |
-| Guard | Reject objects that look like dice | Four background patches. The trial skips this model without negatives. |
-
-The capture plan can request another view after either a live mistake or a mistake on the saved photo. It shows these counts separately. For new automatic snapshots, the sampler compares approved boxes with guesses made on the saved pixels. An earlier live mistake alone leaves that photo at its ordinary sampling weight. It gives a wrong accepted read or accepted background a weight of 4, a withheld read 2 and other patches 1. Positive slots keep the same class mix in both runs. Within each class the sampler gives half the probability to uniform selection and half to selection by error weight. Explicit background boxes use the full weights. Misses stay on the capture plan. Unreviewed predictions cannot create targets.
-
-For a control, run the same budget on the same approvals without the error weights.
-
-~~~powershell
-python dice-reader/learning/capture_trial.py control --steps 100 --uniform
-~~~
-
-For a stronger comparison, run both samplers from the same starting weights with three different seeds.
-
-~~~powershell
-python dice-reader/learning/capture_trial.py sampling --steps 100 --pairs 3
-~~~
-
-This runs six training trials. Each pair shares synthetic sampling, class slots and camera variation. The images selected within each class can differ. Open `dice-reader/out/evaluations/trials/sampling/index.html` for paired counts and individual comparisons. The same comparison rolls appear six times. Count them once when describing the size of the dataset.
+The default maximum is five epochs. Training stops after two consecutive epochs without a better validation result. Each wrong roll with a total, total on an unreadable roll or false empty-tray total costs two exact rolls. Ties favor fewer unsafe answers, fewer misses and extras, then more correct dice. A remaining tie keeps the earlier checkpoint. Treat this policy as a starting point. Inspect wrong answers and coverage before accepting any change.
 
 ## Read the results
 
-Open `dice-reader/out/evaluations/trials/first-pass/index.html`. Compare exact rolls, wrong totals, withheld rolls, misses, extra boxes and false totals on empty trays. Check whether a drop in errors came at the cost of fewer answers. Expand **Changed outcomes** for the original photo, exact labels, per-die guesses and extra boxes. Check **Same outcome** too. Two wrong rolls can have different errors. Inspect individual predictions, box matches, timings, label sources and excluded frames in `report.json`. Commands, model hashes, Windows ML checks and training logs live under `dice-reader/out/checkpoints/trials/first-pass/`. The training manifest and patch weights live under `dice-reader/out/cache/trials/first-pass/`.
+Under `dice-reader/out/`, open `evaluations/trials/first-pass/index.html` for paired results, detector-only and readers-only comparisons and a run without the reference. Check `changes.html` for changes by session, angle, surface, count, size and type. Use `--previous` with another development trial's report.json to score its candidate on the same inventory. Changed labels and added cases appear separately. Reused validation rolls inform model selection, so they cannot establish independent accuracy.
 
-Both readers see the same pixels and any saved empty reference. They estimate the count themselves. Timing includes the first prediction and excludes opening the image and loading the models. This one-frame replay cannot test locking, flicker or rerolls. It can guide development. Reserve new sessions for an accuracy claim. No trial installs weights or changes the production recipe.
+Check `checkpoints/trials/first-pass/trial.json` for hashes, ancestry, parity checks, exclusions, epoch scores and the selected checkpoint. Each model's JSONL in `epochs/<number>/` lists normal and shifted draws per example. The corresponding cache contains `assisted.json`, `training.jsonl`, the validation path and crop arrays. Check the frozen benchmark's exclusions and the intake queue for pending, held and repeated views. Use `--uniform` to redistribute error repeats or `--pairs 3` to compare both policies across three seeds. Use `--detail 480` to compare detector training with the default 960-pixel camera cache on the same rolls.
 
 ### Train with matched dice and whole trays
 
-After approval, ask Codex to [train on the reviewed captures](../../skills/train-captures/SKILL.md). The skill renders new views of each eligible matched die and checks the mesh, masks and visible numbers before training. The development proof stays out of the training batch.
-
-For a manual run, first check the [detector training inputs](train-reader.md#train-the-capture-detector) and `dice-reader/out/checkpoints/locator/prints/step-4800.npz`. Set `$profile` to the exact finish JSON from a **Reviewed close** proof and `$batch` to the corresponding completed training batch under `render-review/datasets/`. Follow the [skill's render and audit steps](../../skills/train-captures/SKILL.md#make-training-images) to produce `audit.json`, `audit.npz` and `pixels.json` inside the batch. Use a fresh name. Repeat `--matched` for each finish. Omit it to train on approved photos and the original synthetic data alone.
+The [training skill](../../skills/train-captures/SKILL.md) describes Blender recipes and visual checks. Each matched training batch needs current source approvals, an independently reviewed close proof and both mesh and pixel receipts. Changing an image, mask, manifest or renderer invalidates the receipt. A surface batch needs a matching observation and visual review. Repeat the input options for each verified batch or omit them when none qualify.
 
 ~~~powershell
-$name = 'whole-tray-01'
-python -B dice-reader/learning/capture_trial.py $name --steps 100 --locator-steps 100 --matched $profile $batch
+python -B dice-reader/learning/capture_trial.py $name --epochs 5 --patience 2 --matched $profile $batch --background $surfaceBatch
 ~~~
-
-The trial checks the source approvals and their revisions against its own training split. A profile or proof using a comparison or reserved view stops the run. Each matched batch supplies crops for the reading models and full scenes for the detector. The first updates sample each synthetic crop source once. Subsequent updates favor larger sources in proportion to the square root of their size.
-
-The detector starts from the installed synthetic checkpoint. It uses the approved full frames listed in this trial, including unreadable dice, empty trays and labeled lookalikes. For each category in a batch of 48 patches, one of eight slots draws from approved photos and one from new renders when available. The original synthetic scenes fill the remaining slots. If the only approvals are empty trays without boxes, only the detector changes. Check `detector/training.jsonl`, `trial.json` and the model logs under the trial checkpoint directory. The update budgets are starting points for experiments.
 
 ### Score a frozen candidate
 
-The training command already produces a development comparison. To measure accuracy on previously reserved rolls, finish development first. Use the [physical protocol](physical-rolls.md) and confirm that the sets, sessions and artwork were reserved before matching or training. Run this separate command only for an intended final evaluation. The checker requires the original split, manifest and frozen model hashes. Never tune or pick a candidate using these results.
+Before collection, lock the total with `python -B dice-reader/learning/benchmarks.py reserved --declare $rollCount`. For an extension, declare the new cumulative total after verifying the old inventory and before adding rolls. Reserve fresh sessions, sets and any distinct artwork in splits.json before training. Include every first attempt. Keep deliberately staged challenges separate. After freezing the candidate, verify the reserved first photos without predictions. Repeat the verification command after importing the decisions. It prints the sealed inventory path. Assign that path to `$sealed` and choose an unused `$final` folder.
 
 ~~~powershell
-$out = 'dice-reader/out'
-$models = "$out/checkpoints/trials/$name"
-$manifest = "$out/cache/trials/$name/assisted.json"
-$final = "$out/evaluations/trials/$name/reserved"
-python -B dice-reader/evaluation/compare_capture.py --candidate $models --manifest $manifest --output $final --reserved
+python -B dice-reader/learning/benchmarks.py reserved --expected $rollCount --open
+$models = "dice-reader/out/checkpoints/trials/$name"
+$manifest = "dice-reader/out/cache/trials/$name/assisted.json"
+python -B dice-reader/evaluation/compare_capture.py --candidate $models --manifest $manifest --output $final --reserved --benchmark $sealed
+python -B dice-reader/evaluation/trial_changes.py "$final/report.json"
 ~~~
 
-To explain changes over time, set `$report` to the current `report.json` and `$previousReport` to the previous one from the same evaluation group. Omit `--previous` for the first report.
+The seal covers first exposures, original inputs, verification, exclusions, runner and scoring code. A change requires a new version. To correct a verification, pass `--recheck` with its `verification_id` to benchmarks.py. This archives both answers and requests a new reading. The first-use ledger marks an exposure when replay starts, including interrupted attempts. Treat repeated frames as regression evidence. Never select weights or thresholds using final scores.
+
+### Preview and restore the application
 
 ~~~powershell
-python -B dice-reader/evaluation/trial_changes.py $report --previous $previousReport
+python -B dice-reader/release/candidate.py preview $name
+$preview = "dice-reader/out/previews/$name"
+python -B dice-reader/evaluation/replay_video.py $video $output --runner "$preview/CaptureChecks.exe" --models "$preview/DiceReader" --events $events --compare-installed
 ~~~
 
-Open `changes.html` beside the current report. Compare the installed reader and candidate on identical frames. Check the previous candidate on unchanged rolls too. If the installed reader stayed the same, its score on the older and expanded sets measures how the mix affected that reader. Look for actual differences in the number of dice, their size and type. Changed labels, reassigned images and dropped rolls can also shift the average. Prior test rolls now serve as regression checks.
+Use an unused JSONL output path outside the preview. Supply reviewed intervals as a JSON array with `motion_ms`, `rest_ms`, `end_ms` and expected `total` (null for an empty or unreadable roll). Read the paired `.replay.json` report before deciding. It flags lost correct totals, extra wrong or stale frames and flicker. Check the timing difference, withheld rolls and displayed values in both logs. Run the preview's DiceReader.exe on the webcam. Try a reroll in place, a changed count and Space immediately after lock. Check the saved image and value against the overlay. Only the human trying the preview can confirm promotion.
+
+~~~powershell
+python -B dice-reader/release/candidate.py promote $name --video $output --confirm-webcam-and-promote $name
+python -B dice-reader/release/candidate.py rollback $backupID
+~~~
+
+The second command restores a previous build only when needed. Use the printed backup folder ID. Both operations retain the displaced reader and checker under `out/capture/previous`. A promoted preview carries the selected checkpoints for the next trial. A withdrawn ancestor blocks further adaptation until a clean baseline is restored.
 
 ### Check the detector at lower resolutions
 
@@ -129,13 +117,14 @@ After a trial, replay the same development rolls with each camera profile. Repla
 
 ~~~powershell
 foreach ($profile in '1080p','1440p') {
-    python dice-reader/evaluation/compare_capture.py --webcam-profile $profile --candidate dice-reader/out/checkpoints/trials/first-pass --manifest dice-reader/out/cache/trials/first-pass/assisted.json --output "dice-reader/out/evaluations/trials/first-pass-$profile"
+    $seal = (Get-Content dice-reader/out/cache/trials/first-pass/validation.json | ConvertFrom-Json).path
+    python dice-reader/evaluation/compare_capture.py --webcam-profile $profile --benchmark $seal --candidate dice-reader/out/checkpoints/trials/first-pass --manifest dice-reader/out/cache/trials/first-pass/assisted.json --output "dice-reader/out/evaluations/trials/first-pass-$profile"
 }
 ~~~
 
 Both readers see the same reduced image. Any empty reference gets matching camera settings and independent noise. The report maps detections to the original photo for scoring. Compare misses, abstentions and wrong totals against the native replay. Count each physical roll once across the three views. The simulator cannot validate a physical webcam's frame rate or autofocus.
 
-Open the [local synthetic example](../../dice-reader/out/evaluations/trials/demo-synthetic/index.html) to see the comparison page. To exercise the pipeline without personal data, run `python dice-reader/evaluation/smoke_capture_trial.py`. It uses generated labels, a temporary training fixture and the bundled demo images. It discards the temporary models when finished.
+Open the [local synthetic example](../../dice-reader/out/evaluations/trials/demo-synthetic/index.html) to see the comparison page. To exercise the pipeline without personal data, run `python -B dice-reader/evaluation/smoke_capture_trial.py --epochs`. It exercises a full epoch, diagnostics, preview packaging and checkpoint reuse in temporary folders.
 
 ### Compare two physical webcams
 

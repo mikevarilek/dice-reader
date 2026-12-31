@@ -45,6 +45,9 @@ def pack(folder, out, expected, exclude=()):
         raise ValueError("Incomplete render batch")
     profile=json.loads((folder/"settings.json").read_text(encoding="utf8")).get("photo_style",{})
     validate_sources(profile)
+    if expected=="train" and profile:
+        from trial_inputs import batch_receipt
+        batch_receipt.verify(folder)
     if (out/"index.json").exists():
         raise FileExistsError("Use a fresh output directory")
     out.mkdir(exist_ok=True,parents=True)
@@ -251,7 +254,7 @@ class Dice:
         rgb+=rng.normal(0,9,(n,1,1)).astype('f')
         return np.clip(rgb,0,255,out=rgb)
 
-    def shape(self,ids,rng,turn=0):
+    def shape(self,ids,rng,turn=0,*,rejects=None):
         typ,_,x,y,span,mx,my,ms=self.y[ids].T
         n=len(ids)
         labels=typ.astype(int)
@@ -268,7 +271,7 @@ class Dice:
             cy=y+span*rng.normal(0,.04 if self.robust else .028,n)
             aspect=rng.uniform(.96,1.04,(n,1)).astype('f')
             # Truncated dice and slices of the tray are rejection examples.
-            reject=rng.random(n)<.08
+            reject=rng.random(n)<.08 if rejects is None else rejects
             angle_offset=rng.uniform(-np.pi,np.pi,n)
             radius=rng.uniform(.72,1.25,n)*span
             cx[reject]+=radius[reject]*np.cos(angle_offset[reject])
@@ -286,9 +289,9 @@ class Dice:
         coords=np.stack([tx*9,ty*9,2.5*np.log(ms/width/.24)],axis=1).astype('f')
         return shape_input(self.camera(rgb,rng),rng),labels,coords
 
-    def hard_examples(self,rng,n,membership=None):
+    def hard_examples(self,rng,n,membership=None,*,ids=None):
         picker=rng if membership is None else membership
-        ids=(self.eligible[picker.integers(len(self.eligible),size=n)] if self.priority is None else
+        ids=ids if ids is not None else (self.eligible[picker.integers(len(self.eligible),size=n)] if self.priority is None else
              picker.choice(len(self.y),size=n,p=self.priority))
         # Non-dice are always negatives, even when a printed number is visible.
         _,_,cx,cy,span,_,_,_=self.y[ids].T
@@ -320,7 +323,7 @@ class Dice:
         coords=np.stack([tx*9,ty*9,2.5*np.log(ms/width*2.45)],axis=1).astype('f')
         return shape_input(self.camera(rgb,rng if train else None),rng if train else None),typ.astype(int),coords
 
-    def token(self,ids,rng,turn=0):
+    def token(self,ids,rng,turn=0,*,rejects=None):
         _,v,x,y,span,mx,my,ms=self.y[ids].T
         n=len(ids)
         labels=v.astype(int)
@@ -344,7 +347,7 @@ class Dice:
             shift=.145 if self.wide else .124 if self.context else .094 if self.robust else .066
             cx=mx+ms*rng.normal(0,shift,n)
             cy=my+ms*rng.normal(0,shift,n)
-            reject=rng.random(n)<(.10 if self.wide or self.context else .16)
+            reject=rng.random(n)<(.10 if self.wide or self.context else .16) if rejects is None else rejects
             angle_offset=rng.uniform(-np.pi,np.pi,n)
             distance=ms*rng.uniform(.80 if self.wide else .72 if self.context else .63,1.4,n)
             cx[reject]=mx[reject]+distance[reject]*np.cos(angle_offset[reject])

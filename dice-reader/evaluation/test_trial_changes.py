@@ -49,6 +49,17 @@ class TrialChanges(unittest.TestCase):
         with self.assertRaises(ValueError):
             compare(current,prior)
 
+    def test_motion_withheld_after_correct_read(self):
+        from replay_video import measure,comparison
+        events=[dict(rest_ms=100,end_ms=800,motion_ms=70,total=35)]
+        frame=dict(presented=500,selected=300,total=35,status="Total",boxes=[])
+        old=measure([frame],events)
+        new=measure([dict(frame,total=None,status="Check dice")],events)
+        self.assertTrue(new[0]["missed"])
+        self.assertEqual(comparison(old,new)[0]["warnings"],["lost correct total"])
+        stale=measure([dict(frame,selected=20,total=34),dict(frame,presented=600)],events)
+        self.assertEqual((stale[0]["wrong_frames"],stale[0]["stale_frames"],stale[0]["changes"]),(1,1,1))
+
     def test_no_denominator_or_history(self):
         row=frame("a",True,True)
         for r in ("installed","candidate"):

@@ -253,6 +253,14 @@ def main():
     parser.add_argument("--output",type=Path)
     parser.add_argument("--proof",action="store_true",help="Require upright contrast and correct token on clear proof crops")
     args=parser.parse_args()
+    settings=json.loads((args.batch/"settings.json").read_text(encoding="utf8"))
+    initial=None
+    if settings["split"]=="train" and settings.get("photo_style"):
+        import batch_receipt
+        require(args.rays and not args.wall and args.min_iou>=.97 and args.output and
+                args.output.resolve()==(args.batch/"pixels.json").resolve() and
+                args.mesh.resolve()==(args.batch/"audit").resolve(),"Use audit --rays and pixels.json for training")
+        initial=batch_receipt.snapshot(args.batch)
     results=Inspector(args.mesh,args.rays,args.side_marks).inspect(args.batch,args.wall)
     fixed="proof_angle" in json.loads((args.batch/"settings.json").read_text(encoding="utf8"))
     if args.output:
@@ -286,6 +294,10 @@ def main():
         worst=min(results,key=lambda r:r["iou"])
         require(worst["iou"]>=args.min_iou,
                 f"low mask IoU {worst['iou']:.4f} on {worst['file']} #{worst['mask_id']}")
+
+
+    if initial:
+        batch_receipt.pixels(args.batch,initial)
 
 
 if __name__=="__main__":

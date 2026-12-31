@@ -1,8 +1,14 @@
 # Reader status · 2026-12-31
 
+## Capture training loop
+
+The [epoch trial](../docs/guides/capture-trials.md) assigns groups persistently and requires blind verification of first photos. It adapts the detector, shape, guard and token models when their inputs qualify. With Windows 11 x64, Ryzen 7 5800, NumPy and Windows ML, `python -B dice-reader/evaluation/smoke_capture_trial.py --epochs` exercised 4,173 detector targets, 5,402 shape and guard examples each and 5,401 token examples in one epoch. Camera records were temporary fixtures. The installed and candidate readers each got the bundled mixed roll right (1/1) and displayed no total on the empty control (0/1 false totals). The preview passed 266 Capture checks and extraction checks. Its four checkpoints loaded as the next trial's starting point. The same test also exercised restoring the previous build in isolation.
+
+**The temporary candidate lost a total on the 4K recording.** With `--early-stop --webcam-profiles --video "$clip" --events .local/epoch-events.json` added to the command above, the trial selected epoch 1 after three passes. The [recording below](#camera-checks) provided 276 observations per build on the same CPU. The installed reader gave the expected totals at 3/3 readable stops. The preview gave 2/3. At 3.010 s both showed 3, 13, 11, 2 and 6. The preview displayed Check dice and withheld 35. At 9.299 s and 15.796 s both gave 6 and 32. Neither build changed a held reading within the eight annotated intervals or sent a total on any of the three clipped rolls. Median model times per box were 13.5 ms installed and 12.4 ms preview, 55 calls each. These related views of one development session cannot establish a speed or accuracy improvement. No candidate was installed. Physical testing remains open.
+
 ## ML detection
 
-The [matched trial](../docs/guides/capture-trials.md#train-with-matched-dice-and-whole-trays) can adapt a separate detector to approved frames and new renders. Run `python dice-reader/evaluation/smoke_capture_trial.py --detector` from the root to exercise training, Windows ML checks and paired replay on generated examples. This workflow check provides no physical accuracy estimate. The installed detector remains synthetic-only.
+The [matched trial](../docs/guides/capture-trials.md#train-with-matched-dice-and-whole-trays) can adapt a separate detector to approved frames and new renders. Run `python dice-reader/evaluation/smoke_capture_trial.py --epochs` from the root to exercise training, Windows ML checks and paired replay on generated examples. This workflow check provides no physical accuracy estimate. The installed detector remains synthetic-only.
 
 [Run Capture](out/capture/DiceReader/DiceReader.exe) · [Compare detections](out/evaluations/locator/index.html) · [Remaining work](../TODO.md#detection-improvements)
 

@@ -14,7 +14,7 @@ from PIL import Image
 
 from pack_regions import store
 from webcam_profiles import geometry
-from capture_policy import eligible, identifiers, fingerprint, DATA
+from capture_policy import eligible, identifiers, DATA
 from review_jobs import policy, validate_input
 from review_captures import CAPTURE_ROOT, check, read_json, region
 
@@ -35,6 +35,11 @@ def collect(root,sessions,held_sets,*,no_die=False,skip_corrupt=False):
     root=root.resolve()
     permitted=None
     skipped=Counter()
+    approved={}
+    if root==DATA/"captures":
+        from cohorts import current_training
+        approved={folder:(decision["annotation"],dict(job=key,revision=sha256((job/"approved.json").read_bytes()).hexdigest()))
+                  for key,(folder,_,_,job,decision) in current_training(DATA,skip_corrupt,export_only=True).items() if decision}
     if root.name=="captures":
         reserved,sets=(policy(root.parent) if (root.parent/"splits.json").exists() or (root.parent/"review").exists()
                        else (set(),set()))
@@ -56,10 +61,13 @@ def collect(root,sessions,held_sets,*,no_die=False,skip_corrupt=False):
             if permitted is not None and path.parent not in permitted:
                 continue
             label=path.with_name("annotation.json")
-            if not label.is_file():
+            if root==DATA/"captures" and path.parent not in approved:
+                skipped["no current approval"]+=1
+                continue
+            if not label.is_file() and path.parent not in approved:
                 skipped["no annotation"]+=1
                 continue
-            p,a=read_json(path),read_json(label)
+            p,a=read_json(path),approved[path.parent][0] if path.parent in approved else read_json(label)
             if p["session"]!=directory.name or p["frame_id"]!=path.parent.name:
                 raise ValueError(f"Folder and capture IDs disagree in {path}")
             if p["synthetic"] or not p.get("camera") or p.get("manual_boxes"):
@@ -121,7 +129,7 @@ def collect(root,sessions,held_sets,*,no_die=False,skip_corrupt=False):
                 row=dict(file=image,roll_id=p["session"]+"/"+p["roll_id"],
                          frame_id=p["frame_id"],rig=p["session"],dice=dice,sets=sorted(identifiers(a)),sensor=geometry(p))
                 if root==DATA/"captures":
-                    row["raw_source"]=fingerprint(path.parent)
+                    row["capture_sources"]=[approved[path.parent][1]]
                 candidates.append(row)
     # One image per roll. Prefer more complete annotations, never better predictions.
     rows=[]

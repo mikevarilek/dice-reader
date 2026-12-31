@@ -10,7 +10,7 @@ import test_capture_loop as fixture
 from capture_loop import approve, export, refresh
 from capture_plan import failure_tags, plan, mark_warnings
 from capture_policy import validate_sources
-from capture_trial import run
+from epoch_training import run_epochs as run
 from poly_data import Dice
 from prepare_captures import collect
 from review_captures import check
@@ -93,7 +93,7 @@ class Plan(unittest.TestCase):
         info = read_json(report)
         self.assertEqual((info["pending"],info["approved"]), (1,0))
         self.assertEqual(len(info["requests"]),6)
-        with self.assertRaisesRegex(ValueError, "Approve training"):
+        with self.assertRaisesRegex(ValueError, "separate sessions"):
             run(self.data, self.root/"scratch", "trial")
         labels = dict(self.labels,view="oblique",lighting="side")
         labels["dice"][0]["text"] = "2"

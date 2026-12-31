@@ -167,7 +167,7 @@ def plan(root, records, groups=None):
             retries = [max(r, RETRY.get(t, 0)) for r,t in zip(retries, earlier)]
         for d, tag, retry in zip(a["dice"], tags, retries):
             group = (d.get("set",a["set"]), d["dice_type"], d["die_id"])
-            counts = by_die[group]
+            counts = by_die[group] if d['die_id'] else Counter()
             if d["readable"]:
                 pair = d["dice_type"], d["value"]
                 recorded[pair] += 1

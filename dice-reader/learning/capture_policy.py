@@ -24,6 +24,20 @@ def identifiers(labels):
     return {v.strip().casefold() for v in values if v.strip()}
 
 
+def registry(root):
+    file=root/"roles.json"
+    keys=("sessions","sets","images","artwork")
+    if not file.exists():
+        if (root/"review/roles-required").exists():
+            raise ValueError("Restore missing roles.json before using captures")
+        return {k:{} for k in keys}
+    data=read(file)
+    if any(not isinstance(data.get(k),dict) or any(role not in ("training","comparison","reserved")
+           for role in data[k].values()) for k in keys):
+        raise ValueError("Invalid roles.json")
+    return data
+
+
 def rules(root):
     raw = read(root/"splits.json")
     def names(key):
@@ -31,7 +45,11 @@ def rules(root):
         if not isinstance(values,list) or not all(isinstance(s,str) and s.strip() for s in values):
             raise ValueError(f"Invalid {key} in splits.json")
         return {s.strip().casefold() for s in values}
-    return names("reserved_sessions") | names("comparison_sessions"), names("reserved_sets") | names("comparison_sets")
+    state=registry(root)
+    def protected(dim):
+        return {k for k,v in state[dim].items() if v!="training"}
+    return (names("reserved_sessions") | names("comparison_sessions") | protected("sessions"),
+            names("reserved_sets") | names("comparison_sets") | protected("sets"))
 
 
 def fingerprint(folder):
@@ -56,6 +74,9 @@ def eligible(root, sessions, sets, *, skip_corrupt=False, validate=None, links=N
     counts = Counter()
     rows, blocked = [], set()
     protected_sessions, protected_sets = set(sessions), set(sets)
+    state=registry(root)
+    reserved_artwork={s.casefold() for role in ("comparison","reserved")
+                      for s in read(root/"splits.json").get(role+"_artwork",[])} if (root/"splits.json").exists() else set()
     roll_sets = defaultdict(set)
     by_image, by_roll = defaultdict(set), defaultdict(set)
     for folder in sorted((root/"captures").glob("*/*")):
@@ -76,6 +97,8 @@ def eligible(root, sessions, sets, *, skip_corrupt=False, validate=None, links=N
                     or ids[2]!=folder.name or not re.fullmatch(r"/Date\((\d+)\)/",p["time"])):
                 raise ValueError("Invalid capture identity or time")
             key = tuple(ids[:2])
+            if digest and state["images"].get(digest.hex(),"training")!="training":
+                blocked.add(key)
             # A portable import or an old copy of splits.json can omit the
             # original reservation. Honor the group embedded at capture too.
             collection = p.get("collection", "training")
@@ -94,12 +117,17 @@ def eligible(root, sessions, sets, *, skip_corrupt=False, validate=None, links=N
             a = read(folder/"annotation.json") if (folder/"annotation.json").exists() else None
             groups.update(identifiers(a or {}))
             decision = root/"review"/fingerprint(folder)[:20]/"approved.json"
+            if decision.with_name("hold.json").exists() and links is None:
+                blocked.add(key)
             if decision.exists():
                 record = read(decision)
                 if record["id"] != decision.parent.name:
                     raise ValueError("Approval ID mismatch")
                 groups.update(identifiers(record["labels"]))
                 groups.update(identifiers(record["annotation"]))
+                artwork=record["annotation"].get("artwork")
+                if artwork and (artwork in reserved_artwork or state["artwork"].get(artwork,"training")!="training"):
+                    blocked.add(key)
             roll_sets[key].update(groups)
             if collection in ("comparison", "reserved"):
                 protected_sets.update(groups)
@@ -133,6 +161,13 @@ def eligible(root, sessions, sets, *, skip_corrupt=False, validate=None, links=N
     return active, counts
 
 
+def verify_evidence(job,decision):
+    for name,stamp in decision.get("evidence",{}).items():
+        if (name not in ("draft","check","resolution","task") or
+                sha256((job/(name+".json")).read_bytes()).hexdigest()!=stamp):
+            raise ValueError(f"Approved review evidence changed in {job}")
+
+
 def active_references(root=DATA,skip_corrupt=False):
     """Resolve current approved views without trusting a cached library index."""
     rows,_ = eligible(root,*rules(root),skip_corrupt=skip_corrupt)
@@ -146,7 +181,10 @@ def active_references(root=DATA,skip_corrupt=False):
         job = fingerprint(folder)[:20]
         path = root/"review"/job/"approved.json"
         if path.exists():
-            yield folder, job, read(path), sha256(path.read_bytes()).hexdigest()
+            record=read(path)
+            verify_evidence(path.parent,record)
+            if not path.with_name("hold.json").exists():
+                yield folder, job, record, sha256(path.read_bytes()).hexdigest()
 
 
 def validate_sources(style,root=DATA,skip_corrupt=False):
@@ -161,3 +199,23 @@ def validate_sources(style,root=DATA,skip_corrupt=False):
     sources = style["capture_sources"]
     if not sources or any(s["job"] not in current or current[s["job"]]!=s["revision"] for s in sources):
         raise ValueError("Photo style uses a reserved, superseded or missing camera approval. Refit the style.")
+
+
+def validate_surface(profile,root=DATA):
+    """Check the exact observation before rendering and again before training."""
+    key=profile["job"]
+    revision=profile["revision"]
+    state=registry(root)
+    for _,job,decision,stamp in active_references(root):
+        if key!=job or revision!=stamp:
+            continue
+        a=decision["annotation"]
+        note=root/"review"/key/("background-"+stamp+".json")
+        item=read(note)
+        if (state["sessions"].get(a["session"].casefold())=="training" and
+                item["status"] in ("new","covered") and item["job"]==job and item["revision"]==stamp and
+                profile["surface"]==a.get("surface")==item["surface"] and
+                profile.get("artwork","")==a.get("artwork","") and
+                profile["note_sha256"]==sha256(note.read_bytes()).hexdigest()):
+            return
+    raise ValueError("Surface recipe needs a current training approval and matching background note")

@@ -342,7 +342,7 @@ def write_summary(report, root, folder):
     (folder/"index.html").write_text(body, encoding="utf8")
 
 
-def compare(root, candidate, manifest, output,skip_corrupt=False,profile=None, *, reserved=False):
+def compare(root, candidate, manifest, output,skip_corrupt=False,profile=None, *, reserved=False, benchmark=None, without_reference=False):
     root, candidate, manifest = root.resolve(), candidate.resolve(), manifest.resolve()
     require(not output.exists(), "Choose a fresh comparison directory")
     if reserved:
@@ -352,11 +352,35 @@ def compare(root, candidate, manifest, output,skip_corrupt=False,profile=None, *
                 frozen["splits_sha256"]==split_digest(root,manifest) and
                 frozen["installed"]==model_hashes(INSTALLED) and frozen["candidate"]==model_hashes(candidate),
                 "Final replay requires the frozen trial, original split and native views")
-    selected, skipped = select(root, manifest,skip_corrupt,reserved=reserved)
+    import benchmarks
+    role="reserved" if reserved else "comparison"
+    if benchmark is None and (manifest.parent/"validation.json").exists() and not reserved:
+        benchmark=Path(read_json(manifest.parent/"validation.json")["path"])
+    require(benchmark,"Use a sealed benchmark")
+    batch=benchmarks.load(root,benchmark,role,RUNNER,manifest)
+    selected=batch["frames"]
+    skipped=Counter(item[2] for item in batch["excluded"])
+    if reserved:
+        from epoch_training import verify_trial
+        verify_trial(root,candidate,manifest)
+        require(not without_reference,"Use the original reference for final scoring")
+        for row in selected:
+            used=root/"benchmarks/used"/(row["hashes"]["frame.png"]+".json")
+            used.parent.mkdir(parents=True,exist_ok=True)
+            row["first_use"]=not used.exists()
+            if row["first_use"]:
+                with used.open("x") as file:
+                    json.dump(dict(version=benchmark.stem,candidate=frozen["candidate"],report=str(output)),file)
+    if without_reference:
+        for row in selected:
+            row["hashes"].pop("empty.png",None)
     provenance = dict(training_manifest_sha256=digest(manifest), splits_sha256=split_digest(root,manifest),
                       runner_sha256=digest(RUNNER), installed=model_hashes(INSTALLED),
                       candidate=model_hashes(candidate), cpu=os.environ.get("PROCESSOR_IDENTIFIER",platform.processor()),
                       platform=platform.platform())
+    if (candidate/"trial.json").exists():
+        trial=read_json(candidate/"trial.json")
+        provenance["training_exposures"]=[trial.get("approvals",{}),*[r["approvals"] for r in trial.get("ancestors",[])]]
     result = replay(root, candidate, selected, profile)
     require(digest(manifest) == provenance["training_manifest_sha256"]
             and split_digest(root,manifest) == provenance["splits_sha256"]
@@ -367,12 +391,20 @@ def compare(root, candidate, manifest, output,skip_corrupt=False,profile=None, *
         folder = root/"captures"/row["session"]/row["frame_id"]
         require(all(digest(folder/key) == value for key,value in row["hashes"].items()),
                 "Comparison capture changed during replay")
+    if benchmark:
+        benchmarks.load(root,benchmark,role,RUNNER,manifest)
+        provenance.update(benchmark=benchmark.stem,excluded=batch["excluded"])
     label = "Reserved test" if reserved else "Development comparison"
     report = dict(cohort="reserved" if reserved else "development",
                   protocol=f"{label}. First camera frame per roll. Automatic count, single frame, "
                   "saved empty reference when available. Excludes decode and model loading. Includes first use. "
                   "Alternating reader order. Training exclusions are relative to the supplied manifest.",
                   provenance=provenance, frames=selected, skipped=skipped, **summarize(selected,result))
+    if reserved and benchmark:
+        fresh=sum(row["first_use"] for row in selected)
+        report["protocol"]+=f" First use {fresh}/{len(selected)}. Previously scored cases are regression checks."
+    if without_reference:
+        report["protocol"]=report["protocol"].replace("saved empty reference when available","reference disabled")
     if profile is not None:
         report["protocol"] += (f" Simulated {profile} profile, capped at source resolution. "
                                "Photos and coordinates shown are the originals. These are paired views of the same rolls.")
@@ -391,11 +423,12 @@ if __name__ == "__main__":
         parser.add_argument(option,type=Path,required=True)
     parser.add_argument("--skip-corrupt",action="store_true",help="Omit damaged camera records and count exclusions")
     parser.add_argument("--webcam-profile",choices=SIZES,help="Replay paired, reduced camera views instead of native images")
+    parser.add_argument("--benchmark",type=Path,required=True,help="Sealed inventory from benchmarks.py")
     parser.add_argument("--reserved",action="store_true",help="Explicit final replay of frozen trial on preassigned reserved rolls")
     args = parser.parse_args()
     try:
         report = compare(args.root,args.candidate,args.manifest,args.output,args.skip_corrupt,args.webcam_profile,
-                         reserved=args.reserved)
+                         reserved=args.reserved,benchmark=args.benchmark)
     except (KeyError,ValueError,TypeError,OSError,subprocess.SubprocessError) as exc:
         parser.error(str(exc))
     print(json.dumps({role:report[role] for role in ROLES},indent=2))

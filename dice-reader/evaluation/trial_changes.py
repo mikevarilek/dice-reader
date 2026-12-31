@@ -63,7 +63,7 @@ def compare(current, previous=None):
         notes.append(f"{len(old)} previous frames. {len(old.keys()-now.keys())} previous roll IDs dropped. "
                      f"{len(changed)} changed or reassigned frames excluded from the unchanged and added groups.")
         a,b = previous["provenance"],current["provenance"]
-        same_protocol = a["runner_sha256"]==b["runner_sha256"] and previous["protocol"]==current["protocol"]
+        same_protocol = a["runner_sha256"]==b["runner_sha256"] and previous["protocol"].split(" First use ")[0]==current["protocol"].split(" First use ")[0]
         if same and same_protocol:
             prior_score = counts([old[k] for k in same],"candidate")
             latest_score = counts(cohorts["Unchanged rolls"],"candidate")
@@ -77,7 +77,7 @@ def compare(current, previous=None):
                        old[k]["candidate"]["counts"].get("exact",0)==direction]
                 notes.append(f'{label} since previous candidate ({len(ids)}) · {", ".join(ids) or "None"}')
         prior = next((r for r in ("installed","candidate") if a[r]==b["installed"]),None)
-        stable = (prior and same_protocol and
+        stable = (same and prior and same_protocol and
                   all(old[k][prior]["counts"]==now[k]["installed"]["counts"] for k in same))
         if stable:
             before = counts(old.values(),prior)
@@ -104,6 +104,9 @@ def compare(current, previous=None):
 def render(report, previous=None):
     groups,notes = compare(report,previous)
     base = groups["All current rolls"]
+    if any("first_use" in row for row in base):
+        groups["First use"]=[r for r in base if r.get("first_use")]
+        groups["Previously scored"]=[r for r in base if not r.get("first_use")]
     left,right = [counts(base,r) for r in ("installed","candidate")]
     body = ['<!doctype html><html lang="en"><meta charset="utf-8"><title>Accuracy changes</title>',
             '<style>body{font:16px/1.5 system-ui;color:#163831;max-width:1100px;margin:3em auto;padding:0 4%}'
@@ -111,6 +114,8 @@ def render(report, previous=None):
             'tr:nth-child(even){background:#edf6f4}table{width:100%;border-collapse:collapse}'
             'section{overflow:auto}a{color:#006253}h2{margin-top:1.6em}</style>',
             '<h1>How did accuracy change?</h1>',
+            ('<p><strong>No unchanged benchmark. Historical differences cannot establish improvement or regression.</strong></p>'
+             if previous and not groups["Unchanged rolls"] else ''),
             f'<p>{escape(report["protocol"])}</p>',
             f'<p>Exact readable rolls went from <b>{fraction(left["exact"],left["readable_rolls"])}</b> '
             f'to <b>{fraction(right["exact"],right["readable_rolls"])}</b> on the same frames. '
@@ -155,6 +160,30 @@ def render(report, previous=None):
                                 f'<td>{fraction(c["raw_joint"],c["readable"])}</td>'
                                 f'<td>{fraction(c["right"],c["readable"])}</td></tr>')
         body.append('</table></section><p>Value scores use readable dice. The last two columns include missed dice in the denominator.</p>')
+    body.append('<h2>Where do results differ?</h2><p>Each row counts whole rolls. Categories overlap. '
+                'Small groups describe these sessions only.</p><section><table><tr><th>Group</th><th>Condition</th>'
+                '<th>Installed exact</th><th>Candidate exact</th><th>Gained / lost</th>'
+                '<th>Accepted errors, old / new</th><th>Misses, old / new</th></tr>')
+    for name,rows in groups.items():
+        buckets={}
+        for r in rows:
+            dice=r["truth"]["dice"]
+            angles=[d["view_angle_deg"] for d in dice if d.get("view_angle_deg") is not None]
+            labels={"surface "+r["truth"].get("surface","unknown"),"session "+r["session"],"set "+r["set"],
+                    "dice "+str(len(dice)),"with reference" if "empty.png" in r["hashes"] else "no reference",
+                    "angle unknown" if not angles else "over 15 degrees" if max(angles)>15 else "up to 15 degrees"}
+            labels.update(d["dice_type"] for d in dice)
+            labels.update("under 100 px" if min(d["die_xywh"][2:])<100 else "100 px or more" for d in dice)
+            for label in labels:
+                buckets.setdefault(label,[]).append(r)
+        for label,subset in sorted(buckets.items()):
+            a,b=[counts(subset,k) for k in ("installed","candidate")]
+            changes=Counter(r["candidate"]["counts"].get("exact",0)-r["installed"]["counts"].get("exact",0)
+                            for r in subset)
+            body.append(f'<tr><td>{escape(name)}</td><td>{escape(label)}</td><td>{fraction(a["exact"],a["readable_rolls"])}</td>'
+                        f'<td>{fraction(b["exact"],b["readable_rolls"])}</td><td>{changes[1]} / {changes[-1]}</td>'
+                        f'<td>{a["accepted_errors"]} / {b["accepted_errors"]}</td><td>{a["missed"]} / {b["missed"]}</td></tr>')
+    body.append('</table></section>')
     body.append('<h2>Which rolls changed from installed to candidate?</h2>')
     for label,i in [("Became exact",1),("Lost an exact result",-1)]:
         items = [escape(r["session"]+"/"+r["roll_id"]) for r in base

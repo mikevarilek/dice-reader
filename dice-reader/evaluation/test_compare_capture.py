@@ -192,14 +192,13 @@ class CompareCapture(unittest.TestCase):
         results=[dict(index=0,installed=result([]),candidate=result([read()],3))]
         with patch.object(replay,"RUNNER",self.runner), patch.object(replay,"replay",return_value=results) as run, \
                 patch.object(replay,"model_hashes",side_effect=lambda path:frozen["installed" if path==replay.INSTALLED else "candidate"]):
-            r=replay.compare(self.root,self.root,self.manifest,self.output,reserved=True)
-            self.assertEqual(r["cohort"],"reserved")
-            self.assertEqual([row["session"] for row in r["frames"]],["final"])
+            with self.assertRaisesRegex(ValueError,"sealed benchmark"):
+                replay.compare(self.root,self.root,self.manifest,self.output,reserved=True)
             for key in ("candidate","installed","splits_sha256","training_manifest_sha256"):
                 save_json(self.root/"trial.json",dict(frozen,**{key:"changed"}))
                 with self.assertRaisesRegex(ValueError,"frozen trial"):
                     replay.compare(self.root,self.root,self.manifest,self.output/"changed",reserved=True)
-            self.assertEqual(run.call_count,1)
+            self.assertEqual(run.call_count,0)
 
     def test_incomplete_first_photo_cannot_be_replaced_by_retry(self):
         folder = self.frame()
@@ -300,8 +299,9 @@ class CompareCapture(unittest.TestCase):
             dict(index=1,installed=result([read()],3),candidate=result([])),
             dict(index=2,installed=result([read()],3),candidate=result([]))]
         with patch.object(replay,"RUNNER",self.runner), patch.object(replay,"model_hashes",return_value={}), \
-                patch.object(replay,"replay",return_value=results):
-            replay.compare(self.root,self.root,self.manifest,self.output)
+                patch.object(replay,"replay",return_value=results), \
+                patch("benchmarks.load",return_value=dict(frames=replay.select(self.root,self.manifest)[0],excluded=[])):
+            replay.compare(self.root,self.root,self.manifest,self.output,benchmark=self.runner)
             with self.assertRaisesRegex(ValueError,"fresh"):
                 replay.compare(self.root,self.root,self.manifest,self.output)
         report = read_json(self.output/"report.json")

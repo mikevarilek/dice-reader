@@ -35,7 +35,7 @@ The first stage trains for 10,500 updates. The second loads the first stage’s 
 
 The selected detector used synthetic scenes only. [Reserve evaluation sets and sessions](capture-trials.md#decide-which-dice-to-set-aside) before collecting training photos. Review every visible die in Capture, including unreadable ones. Confirm clear trays and draw **No die** boxes around false detections.
 
-The [detector trainer](../../dice-reader/learning/train_locator.py) accepts repeated `--session` arguments. Start with the printed stage command from step 1, give it a new output path and add the training session IDs. It reads the latest saved **in-app annotation** for each eligible roll. Each selected session must supply at least one complete schema-2 annotation with a named set or tray. A skipped box disqualifies the frame. Review Dice approvals in a separate file do not replace the original annotation here. Check the camera rows in `training.jsonl` before comparing runs.
+The [detector trainer](../../dice-reader/learning/train_locator.py) accepts repeated `--session` arguments. Start with the printed stage command from step 1, give it a new output path and add the training session IDs. It reads the current **Review Dice approval** for each eligible training roll. Every selected session needs an active approval. Held, superseded and reserved views stay out. Check the camera rows in `training.jsonl` before comparing runs.
 
 ## Check the detector
 

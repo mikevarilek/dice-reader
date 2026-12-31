@@ -2,7 +2,7 @@
 
 Use a progressive, fixed-resolution, limited-range BT.709 clip. Media Foundation
 decodes locally. A temporary NV12 file separates decoding from the timed pass.
-At UHD this needs about 119 MiB per second. Only the JSONL results are kept.
+At UHD this needs about 119 MiB per second. Keep the JSONL observations and the replay receipt together.
 """
 import argparse
 from contextlib import contextmanager
@@ -132,6 +132,53 @@ def report(path):
     print(path)
 
 
+def measure(rows,events):
+    results=[]
+    last_end=-1
+    for event in events:
+        rest,end=event["rest_ms"],event["end_ms"]
+        samples=[r for r in rows if rest<=r["presented"]<end]
+        if not samples or rest<last_end:
+            raise ValueError("Review event boundaries and replay coverage")
+        last_end=end
+        decisions=[r for r in samples if r["total"] is not None]
+        first=decisions[0] if decisions else None
+        def layout(row):
+            return sorted((d["Sides"],d["Guess"],d["Accepted"]) for d in row["boxes"] or [])
+        held=next((r for r in samples if r["status"] is not None),None)
+        results.append(dict(event,first_total=first["total"] if first else None,
+            held_ms=held["presented"]-rest if held else None,latency_ms=first["presented"]-rest if first else None,
+            missed=not decisions and event["total"] is not None,
+            wrong_frames=sum(r["total"]!=event["total"] for r in decisions),
+            stale_frames=sum(r["selected"] is not None and r["selected"]<event.get("motion_ms",0) for r in decisions),
+            changes=sum(a["status"] is not None and (a["status"]!=b["status"] or a["total"]!=b["total"] or layout(a)!=layout(b))
+                        for a,b in zip(samples,samples[1:]))))
+    return results
+
+
+def comparison(baseline,candidate):
+    if not baseline or len(baseline)!=len(candidate):
+        raise ValueError("Missing paired motion intervals")
+    results=[]
+    for old,new in zip(baseline,candidate):
+        if any(old[k]!=new[k] for k in ("rest_ms","end_ms","total")):
+            raise ValueError("Replay event mismatch")
+        def correct(r):
+            return r["total"] is not None and r["first_total"]==r["total"] and not r["wrong_frames"]
+        warnings=[]
+        if correct(old) and not correct(new):
+            warnings.append("lost correct total")
+        for k in ("wrong_frames","changes","stale_frames"):
+            if new[k]>old[k]:
+                warnings.append("more "+k.replace("_"," "))
+        latency=None
+        if old["held_ms"] is not None and new["held_ms"] is not None:
+            latency=round(new["held_ms"]-old["held_ms"],1)
+        results.append(dict(rest_ms=new["rest_ms"],expected=new["total"],installed=old["first_total"],
+                            candidate=new["first_total"],change_ms=latency,warnings=warnings))
+    return results
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("video", type=Path)
@@ -140,8 +187,17 @@ def main():
     parser.add_argument("--offset-ms", type=int, default=0, help="Start sampling this many milliseconds into the video")
     parser.add_argument("--locator",type=Path,help="Run the specified candidate locator")
     parser.add_argument("--runner",type=Path,default=RUNNER,help="Matching CaptureChecks executable")
+    parser.add_argument("--compare-installed",action="store_true",help="Replay the same decoded recording on the installed build too")
+    parser.add_argument("--events",type=Path,help="Reviewed JSON intervals with rest_ms, end_ms and total")
+    parser.add_argument("--models",type=Path,default=MODELS,help="Packaged candidate model folder")
     args = parser.parse_args()
-    if not args.runner.is_file() or not MODELS.is_dir():
+    if args.compare_installed and (not args.events or args.locator):
+        parser.error("Use reviewed events and the complete packaged reader for a paired replay")
+    from compare_capture import digest, model_hashes
+    baseline=args.output.with_suffix(".installed.jsonl")
+    if args.compare_installed and baseline.exists():
+        parser.error("Choose a new comparison path")
+    if not args.runner.is_file() or not args.models.is_dir():
         parser.error("Build Capture with release/build_capture.py first")
     if args.offset_ms < 0 or args.output.exists() or not args.video.is_file():
         parser.error("Use a nonnegative offset, existing local recording and unused output path")
@@ -149,10 +205,34 @@ def main():
     with tempfile.TemporaryDirectory(dir=args.output.parent) as tmp:
         raw = Path(tmp) / "frames.nv12"
         decode(args.video.resolve(), raw, args.offset_ms)
+        if args.compare_installed:
+            installed=model_hashes(MODELS)
+            runner=digest(RUNNER)
+            subprocess.run([RUNNER,"--video-replay",MODELS,raw,baseline,
+                            "reference" if args.reference else "auto"],check=True)
         extra = [args.locator] if args.locator else []
-        subprocess.run([args.runner, "--video-replay", MODELS, raw, args.output,
+        subprocess.run([args.runner, "--video-replay", args.models, raw, args.output,
                         "reference" if args.reference else "auto", *extra], check=True)
     report(args.output)
+    rows=[json.loads(line) for line in args.output.read_text().splitlines()]
+    hashes=model_hashes(args.models)
+    if args.locator:
+        hashes["locator.onnx"]=digest(args.locator)
+    record=dict(output=digest(args.output),frames=len(rows),models=hashes,runner=digest(args.runner),
+                reference=args.reference,video=digest(args.video),offset_ms=args.offset_ms)
+    if args.events:
+        events=json.loads(args.events.read_text(encoding="utf8"))
+        record.update(events=digest(args.events),rolls=measure(rows,events))
+        print(json.dumps(record["rolls"],indent=2))
+        if args.compare_installed:
+            if installed!=model_hashes(MODELS) or runner!=digest(RUNNER):
+                raise ValueError("Installed reader changed during replay")
+            old=measure([json.loads(s) for s in baseline.read_text().splitlines()],events)
+            changes=comparison(old,record["rolls"])
+            record.update(baseline=dict(models=installed,runner=runner,output=digest(baseline),rolls=old),
+                          comparison=changes)
+            print(json.dumps(changes,indent=2))
+    args.output.with_suffix(".replay.json").write_text(json.dumps(record,indent=2),encoding="utf8")
 
 
 if __name__ == "__main__":

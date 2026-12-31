@@ -4,6 +4,8 @@ Run inside Blender with factory startup. Never import these sets as Studio crops
 """
 import argparse
 import math
+import json
+import re
 from pathlib import Path
 import random
 import sys
@@ -18,7 +20,7 @@ from render_distractors import Props, matrix
 SURFACES = ("map", "mousepad", "worn", "border", "gingham", "desk")
 
 
-def artwork(name, seed):
+def artwork(name, seed, profile=None):
     # A tile covers the central 20 Blender units of the 36-unit ground plane.
     # Draw the prints in linear light. The camera, shadows, bump and glare
     # are rendered together with the dice.
@@ -40,7 +42,13 @@ def artwork(name, seed):
     def disc(cx,cy,r):
         return (x-cx)**2+(y-cy)**2<r*r
 
-    if name=="map":
+    if profile and profile["design"]=="grain":
+        grain=(v+.08*np.sin(.72*u+v)+.07*np.sin(.21*u-1.4*v))*profile["scale"]
+        fiber=np.sin(28*grain+2*np.sin(7*grain)+.42*np.sin(87*grain))
+        fraction=np.clip(.5+.12*fiber+.20*np.sin(8*grain)+.1*np.cos(2*grain),0,1)[:,:,None]
+        dark,light=map(color,profile["palette"])
+        c[:]=dark+fraction*(light-dark)
+    elif name=="map":
         # Island contours, route, compass rose and mountain symbols.
         z = np.zeros_like(u)
         for i in range(14):
@@ -98,6 +106,9 @@ def artwork(name, seed):
         fill((abs(u%unit-.06)<.011)|(abs(v%unit-.06)<.011),"523a3c")
     else:
         c[:]=color("947151")*(1+.18*np.sin(44*y+3*np.cos(.7*x+y)))[:,:,None]
+    if profile and profile["design"]!="grain":
+        dark,light=map(color,profile["palette"])
+        c[:]=dark+np.clip(c.mean(axis=2,keepdims=True)**.6,0,1)*(light-dark)
     c *= rng.uniform(.83,1.1,(n,n,1)).astype('f')
     image=bpy.data.images.new("Print "+name,width=n,height=n,float_buffer=True)
     image.colorspace_settings.name="Non-Color"
@@ -132,11 +143,15 @@ def desk():
 class Session(studio.Session):
     def trays(self,scenes,rig):
         args=self.args
-        index=SURFACES.index(rig)
-        self.meta["rigs"][rig] = dict(design=rig, seed=args.seed+index)
+        index=args.rigs.index(rig)
+        profile=args.surface_profile
+        design=profile["design"] if profile else rig
+        if profile:
+            self.meta["surface_profile"]=profile
+        self.meta["rigs"][rig] = dict(design=design, seed=args.seed+index)
         rng=random.Random(f"{args.seed}:{rig}")
-        self.ground.active_material=artwork(rig,args.seed+index)
-        props=desk() if rig=="desk" else None
+        self.ground.active_material=artwork(design,args.seed+index,profile)
+        props=desk() if design=="desk" or (profile and index==1) else None
         light=studio.illuminate(self.scene,self.lights,rng,rng.choice(["window","diffuse","softbox"]))
         view=studio.camera(self.scene,self.cam,(960,640),(0,0,.97),rng.uniform(.018,.12),44.,15.4,.79,.23)
         empty=self.shot(scenes,rig+"_empty",rig,[],view,rng,light,.6,"empty")
@@ -164,6 +179,7 @@ def main():
     parser.add_argument("--trays",type=int,default=2)
     parser.add_argument("--samples",type=int,default=12)
     parser.add_argument("--cpu",action="store_true")
+    parser.add_argument("--surface-profile",type=Path,help="Procedural surface recipe linked to an approved observation")
     args=parser.parse_args(sys.argv[sys.argv.index("--")+1:])
     if args.trays<2 or args.samples<1 or bpy.data.filepath:
         parser.error("Start from factory settings and render at least two rolls per surface")
@@ -173,6 +189,18 @@ def main():
     args.styles={"train":("aqua","drift","bone","rouge","night"),"dev":("lagoon","shell","scarlet"),
                  "test":("jade","lilac","violet")}[args.split]
     args.rigs=SURFACES
+    if args.surface_profile:
+        profile=json.loads(args.surface_profile.read_text(encoding="utf8"))
+        if (profile["design"] not in (*SURFACES,"grain") or not .25<=profile["scale"]<=4
+                or len(profile["palette"])!=2 or not all(re.fullmatch("[0-9a-fA-F]{6}",c) for c in profile["palette"])
+                or not re.fullmatch("[a-z0-9_-]{1,48}",profile["surface"])):
+            parser.error("Invalid procedural design, palette, surface or scale")
+        if args.split=="train":
+            sys.path.insert(0,str(Path(__file__).resolve().parents[2]/"dice-reader/learning"))
+            from capture_policy import validate_surface
+            validate_surface(profile)
+        args.surface_profile=profile
+        args.rigs=[profile["surface"]+suffix for suffix in ("-plain","-objects")]
     # Session.run installs a temporary ground before each surface is drawn.
     for key in args.rigs:
         studio.m.GROUNDS[key]=studio.m.GROUNDS["lab"]

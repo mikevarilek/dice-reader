@@ -32,7 +32,7 @@ def annotation(p, labels, *, approved=False):
         require(typ in TYPES and isinstance(identifier, str), "Invalid die type or ID")
         if approved:
             group = d.get("set",labels["set"])
-            require(valid_name(group) and valid_name(identifier) and (group,identifier) not in ids,
+            require(valid_name(group) and (not identifier or (valid_name(identifier) and identifier!="unknown" and (group,identifier) not in ids)),
                     "Use a unique set and physical ID for each die")
             ids.add((group,identifier))
         zero = typ == "d10" and text == "0"
@@ -105,12 +105,17 @@ def assess(job, p, human):
     draft = agent_result(job, "draft", p, reasons)
     second = agent_result(job, "check", p, reasons)
     resolution = agent_result(job, "resolution", p, reasons)
+    if draft and second and draft.get("run_id",draft["agent"])==second.get("run_id",second["agent"]):
+        reasons.append("Second reviewer must use a distinct run")
+        second=None
     notes = "\n".join(r["agent"]+" \u2014 "+r["notes"] for r in (draft, second, resolution) if r)
     base = (resolution or second or draft or {}).get("labels") or human or dict(set="", dice=[], no_die=[])
     labels = dict(base, set=(human or {}).get("set") or base["set"])
     if human and base is not human:
         # Associate saved IDs by an unambiguous location, never by agent order.
         for d in labels["dice"]:
+            d["die_id"]=""
+            d.pop("set",None)
             candidates = [h for h in human["dice"] if iou(h["box"], d["box"]) > .5]
             if len(candidates) == 1:
                 saved = candidates[0]
@@ -120,6 +125,10 @@ def assess(job, p, human):
                     d["die_id"] = saved["die_id"]
                     if not saved.get("set"):
                         d.pop("set", None)
+    if not human:
+        for d in labels["dice"]:
+            d["die_id"]=""
+            d.pop("set",None)
     if not draft:
         reasons.append("Needs a first reading")
     if not human:

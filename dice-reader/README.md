@@ -27,7 +27,7 @@ Capture can also learn a background from a steady, clear tray. It checks for sma
 
 Press **Space** to start labeling. Each launch gets a session ID automatically. Repeated views of one roll keep their roll ID. All camera photos join one local pool. Capture leaves training and comparison decisions to the [trial tools](../docs/guides/capture-trials.md#decide-which-dice-to-set-aside).
 
-After review, check **Capture intake** → **Backgrounds** for unfamiliar surfaces. Ask Codex to [train on approved rolls](../skills/train-captures/SKILL.md) to include matched Blender dice and update the detector in a separate trial.
+After review, check **Capture intake** → **Backgrounds** for unfamiliar surfaces. Ask Codex to [train on approved rolls](../skills/train-captures/SKILL.md) to include matched Blender dice and reviewed surfaces in a separate trial. Run `Review Dice.cmd --verify` for blind first-photo checks. Each training epoch covers the eligible detector and reader examples. See the [trial guide](../docs/guides/capture-trials.md) for model selection, preview builds and rollback.
 
 Set and die IDs are optional here. Use **Ctrl+D** or add them later in Review Dice. Reuse a name such as `jade` for the same physical set across sessions. If you want to compare different sets, restart the reader between them so they can be separated.
 

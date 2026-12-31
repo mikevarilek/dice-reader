@@ -1,5 +1,6 @@
 """Camera-derived training data stays in its source split, including fitted finishes."""
 import json
+from PIL import Image
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
@@ -8,7 +9,7 @@ from unittest.mock import patch
 from capture_loop import resolve
 from review_jobs import read_json, save_json
 from test_capture_intake import fixture
-from trial_inputs import approved_frames, digest, matched_batches
+from trial_inputs import batch_receipt, approved_frames, digest, matched_batches
 
 
 class TrialInputs(unittest.TestCase):
@@ -50,8 +51,12 @@ class TrialInputs(unittest.TestCase):
                         pixels.append(dict(file=filename,mask_id=1,value=i+1,sides=6,iou=1))
                     print(json.dumps(dict(base,file=filename,**entry)),file=f)
         save_json(self.batch/"pixels.json",pixels)
+        for path in [p["file"] for p in pixels]+["mask.png","scenes-0.png"]:
+            Image.new("RGB",(12,12),(len(path),ord(path[-5]),0)).save(self.batch/path)
         for suffix in ("json","npz"):
-            (self.batch/("audit."+suffix)).touch()
+            (self.batch/("audit."+suffix)).write_bytes(b"fixture")
+        batch_receipt.mesh(self.batch,self.batch/"audit",batch_receipt.inputs(self.batch))
+        batch_receipt.pixels(self.batch,batch_receipt.snapshot(self.batch))
         sheet=self.proof/"sheet.png"
         sheet.write_bytes(b"fixture")
         task=dict(source=self.job,revision=item["revision"],position=item["position"],sheet=sheet.name,sha256=digest(sheet))
@@ -84,6 +89,22 @@ class TrialInputs(unittest.TestCase):
         (self.records[self.job][0]/"frame.png").write_bytes(b"changed")
         with self.assertRaisesRegex(ValueError,"changed"):
             approved_frames(self.records)
+
+    def test_exchanged_rgb_after_validation(self):
+        a,b=[self.batch/f"labels-{i}.png" for i in (0,1)]
+        left,right=a.read_bytes(),b.read_bytes()
+        a.write_bytes(right)
+        b.write_bytes(left)
+        with self.assertRaisesRegex(ValueError,"rendered inputs changed"):
+            matched_batches(self.root,self.records,self.pairs)
+
+    def test_conflicting_proof_blocks_the_profile(self):
+        import shutil
+        second=self.proof.parent/"conflicting"
+        shutil.copytree(self.proof,second)
+        save_json(second/"verified.json",dict(read_json(second/"verified.json"),status="Revise"))
+        with self.assertRaisesRegex(ValueError,"Conflicting"):
+            matched_batches(self.root,self.records,self.pairs)
 
     def test_incomplete_pixel_audit(self):
         save_json(self.batch/"pixels.json",[])

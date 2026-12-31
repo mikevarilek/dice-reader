@@ -201,8 +201,12 @@ def main():
     parser.add_argument("--resolution",type=int,default=96,help="Orthographic paint probe resolution (0 skips)")
     parser.add_argument("--batch",type=Path,help="Ray-test every crop and tray in a small render batch")
     args=parser.parse_args(sys.argv[sys.argv.index("--")+1:] if "--" in sys.argv else [])
+    initial=None
     if args.batch and (args.batch/"settings.json").is_file():
         config=json.loads((args.batch/"settings.json").read_text(encoding="utf8"))
+        if config["split"]=="train" and "photo_style" in config:
+            import batch_receipt
+            initial=batch_receipt.inputs(args.batch)
         if "photo_style" in config:
             from photo_style import validate_style
             generator.calibration.register_photo(validate_style(config["photo_style"]))
@@ -237,6 +241,9 @@ def main():
     info=dict(blender=bpy.app.version_string,resolution=args.resolution,meshes=data,layout=args.layout)
     args.output.with_suffix(".json").write_text(json.dumps(info)+"\n",encoding="utf8")
     np.savez_compressed(args.output.with_suffix(".npz"),**rasters)
+    if initial:
+        require(args.resolution>0,"Ray sampling required")
+        batch_receipt.mesh(args.batch,args.output,initial)
     probes=sum(len(m["details"]) for m in data) if args.resolution else 0
     print(f"PASS {len(data)} meshes, {sum(m['sides'] for m in data)} placements, "
           f"{probes} glyphs ray-tested, {sum(k.startswith('rays_') for k in rasters)} camera views")

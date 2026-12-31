@@ -1,5 +1,9 @@
 # Renderer checks and photo matching
 
+## Procedural surface check
+
+On Windows x64, Blender 5.0 CPU rendered six 960 × 640 development frames for a generated grain profile, including two clear controls, two single dice and two mixed rolls. The mixed desk scene shows all six shapes with a notepad, pencil and dark keys. This checks the renderer only. No real observation was matched. The test used `blender -b --factory-startup -t 4 --python-exit-code 1 --python blender-dice/renderer/render_locator_scenes.py -- --out render-review/epoch-surface-dev-2 --split dev --seed 887833 --trays 2 --samples 1 --cpu --surface-profile .local/grain.json` with oak, grain, scale 1.2 and palette 462415 and c08956.
+
 ## Detector scenes · 2026-12-31
 
 The [detector scene generator](README.md#detector-scenes) produced 240 training frames, 18 development frames and 30 follow-up frames across six procedural backgrounds. Blender 5.0 used Cycles with OptiX on an RTX 3080 Ti. The [training loader](../dice-reader/learning/locator_data.py) checks each die’s scoring paint against its box. Capture still missed dice on the map and mousepad in [reader testing](../dice-reader/STATUS.md#ml-detection). Reserve new designs for future tests.

@@ -1,6 +1,11 @@
 """Keep approved camera views and their Blender derivatives in one trial partition."""
 from hashlib import sha256
 import json
+import sys
+from pathlib import Path
+
+sys.path.insert(0,str(Path(__file__).resolve().parents[2]/"blender-dice/validation"))
+import batch_receipt
 
 from capture_intake import proof_history
 from capture_policy import fingerprint
@@ -20,13 +25,15 @@ def approved_frames(records):
         a = decision["annotation"]
         require(fingerprint(folder)[:20]==key and read_json(job/"approved.json")==decision,
                 "Capture changed during trial preparation")
+        from capture_plan import failure_tags
+        tags,negative_tags=failure_tags(p,a)
         frame = folder/"frame.png"
         rows.append(dict(file=frame.relative_to(REPO).as_posix() if frame.is_relative_to(REPO) else str(frame),
                          sha256=digest(frame), job=key, revision=digest(job/"approved.json"),
-                         boxes=[d["die_xywh"] for d in a["dice"]],
+                         tags=tags+negative_tags, boxes=[d["die_xywh"] for d in a["dice"]],
                          negatives=[n["box_xywh"] for n in a["no_die_boxes"]],
                          size=[p["width"],p["height"]], roll=p["roll_id"], pair=p["roll_id"],
-                         session=p["session"], surface=a["set"], source="camera"))
+                         session=p["session"], surface=a.get("surface","unknown"), artwork=a.get("artwork",""), source="camera"))
     return rows
 
 
@@ -65,6 +72,8 @@ def matched_batches(root, records, pairs):
         profile_hash = digest(profile)
         proofs = [p for p in history[group] if p["status"]=="Reviewed close" and p["profile_sha256"]==profile_hash]
         require(proofs, "No current, independently reviewed close proof for this profile")
+        require(all(p["status"]=="Reviewed close" for p in history[group] if p["profile_sha256"]==profile_hash),
+                "Conflicting or pending proof. Resolve every review of this profile.")
         proof = (root/proofs[-1]["path"]).parent
         tasks = read_json(proof/"tasks.json")["tasks"]
         require(all(t["source"] in revisions and revisions[t["source"]]==t["revision"] and
@@ -87,8 +96,27 @@ def matched_batches(root, records, pairs):
         require(sorted(expected)==sorted((p["file"],p["mask_id"],p["value"]) for p in pixels)
                 and all(p["iou"]>=.97 and p["sides"]==settings["sides"][0] for p in pixels),
                 "Pixel audit does not cover the matched training labels or failed mask overlap")
-        result.append(dict(group=group, folder=str(folder), profile=str(profile), profile_sha256=profile_hash,
+        result.append(dict(validated=batch_receipt.verify(folder),group=group, folder=str(folder), profile=str(profile), profile_sha256=profile_hash,
                            sources=sources, proof=str(proof), receipt_sha256=digest(proof/"verified.json"),
                            hashes={k:digest(folder/k) for k in ("settings.json","labels.jsonl","scenes.jsonl",
                                                                "audit.json","audit.npz","pixels.json")}))
     return result
+
+
+def background_batches(root,records,folders):
+    from capture_policy import validate_surface
+    output=[]
+    for path in folders:
+        folder=path.resolve()
+        require(folder.is_relative_to((REPO/"render-review/datasets").resolve()),"Use a training batch")
+        info=read_json(folder/"settings.json")
+        profile=info["surface_profile"]
+        require(info["split"]=="train" and info["group"]=="locator" and profile["job"] in records and
+                records[profile["job"]][4],"Unapproved or held-out surface")
+        validate_surface(profile,root)
+        stamp=read_json(folder/"surface-review.json")
+        require(stamp["inputs"]==batch_receipt.inputs(folder,True) and stamp["sheet"]==digest(folder/"surface.jpg")
+                and stamp["reviewer"] and stamp["notes"],
+                "Invalid or changed surface review")
+        output.append(dict(folder=str(folder),profile=profile,receipt=digest(folder/"surface-review.json")))
+    return output

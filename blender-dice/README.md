@@ -31,6 +31,8 @@ Keep training scenes under `render-review/datasets/` and proofs under `render-re
 
 ## Detector scenes
 
+The [training skill](../skills/train-captures/SKILL.md#render-an-observed-background) turns a reviewed surface observation into a procedural scene recipe. Pass the recipe to `render_locator_scenes.py --surface-profile` with the usual fresh output, split, seed and sampling options. The renderer creates plain and cluttered views with separate empty controls. Review the actual pixels and boxes before adding them to a detector trial.
+
 The [scene generator](renderer/render_locator_scenes.py) draws a map, a printed mousepad, a worn table, a decorative tray, patterned cloth and a cluttered desk. Each background gets an empty photo, a single die and a roll with all six types. Set `--trays` to more than two to add mixed rolls. Each image is 960 × 640 pixels. These backgrounds need no scanned textures.
 
 Training, development and test batches use different dice finishes. They share artwork templates. Use a new design or a physical session to check how well the detector handles unfamiliar surfaces.

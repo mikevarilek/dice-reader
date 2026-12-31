@@ -32,7 +32,7 @@ def latest(pattern):
     return matches[-1]
 
 
-def compile_app(target, tests=False):
+def compile_app(target, tests=False, detector_hash=LOCATOR_HASH):
     compiler = latest("Program Files*/Microsoft Visual Studio/2022/*/MSBuild/Current/Bin/Roslyn/csc.exe")
     framework = Path("C:/Windows/Microsoft.NET/Framework64/v4.0.30319")
     references = [
@@ -60,7 +60,7 @@ def compile_app(target, tests=False):
             adapted.write_text(code, encoding="utf-8-sig")
             sources[sources.index(source)] = adapted
 
-        adapt("DieLocator.cs", {'ExpectedHash=""': f'ExpectedHash="{LOCATOR_HASH}"'}, "capture")
+        adapt("DieLocator.cs", {'ExpectedHash=""': f'ExpectedHash="{detector_hash}"'}, "capture")
         adapt("Vision.cs", {"sealed class Frame {": "sealed class Frame { internal AngleGuide CaptureLens;"})
         adapt("TrayArea.cs", {
             "return TrayArea.Extract(raw,trayArea);":
@@ -130,9 +130,17 @@ def compile_app(target, tests=False):
                         f"/out:{target}", *(f"/r:{r}" for r in references), *sorted(sources)], check=True)
 
 
-def build(archive, package, locator=None):
-    detector = load_locator(locator if locator is not None else archive.with_name("locator.onnx"))
-    destination, report = APP, REPORT
+def build(archive, package, locator=None, *, preview=None, candidate=None):
+    if preview is None:
+        if candidate is not None:
+            raise ValueError("A candidate needs a separate preview folder")
+        detector = load_locator(locator if locator is not None else archive.with_name("locator.onnx"))
+        destination, report = APP, REPORT
+    else:
+        preview.mkdir(parents=True,exist_ok=False)
+        destination,report=preview/"DiceReader",preview
+        detector=(candidate/"locator.onnx").read_bytes()
+    detector_hash=sha256(detector).hexdigest()
     catalog = {p: h for h, p in (line.split("  ", 1) for line in
                (PROJECT / "checks/release.sha256").read_text().splitlines())}
     if sha256(archive.read_bytes()).hexdigest() != catalog["out/DiceReader-Studio-win-x64.zip"]:
@@ -155,10 +163,15 @@ def build(archive, package, locator=None):
                     data=(PROJECT/"capture"/name).read_bytes()
                 path.write_bytes(data)
         (app/"locator.onnx").write_bytes(detector)
-        print("Capture detector", LOCATOR_HASH)
-        compile_app(app/"DiceReader.exe")
+        if preview:
+            for path in candidate.glob("*.onnx"):
+                if path.name not in ASSETS and path.name!="locator.onnx":
+                    raise ValueError("Unexpected model")
+                shutil.copyfile(path,app/path.name)
+        print("Capture detector", detector_hash)
+        compile_app(app/"DiceReader.exe",detector_hash=detector_hash)
         runner=work/"CaptureChecks.exe"
-        compile_app(runner,tests=True)
+        compile_app(runner,tests=True,detector_hash=detector_hash)
         subprocess.run([runner,"capture",app],cwd=PROJECT,check=True)
         # Exercise the extracted distribution even for a normal EXE build.
         bundle=work/"Capture.zip"
@@ -168,7 +181,11 @@ def build(archive, package, locator=None):
             package.parent.mkdir(parents=True,exist_ok=True)
             with bundle.open("rb") as src, package.open("xb") as dest:
                 shutil.copyfileobj(src,dest)
-        publish([(app,destination),(runner,report/runner.name)])
+        if preview:
+            shutil.copytree(app,destination,copy_function=shutil.copyfile)
+            shutil.copyfile(runner,report/runner.name)
+        else:
+            publish([(app,destination),(runner,report/runner.name)])
     print(destination/"DiceReader.exe")
 
 
