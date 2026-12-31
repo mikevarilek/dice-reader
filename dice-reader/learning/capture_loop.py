@@ -12,6 +12,7 @@ from PIL import Image
 
 from capture_policy import BAD_DATA, damaged, identifiers
 from capture_plan import failure_tags, patch_priorities, plan
+from capture_intake import intake
 from die_identity import suggest_identities
 from prepare_captures import write
 from webcam_profiles import geometry
@@ -33,9 +34,9 @@ def approved_annotation(p, original, labels):
     return result
 
 
-def resolve(root,skip_corrupt=False):
+def resolve(root,skip_corrupt=False, *, links=None):
     """Only active, non-reserved snapshots may receive a decision or be exported."""
-    inputs, counts = inventory(root,skip_corrupt)
+    inputs, counts = inventory(root,skip_corrupt,links=links)
     records = {}
     for _, folder, p, a in inputs:
         try:
@@ -114,7 +115,8 @@ def group_dice(root, cards):
                     mark = [mx-left, my-top, mw, mh]
                 path = crop.relative_to(root).as_posix()
                 args = None
-                if approved and mark and min(mark[2:]) >= 4 and d["type"] != "d4":
+                if (approved and mark and min(mark[2:]) >= 4 and d["type"] != "d4" and
+                        (d["type"],d["text"]) != ("d10","10")):
                     args = ["--photo", "local-data/"+path, d["text"], *map(str, box+mark)]
                 groups[group].append(dict(image=path, job=card["id"], revision=card["revision"], position=i, text=d["text"],
                                           box=box, mark=mark, fit_args=args))
@@ -147,7 +149,8 @@ def review_stats(records):
 
 def refresh(root,skip_corrupt=False):
     root.mkdir(exist_ok=True, parents=True)
-    records, counts = resolve(root,skip_corrupt)
+    links = {}
+    records, counts = resolve(root,skip_corrupt,links=links)
     cards = [review_card(root, r) for r in records.values()]
     cards.sort(key=lambda c: (["check", "ready", "waiting", "approved"].index(c["status"]), c["id"]))
     queue = {s: [c["id"] for c in cards if c["stage"] == s] for s in ("draft", "check", "human", "done")}
@@ -157,12 +160,14 @@ def refresh(root,skip_corrupt=False):
     save_json(root/"review/agent-stats.json", review_stats(records))
     suggest_identities(root, cards)
     groups = group_dice(root, cards)
-    plan(root, records, groups)
+    summary = plan(root, records, groups)
+    intake(root, cards, groups, records, links, counts, summary, skip_corrupt)
     gallery(root, groups)
     template = Path(__file__).with_name("review_template.html").read_text(encoding="utf8")
     require(template.count("/*DATA*/null") == 1, "Missing review page data slot")
     data = json.dumps(cards, ensure_ascii=True).replace("<", r"\u003c")
     (root/"index.html").write_text(template.replace("/*DATA*/null", data), encoding="utf8")
+    print("Capture intake", root/"intake.html")
     print("Active rolls", len(cards), " / ", {s: len(ids) for s, ids in queue.items()}, dict(counts))
     print("Die views", sum(map(len, groups.values())), " / ", root/"index.html")
     return cards
@@ -207,9 +212,10 @@ def approve(root, decisions,skip_corrupt=False):
     print("New approvals", len(pending))
 
 
-def export(root, out,skip_corrupt=False):
+def export(root, out,skip_corrupt=False, *, records=None):
     """Produce separate assisted classification and rejection inputs, never update installed models."""
-    records, _ = resolve(root,skip_corrupt)
+    if records is None:
+        records, _ = resolve(root,skip_corrupt)
     positive, negative, provenance = [], [], []
     images = set()
     for key, (folder, p, a, job, decision) in records.items():
@@ -233,7 +239,8 @@ def export(root, out,skip_corrupt=False):
             positive.append(dict(row, dice=dice))
         if negatives:
             negative.append(dict(row, dice=negatives))
-        provenance.append(dict(id=key, image_sha256=digest, **ann))
+        metadata = {k:p[k] for k in ("sensor_wh","tray_xywh","camera_lens") if k in p}
+        provenance.append(dict(id=key, image_sha256=digest, **metadata, **ann))
     require(positive or negative, "No approved, eligible examples")
     out.mkdir(parents=True, exist_ok=False)
     if positive:

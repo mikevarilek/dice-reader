@@ -1,7 +1,7 @@
 """Convert human or agent edits to schema 2 and compare independent readings."""
 import re
 
-from review_captures import TYPES, check, iou, read_json, require
+from review_captures import TYPES, check, iou, projection, read_json, require, view_angle
 from prepare_captures import overlaps_die
 
 NAME = re.compile(r"[a-z0-9][a-z0-9_-]{0,47}")
@@ -45,6 +45,10 @@ def annotation(p, labels, *, approved=False):
         dice.append(dict(**({"set":d["set"]} if "set" in d else {}), die_xywh=d["box"], mark_xywh=d["mark"], dice_type=typ, die_id=identifier,
                          value=value, text=text, readable=text is not None,
                          convention="apex" if typ == "d4" else "zero-ten" if zero else "top"))
+    if "camera_lens" in p:
+        optics = projection(p,p["camera_lens"])
+        for d in dice:
+            d["view_angle_deg"] = view_angle(optics,d["die_xywh"])
     # Retain original proposal geometry for negative labels when it is known.
     negatives = []
     for box in labels["no_die"]:

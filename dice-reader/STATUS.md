@@ -101,6 +101,10 @@ The [paired results](#paired-development-results) compare the same rolls before 
 
 The earlier camera simulation produced two totals with the right list of types and values but the wrong locations. We count both as errors. The original comparison logs and commands under `out/evaluations/locator/` refer to the detector used at the time.
 
+### Angle guides
+
+[Capture](README.md#angle-guides) draws optional circles and approximate die angles in the preview. [Geometry checks](checks/capture/AngleChecks.cs) cover 90° diagonal and horizontal fields of view, proportional width and height measurements, invalid metadata, the optical center, selected tray offsets, letterboxing and the same projection at 1080p and 4K. [Camera setup](capture/CameraLens.cs) prefers calibration from a frame or the selected format. It can also read the driver’s current diagonal field of view or 35 mm equivalent focal lengths. Tests use simulated responses, including delayed calibration, malformed data and unavailable controls. The demo checks automatic setup, both manual methods and the shortcut. Changing the overlay preserves the photo and prediction. [Snapshot tests](checks/capture/AngleChecks.cs) cover hidden rings, a measured override, a cropped tray, a corrected box and a held exposure with different optics from the preview. [Review tests](learning/test_capture_loop.py) check corrected angles through export, missing calibration and older approvals. The physical webcam and the estimates on a mounted camera still need testing.
+
 ### Camera controls and snapshots
 
 Capture uses a [provisional minimum](README.md#webcam-controls) of 1920 × 1080 at 15 fps and warns about detected boxes under 100 pixels on the shorter side. Tests cover saved low-resolution choices, the delivered dimensions, unknown or low reported rates, a 4K sensor with a small box and removal of the warning on disconnect. These checks use simulated modes.
@@ -113,11 +117,19 @@ In the [snapshot check](checks/capture/CaptureChecks.cs), a controlled predictor
 
 [Physical camera checks](../TODO.md#physical-webcam-check) remain open.
 
+### Automatic capture and trial splits
+
+The [camera shortcut test](checks/capture/CaptureChecks.cs) routes Space through a simulated live camera and verifies that the editor opens without setup. It checks the session ID, saved photo and prediction. [Trial tests](evaluation/test_compare_capture.py) cover automatic selection, delayed set identification, shared sets, duplicate photos, retries, existing assignments and changed reservations. The [short training check](evaluation/smoke_capture_trial.py) now selects its generated comparison fixtures automatically. See the [trial guide](../docs/guides/capture-trials.md) for the split rules.
+
 ### Split and packaging checks
 
 On Windows x64 with a Ryzen 7 5800, `python dice-reader/release/build_capture.py` passed the [Capture checks](checks/capture/CaptureChecks.cs) with both required inputs. The extracted sample returned 40 for six dice and no total for an empty tray. Missing or changed detector files stopped the reader. `python dice-reader/release/verify_release.py` verified the original Studio package separately.
 
 From `dice-reader/`, `python evaluation/audit_splits.py` found no exact nonempty file or roll/family overlap in the recorded synthetic splits. `python learning/prepare_datasets.py audit a b c tip stone print lab dev blind clean dozen --legacy --packed` also passed. The audits cover the prepared inventories. They cannot establish independence of new personal photos or untracked copies.
+
+### Capture intake
+
+[Process new captures](../docs/guides/review-loop.md#process-new-captures) builds a private report from the current eligible rolls. On a generated mixed roll, two independent agents wrote a draft and check. The next refresh requested human review. No agent decision became an approval. [Intake checks](learning/test_capture_intake.py) use generated crops to exercise appearance suggestions, duplicate checks, skipped work, physical IDs, orientation cues and reserved sets. [Proof tests](../blender-dice/validation/test_reproduction.py) cover comparison tracking and revised approvals. The matching thresholds still need testing on real collections.
 
 ### Review trial
 

@@ -39,7 +39,8 @@ def compile_app(target, tests=False):
         latest("Program Files (x86)/Windows Kits/10/UnionMetadata/10.*/Windows.winmd"),
         latest("Program Files (x86)/Reference Assemblies/Microsoft/Framework/.NETFramework/v4.*/Facades/System.Runtime.dll"),
         *(framework / f"System.{name}.dll" for name in
-          ("Runtime.WindowsRuntime", "Runtime.InteropServices.WindowsRuntime", "Drawing", "Windows.Forms", "Web.Extensions"))
+          ("Runtime.WindowsRuntime", "Runtime.InteropServices.WindowsRuntime", "Drawing", "Windows.Forms", "Web.Extensions",
+           "Numerics", "Numerics.Vectors"))
     ]
     sources = [*PROJECT.glob("desktop/*.cs"), *PROJECT.glob("capture/*.cs")]
     if tests:
@@ -60,23 +61,30 @@ def compile_app(target, tests=False):
             sources[sources.index(source)] = adapted
 
         adapt("DieLocator.cs", {'ExpectedHash=""': f'ExpectedHash="{LOCATOR_HASH}"'}, "capture")
+        adapt("Vision.cs", {"sealed class Frame {": "sealed class Frame { internal AngleGuide CaptureLens;"})
+        adapt("TrayArea.cs", {
+            "return TrayArea.Extract(raw,trayArea);":
+                "var view=TrayArea.Extract(raw,trayArea);view.CaptureLens=raw.CaptureLens;return view;",
+        })
         adapt("ReaderForm.cs", {
-            "readonly string session=Guid.": "string session=Guid.",
             "net=new Network(modelPath);": "modelHashes=ModelHashes(Root);net=new Network(modelPath);",
-            "saved=confirmed??current;": "saved=confirmed??current;var settings=CameraSettings(camera);",
+            "string WriteSnapshot(out Frame saved,out string id) {":
+                "string WriteSnapshot(out Frame saved,out string id,out LensSnapshot optics) {",
+            "saved=confirmed??current;": "saved=confirmed??current;var settings=CameraSettings(camera);"
+                "var lens=SnapshotLens(saved);optics=lens;",
+            "point=new[]{d.Center.X,d.Center.Y},": "point=new[]{d.Center.X,d.Center.Y},view_angle_deg=lens.Angle(d.Box),",
             "camera=camera==null?null:devices.Text,":
                 "camera=camera==null?null:devices.Text,camera_settings=settings,"
                 "camera_fps=camera?.Active.Fps>0?camera.Active.Fps:(double?)null,"
-                "collection=camera==null?null:collection?.Group,set=camera==null?null:setName,"
-                "session_sets=camera==null?null:collection?.Sets,"
+                'collection=camera==null?null:"pool",set=camera==null?null:setName,'
                 "reader_version=app.GetName().Version.ToString(),reader_sha256=readerHash,model_sha256=modelHashes,",
             'Demo(mixed!=null && File.Exists(Path.Combine(Root,"sample","mixed.png")));': "",
             'Path.Combine(Local,"captures",session,id)': "Path.Combine(CaptureRoot,session,id)",
             "var required=PolyReader.RequiredFiles;":
                 'var required=PolyReader.RequiredFiles.Concat(new[]{"locator.onnx"}).ToArray();',
             "if(missing.Length>0 && missing.Length<required.Length)": "if(missing.Length>0)",
-            "if(settings.Changed) {": "if(settings.Changed) { ResetCaptureRoll();",
-            "confirmed_frame=confirmed!=null,": "confirmed_frame=confirmed!=null,live_decision=LiveDecision(),",
+            "if(settings.Changed) {": "if(settings.Changed) { camera.ResetLens(); guide=null; ResetCaptureRoll();",
+            "confirmed_frame=confirmed!=null,": "confirmed_frame=confirmed!=null,camera_lens=lens.Metadata,live_decision=LiveDecision(lens),",
             "frame=CameraView(frame);": "frame=CameraView(frame); ObserveAdvanced(frame);",
             'if(!burst.Armed)rollId=Guid.NewGuid().ToString("N");': "ResetCaptureRoll();",
             'File.WriteAllText(Path.Combine(path,"prediction.json"),': 'PublishPrediction(Path.Combine(path,"prediction.json"),',
@@ -99,6 +107,10 @@ def compile_app(target, tests=False):
             "delta>66?1:0": "delta>floor?1:0",
         })
         adapt("Camera.cs", {
+            "sealed class Camera :": "sealed partial class Camera :",
+            "Active=mode;": "Active=mode; ResetLens(); ObserveLens(frame);",
+            "return new Frame(w,h,buffer);": "return new Frame(w,h,buffer){CaptureLens=FrameLens};",
+            "stamp=frame.SystemRelativeTime;": "stamp=frame.SystemRelativeTime; ObserveLens(frame);",
             "public List<CameraAdjustment> Adjustments() {":
                 "internal object Gain()=>ReaderForm.Gain(device.VideoDeviceController);"
                 "public List<CameraAdjustment> Adjustments() {",

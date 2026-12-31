@@ -13,9 +13,11 @@ python tools/check_workspace.py --git
 
 The check runs geometry and roll planning tests, verifies the training commands and exercises labeling and gallery code with temporary fixtures. With `--git` it also checks file exclusions and follows source links and heading references in Markdown and the architecture guide. It uses no training data, weights or devices. Omit `--git` in an exported source folder. Use `git status --short --untracked-files=all` before staging. Git ignores local images, so check the actual candidate paths when adding a new fixture.
 
-## Use the photo matching skill
+## Use the capture and photo matching skills
 
-Open [the repository skill](skills/match-dice/SKILL.md) directly or ask Codex in this checkout to follow it. To make `$match-dice` available in other sessions, copy the folder once and restart Codex. Run this only if the destination is unused.
+In this checkout, ask Codex to [process new captures](skills/process-captures/SKILL.md) or [match a die in Blender](skills/match-dice/SKILL.md). The repository instructions point to the current versions. For the intake report alone, run `python -B dice-reader/learning/capture_loop.py refresh` and open `local-data/intake.html`. This reads only the checkout’s collection.
+
+To make `$match-dice` available in other sessions, copy the folder once and restart Codex. Run this only if the destination is unused.
 
 ~~~powershell
 $skills = Join-Path $HOME '.codex\skills'

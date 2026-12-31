@@ -5,7 +5,7 @@ Read-only and local. See docs/guides/physical-rolls.md for the recording protoco
 import argparse
 from collections import Counter, defaultdict
 import json
-from math import isfinite
+from math import atan, degrees, hypot, isfinite
 from pathlib import Path
 import re
 
@@ -51,12 +51,50 @@ def single_photo(p):
             and p["source"].startswith("CROP"))
 
 
-def check_predictions(p, frame):
+def projection(p, lens):
+    """Full camera pixels, even when boxes refer to a cropped tray."""
+    if lens is None:
+        return None
+    w,h,left,top = geometry(p)
+    require(isinstance(lens,dict) and lens.get("source") in (
+        "driver_frame","driver_format","driver_diagonal_estimate","driver_35mm_estimate",
+        "measured","manual_diagonal","manual_horizontal"), "invalid camera lens source")
+    focal,center = lens.get("focal_length_px"),lens.get("principal_point_px")
+    require(all(isinstance(pair,list) and len(pair)==2 and
+                all(type(v) in (int,float) and isfinite(v) and v>0 for v in pair)
+                for pair in (focal,center)), "invalid camera intrinsics")
+    require(center[0]<w and center[1]<h and all(.06*max(w,h)<v<60*max(w,h) for v in focal),
+            "camera intrinsics outside sensor limits")
+    fields = (lens.get(k+"_fov_deg") for k in ("horizontal","vertical","diagonal"))
+    require(all(type(v) in (int,float) and isfinite(v) and 0<v<180 for v in fields),
+            "invalid camera field of view")
+    return focal[0],focal[1],center[0]-left,center[1]-top
+
+
+def view_angle(optics, box):
+    if optics is None:
+        return None
+    fx,fy,cx,cy = optics
+    x,y,w,h = box
+    return degrees(atan(hypot((x+w/2-cx)/fx, (y+h/2-cy)/fy)))
+
+
+def check_angle(optics, row, box):
+    value = row.get("view_angle_deg")
+    if value is None:
+        require(optics is None, "missing die viewing angle")
+    else:
+        require(optics is not None and type(value) in (int,float) and isfinite(value) and
+                abs(value-view_angle(optics,box))<1e-6, "viewing angle disagrees with die box")
+
+
+def check_predictions(p, frame, optics=None):
     require(isinstance(p["predictions"], list) and len(p["predictions"]) <= 12, "invalid proposals")
     require(p.get("total") is None or type(p["total"]) is int, "invalid total")
     require(isinstance(p["decision"], str) and p["decision"].strip(), "invalid decision")
     for r in p["predictions"]:
         require(contains(frame, r["box"]), "prediction outside frame")
+        check_angle(optics,r,r["box"])
         n, value = r["Sides"], r["Guess"]
         require(type(r["Accepted"]) is bool and type(n) is int and (n == 0 or n in TYPES.values())
                 and type(value) is int and (1 if r["Accepted"] else 0) <= value <= n,
@@ -102,13 +140,14 @@ def check(p, a, width, height, *, allow_unscored=False):
         require(p["mode"] == "Numbered d6" and p["expected"] == 1 and
                 len(p["predictions"]) == 1 and p["predictions"][0]["box"] == frame,
                 "invalid whole-photo input")
-    check_predictions(p, frame)
+    optics = projection(p,p.get("camera_lens"))
+    check_predictions(p, frame, optics)
     live = p.get("live_decision")
     if live is not None:
         require(isinstance(live, dict) and live.get("roll_id") == p["roll_id"]
                 and p["source"].startswith("AUTO    /") and p.get("confirmed_frame") is False,
                 "invalid live decision for snapshot")
-        check_predictions(live, frame)
+        check_predictions(live, frame, projection(p,live.get("camera_lens")))
     origins = a.get("proposal_boxes", [None] * len(a["dice"]))
     require(isinstance(origins, list) and len(origins) == len(a["dice"]), "invalid proposal history")
     for i, d in enumerate(a["dice"]):
@@ -116,6 +155,7 @@ def check(p, a, width, height, *, allow_unscored=False):
         require(origins[i] is None or d.get("suggested") is True, "unmarked proposed box")
         box, mark = d["die_xywh"], d["mark_xywh"]
         require(contains(frame, box, 4), "die outside frame")
+        check_angle(optics,d,box)
         require(all(iou(box, other["die_xywh"]) <= .5 for other in a["dice"][:i]),
                 "duplicate or overlapping reference dice")
         require(mark is None or contains(box, mark, 2), "mark outside die")

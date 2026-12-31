@@ -1,5 +1,6 @@
 """Only generated images. No tests touch personal captures or the installed models."""
 import json
+import math
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
@@ -105,6 +106,42 @@ class Loop(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,"Different snapshot"):
             import_legacy(self.data, self.legacy)
         self.assertIn("lighting",read_json(copied))
+
+    def test_camera_angles_follow_reviewed_boxes_through_export(self):
+        folder = self.capture(labeled=False)
+        prediction = read_json(folder/"prediction.json")
+        lens = dict(source="driver_frame",focal_length_px=[160,160],principal_point_px=[160,80],
+                    horizontal_fov_deg=90, vertical_fov_deg=53.13010235415598,diagonal_fov_deg=96.37937020844281)
+        prediction.update(camera_lens=lens,sensor_wh=[320,160],tray_xywh=[100,57,160,80])
+        for item in prediction["predictions"]:
+            item["view_angle_deg"] = math.degrees(math.atan(abs(item["box"][0]+15-60)/160))
+        save_json(folder/"prediction.json",prediction)
+        row, = self.queue()
+        moved = dict(self.labels["dice"][0],box=[45,8,30,30],mark=[51,14,10,12])
+        approve(self.data,[dict(id=row["id"],labels=dict(self.labels,dice=[moved],no_die=[]))])
+        decision = read_json(self.data/"review"/row["id"]/"approved.json")
+        self.assertEqual(decision["annotation"]["dice"][0]["view_angle_deg"],0)
+        self.assertGreater(prediction["predictions"][0]["view_angle_deg"],10)
+        export(self.data,self.root/"packed")
+        entry, = json.loads((self.root/"packed/assisted.json").read_text(encoding="utf8"))
+        self.assertEqual(entry["camera_lens"],lens)
+        self.assertEqual(entry["tray_xywh"],prediction["tray_xywh"])
+        self.assertEqual(entry["dice"][0]["view_angle_deg"],0)
+        prediction["predictions"][0]["view_angle_deg"]=0
+        save_json(self.data/"captures/session-a/frame/prediction.json",prediction)
+        with self.assertRaisesRegex(ValueError,"viewing angle"):
+            refresh(self.data)
+        self.assertEqual(refresh(self.data,skip_corrupt=True),[])
+
+    def test_missing_lens_preserves_unknown_angle_and_legacy_approvals(self):
+        p,_=sample()
+        legacy=annotation(p,self.labels,approved=True)
+        self.assertNotIn("view_angle_deg",legacy["dice"][0])
+        p.update(camera_lens=None)
+        self.assertIsNone(annotation(p,self.labels,approved=True)["dice"][0]["view_angle_deg"])
+        p.update(camera_lens=dict(source="measured",focal_length_px=[0,1],principal_point_px=[1,1]))
+        with self.assertRaisesRegex(ValueError,"intrinsics"):
+            annotation(p,self.labels,approved=True)
 
     def test_blind_task_review_and_approval(self):
         self.capture(labeled=False)

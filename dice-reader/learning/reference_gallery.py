@@ -33,7 +33,7 @@ code{overflow-wrap:anywhere}summary{cursor:pointer;color:#065f57;margin-top:14px
             label = owner if category == 'approved' else 'Roll '+owner[:8]
             values = set(v['text'] for v in views if v['text'] is not None)
             prints = "1 print" if len(values) == 1 else f"{len(values)} prints"
-            page.append(f'<section><h3>{escape(name)} \u00b7 {typ} <small>{label} \u00b7 {prints}</small></h3><div>')
+            page.append(f'<section id="{escape(key)}"><h3>{escape(name)} \u00b7 {typ} <small>{label} \u00b7 {prints}</small></h3><div>')
             options = {}
             for view in views:
                 path = escape(str(Path(view['image']).relative_to("dice").as_posix()))

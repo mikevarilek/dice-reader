@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Drawing;
 using System.Linq;
 using System.Reflection;
 using System.Security.Cryptography;
@@ -9,7 +10,28 @@ using Windows.Media.Devices;
 [assembly:AssemblyVersion("1.0.0.0")]
 
 namespace Dice {
+    // Keep a single immutable projection for the saved image and all subsequent edits.
+    readonly struct LensSnapshot {
+        readonly AngleGuide lens;
+        readonly Point origin;
+        internal LensSnapshot(AngleGuide lens,Point origin) {this.lens=lens;this.origin=origin;}
+        internal object Metadata => lens?.Metadata;
+        internal double? Angle(Rectangle box) => lens?.Angle(box,origin);
+    }
+
     sealed partial class ReaderForm {
+        string WriteSnapshot(out Frame saved,out string id) => WriteSnapshot(out saved,out id,out _);
+
+        LensSnapshot SnapshotLens(Frame image) {
+            if(camera==null || image==null || cameraSize.IsEmpty ||
+               image.Full.Size!=(trayArea.IsEmpty?cameraSize:trayArea.Size))return default;
+            // A measured or entered correction applies even with the rings hidden.
+            // Prefer intrinsics attached to the chosen exposure over a newer preview.
+            var lens=SameView && guideChoice!=GuideMethod.Camera ? guide :
+                image.CaptureLens ?? camera.FindLens(out _) ?? (SameView?guide:null);
+            return lens?.Sensor==cameraSize ? new LensSnapshot(lens,GuideOffset) : default;
+        }
+
         readonly Dictionary<string,string> modelHashes;
         static readonly Assembly app=typeof(ReaderForm).Assembly;
         static readonly string readerHash=HashFile(app.Location);

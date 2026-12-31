@@ -4,6 +4,23 @@ Use **Space** in [Capture](../../dice-reader/README.md) to save a roll. For trai
 
 Choose **Capture plan** to see missing faces and errors. The [trial guide](capture-trials.md) explains how to reserve comparison rolls, check identity suggestions and test a candidate reader.
 
+## Process new captures
+
+Ask Codex in this checkout to **process my new dice captures**. The [process-captures skill](../../skills/process-captures/SKILL.md) coordinates blind reviews, refreshes the current jobs and looks for useful Blender references. Independent reviewers see only their assigned pictures and task details. You decide which labels and physical IDs to approve. For a local summary without agents, open [Review Dice.cmd](../../Review%20Dice.cmd) and choose **Capture intake**.
+
+| Tab | What to check |
+|---|---|
+| Review | Open a roll to correct it. The coordinator skips completed stages, identical photos under different rolls and invalid replies that need attention. |
+| Blender references | Inspect up to three distinct printed faces per approved die. The shortlist favors sharp, large views near the lens axis and includes a 6 or 9 when possible. |
+| Lookalikes | Compare resin, texture, ink and numerals. Two dice visible together may share a finish. Keep their identities separate. A proposed match never changes a label. |
+| Results | Check approved examples by angle, type, printed score, size, lighting or calibration source. Counts reflect the photos you collected. Use a separate trial to compare readers. |
+
+The coordinator reads `local-data/review/intake.json`. Its batches contain up to four IDs per reviewer. One refresh can produce new second readings to assign. Repeated runs reuse valid decisions. If a photo or annotation changes, refresh again before using its references.
+
+The shortlist suggests a visual inspection when two different prints have clear views at least 100 pixels across the die and six pixels across the mark. It prefers angles up to 20° and accepts unknown angles for visual inspection. Glare or low contrast can produce false warnings. These are starting points for choosing reference photos. They never remove a roll from training. For a d4, measure one apex numeral separately. Keep the full upward group in the label.
+
+Full processing can prepare a development proof for a ready, approved die. To track a [proof comparison](review-reproduction.md), save it under `local-data/proofs/<name>/` using letters, numbers, underscores or hyphens. Validate `review.json` there and refresh. The intake page lists current proofs, shows which need independent review and drops stale links after an approval changes. The skill leaves training and installation for separate requests.
+
 ## Review a batch
 
 1. Open [Review Dice.cmd](../../Review%20Dice.cmd) from the project folder. It rebuilds the private page and opens it in your browser. If you want drafts, ask Codex **“Review my new dice captures with agents.”** Reopen the page when that review finishes. Opening the page runs local image checks only.
@@ -16,7 +33,8 @@ To correct an approved roll, choose **Revise approval**, make the change and app
 
 **Drafts with skipped boxes** show the original locations on the photo. Check each one, finish any missing labels and confirm you reviewed the skips. If the tray is empty, confirm that too. Approving a completed draft creates a separate training record. The original draft stays out of scoring and raw training exports.
 
-**Before collecting test data**, use [New session](capture-trials.md#decide-which-dice-to-set-aside) to reserve whole physical sets and camera sessions. Capture records these groups in `local-data/splits.json` and on each camera photo. Register older sessions manually before refreshing. The queue, active references and assisted export omit reserved records. Earlier exports, cached crops and models remain on disk. Excluding a set later cannot restore its independence if it already influenced training or design.
+Camera photos enter a shared pool automatically. Record physical IDs here if you skipped them in Capture. [Trials](capture-trials.md#decide-which-dice-to-set-aside) divide that pool when needed. For an independent final test, reserve fresh sessions and physical sets in `local-data/splits.json` before opening them in Review Dice. The queue, active references and assisted export omit reserved records. Existing assignments remain in force. Earlier exports, cached crops and models remain on disk.
+
 
 ## Damaged records
 
@@ -41,7 +59,7 @@ The queue uses one view per session and roll ID, preferring the latest saved ann
 
 Agent review is a separate development task requested in Codex. The agents inspect the images they are assigned. The app and launcher do not transmit photos or start agents. Keep sensitive content out of the tray and reserve sessions you do not want reviewed.
 
-1. Run `& ".\Review Dice.cmd" --refresh` or `python dice-reader/learning/capture_loop.py refresh`. Read `local-data/review/queue.json`. Use only the current IDs. Keep each agent batch small, around four rolls. Skip jobs with a valid response for the requested stage.
+1. Run `& ".\Review Dice.cmd" --refresh` or `python dice-reader/learning/capture_loop.py refresh`. Read `local-data/review/queue.json` and select batches from `local-data/review/intake.json`. Use only the current unblocked IDs. Keep each agent batch small, around four rolls. Skip jobs with a valid response for the requested stage.
 2. For IDs in `draft`, assign a low-cost visual agent, initially GPT-6 Luna on low effort if available. Give it fresh context, the visual instructions below and only its task folders. Each agent writes `draft.json` in its own job directories. Preserve existing evidence. If a response is malformed, move it to a unique history filename in the same directory before retrying.
 3. Refresh. For IDs in `check`, give a second visual agent fresh context and the same visual instructions. Use GPT-6.1 Terra on medium effort if available. It writes `check.json` without seeing the first response. The queue escalates missing human labels, differences from a saved label or accepted reading, missed proposals, uncertain marks, d4s, 6/9 cues and a deterministic sample of about one in ten ordinary rolls. These model choices are starting points. Actual cost and accuracy depend on the images and available models.
 4. Refresh and inspect conflicts in the original image. An optional `resolution.json` in the same response format can propose an adjudication. Record the visual evidence and keep conflicting responses. Do not manufacture missing certainty, physical IDs or a human approval. Refresh again. Leave the user the review page, counts, unresolved questions and any errors.

@@ -35,26 +35,39 @@ namespace Dice {
 
         void PaintCapture(object sender,PaintEventArgs e) {
             if(!compact) {PaintResults(sender,e);return;}
-            if(shown==null || current==null || shown.Dice.Count==0)return;
+            if(current==null)return;
             float scale=Math.Min((float)canvas.Width/current.W,(float)canvas.Height/current.H);
             float ox=(canvas.Width-current.W*scale)/2,oy=(canvas.Height-current.H*scale)/2;
+            var lens=ActiveGuide;
+            var offset=GuideOffset;
+            var view=new RectangleF(ox,oy,current.W*scale,current.H*scale);
+            if(shown==null || shown.Dice.Count==0) {
+                lens?.Paint(e.Graphics,offset,view,scale,null);
+                return;
+            }
             var occupied=shown.Dice.Select(d=>new RectangleF(ox+d.Box.X*scale,oy+d.Box.Y*scale,
                 d.Box.Width*scale,d.Box.Height*scale)).ToList();
-            for(int i=0;i<shown.Dice.Count;i++) {
-                var r=occupied[i];
-                using(var pen=new Pen(shown.Dice[i].Accepted?Teal:Amber,2))
-                    e.Graphics.DrawRectangle(pen,r.X+1,r.Y+1,Math.Max(1,r.Width-2),Math.Max(1,r.Height-2));
-            }
+            string Label(Read d) => lens==null ? d.Text :
+                d.Text+"   ~"+lens.Angle(d.Box,offset).ToString("0")+"°";
             using(var font=Face(17,true))
-            using(var dark=new SolidBrush(Ink))
-            for(int i=0;i<shown.Dice.Count;i++) {
-                var d=shown.Dice[i];
-                var size=new SizeF(e.Graphics.MeasureString(d.Text,font).Width+12,26);
-                var tag=PlaceLabel(canvas.ClientSize,occupied[i],size,occupied);
-                occupied.Add(tag);
-                using(var fill=new SolidBrush(d.Accepted?Teal:Amber))
-                    e.Graphics.FillRectangle(fill,tag);
-                e.Graphics.DrawString(d.Text,font,dark,tag.X+6,tag.Y+1);
+            using(var dark=new SolidBrush(Ink)) {
+                var labels=shown.Dice.Select(Label).ToArray();
+                for(int i=0;i<labels.Length;i++) {
+                    var size=new SizeF(e.Graphics.MeasureString(labels[i],font).Width+12,26);
+                    occupied.Add(PlaceLabel(canvas.ClientSize,occupied[i],size,occupied));
+                }
+                lens?.Paint(e.Graphics,offset,view,scale,occupied);
+                for(int i=0;i<labels.Length;i++) {
+                    var r=occupied[i];
+                    using(var pen=new Pen(shown.Dice[i].Accepted?Teal:Amber,2))
+                        e.Graphics.DrawRectangle(pen,r.X+1,r.Y+1,Math.Max(1,r.Width-2),Math.Max(1,r.Height-2));
+                }
+                for(int i=0;i<labels.Length;i++) {
+                    var tag=occupied[labels.Length+i];
+                    using(var fill=new SolidBrush(shown.Dice[i].Accepted?Teal:Amber))
+                        e.Graphics.FillRectangle(fill,tag);
+                    e.Graphics.DrawString(labels[i],font,dark,tag.X+6,tag.Y+1);
+                }
             }
         }
     }

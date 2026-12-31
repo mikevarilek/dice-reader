@@ -10,6 +10,15 @@ Use 1080p at 15 fps or higher. We recommend 1440p and prefer 4K.
 Lower modes still run with a warning. Aim straight down and check focus.
 Move closer if a die spans less than 100 pixels.
 
+Aim straight down and press G for the 10, 20 and 35 degree rings.
+The reader checks the camera first. If prompted, measure the full width
+you see on the mat and the height from the lens to the mat. Use the same
+units for both. Choose Show guides. G hides or restores the rings.
+Open Angle guides to check the settings after changing zoom. Each angle
+estimates the view at the center of a die. The reader saves available
+lens settings and die angles even with the rings hidden. If the camera
+reports no angle, measure it once for this view or keep it unknown.
+
 Capture uses a local ML detector. Leave room between dice. The reader
 counts what it sees and watches for movement. You can start with dice
 in view. An empty reference is optional.
@@ -20,17 +29,14 @@ one frame immediately. Check the result. Movement resumes automatic reading.
 Press Ctrl+R to start a new roll and clear earlier corrections in either view.
 Check the count and the values before using a total.
 
-Choose New session (Ctrl+Shift+R) or press Space for the first camera photo.
-Pick Training, Comparison or Final test. Enter every set or tray ID for
-this session, separated by commas. Use fresh sets for each group.
-
 Space saves the exact photo behind the held reading. If still reading,
 Capture waits for a decision. Shift+Space takes a fresh photo and reads
 it separately. Esc cancels the wait. Review each suggested value.
 
-Ctrl+D opens the set, die ID and lighting details. The first set is the
-default. Use Die set for exceptions. Reuse the same Die ID for later
-views of one die. Give similar dice in the same set different IDs.
+There is no setup before labeling. Capture groups photos automatically
+each time you open the app. Trials divide the dataset later.
+Ctrl+D adds optional set, die ID and lighting details. You can also
+identify dice later in Review Dice. Reuse the same ID for the same die.
 
 Check the highlighted die. Enter confirms the suggestion. Tab changes
 type. Shift + Tab goes back. Type a number to replace the printed value.

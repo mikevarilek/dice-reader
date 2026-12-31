@@ -102,6 +102,25 @@ class ComparisonTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "printed text"):
             self.build(3)
 
+    def test_intake_tracks_only_verified_current_references(self):
+        self.out = self.root/"proofs"/"first"
+        self.build()
+        def history():
+            refresh(self.root)
+            report=read_json(self.root/"review/intake.json")
+            return next(row["proofs"] for row in report["candidates"] if row["group"]==self.groups[0])
+        self.assertEqual(history()[0]["status"],"Needs independent review")
+        data = read_json(self.out/"feedback-template.json")
+        data["reviewer"]="fixture"
+        data["reviews"][0].update(verdict="revise",**dict.fromkeys(review.FIELDS,"check the corners"))
+        save_json(self.out/"review.json",data)
+        review.check_feedback(self.out,self.out/"review.json")
+        self.assertEqual(history()[0]["status"],"Revise")
+        card=next(c for c in refresh(self.root) if c["frame"]=="d4")
+        card["labels"]["lighting"]="side"
+        approve(self.root,[dict(id=card["id"],labels=card["labels"],revision=card["revision"])])
+        self.assertEqual(history(),[])
+
     def test_review_fields_and_sheet_fingerprint(self):
         task, = self.build()
         data = read_json(self.out/"feedback-template.json")

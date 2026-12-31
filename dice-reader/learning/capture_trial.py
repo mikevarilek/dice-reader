@@ -6,6 +6,7 @@ import subprocess
 import sys
 
 from capture_loop import export, resolve
+from trial_split import plan
 from review_captures import require, read_json
 from review_jobs import DATA, REPO, save_json
 from webcam_profiles import MIX, SEED
@@ -45,14 +46,22 @@ def run(root, destination, name, steps=100, focus=True, seed_offset=0, skip_corr
     models = destination/"checkpoints/trials"/name
     results = destination/"evaluations/trials"/name
     require(not any(path.exists() for path in (cache,models,results)), "Choose a new trial name")
-    require(any(record[4] for record in resolve(root,skip_corrupt)[0].values()), "Approve training rolls before starting a trial")
-    rules = read_json(root/"splits.json")
-    require(rules.get("comparison_sessions") and rules.get("comparison_sets"),
-            "Assign separate development comparison sessions and sets in splits.json")
+    links = {}
+    records, _ = resolve(root,skip_corrupt,links=links)
+    require(any(record[4] for record in records.values()), "Approve training rolls before starting a trial")
     split_hash = replay.digest(root/"splits.json")
+    training, comparison = plan(records, links, read_json(root/"splits.json"))
     require(replay.RUNNER.is_file(), "Build Capture to produce its Windows ML checker")
-    export(root, cache,skip_corrupt)
+    export(root, cache,skip_corrupt,records=training)
     manifest = cache/"assisted.json"
+    if comparison:
+        comparison["policy_sha256"] = split_hash
+        save_json(cache/"comparison.json", comparison)
+        print("Automatic comparison", len(comparison["comparison_sessions"]), "sessions,",
+              len(comparison["frames"]), "first photos")
+    del records, links, training
+    require(replay.digest(root/"splits.json")==split_hash, "Split policy changed during export")
+    split_hash = replay.split_digest(root,manifest)
     replay.select(root,manifest,skip_corrupt)  # Refuse missing or overlapping evaluation data before training.
     recipes = train_options(cache,steps,focus,seed_offset)
     catalog = read_json(PROJECT/"learning/studio_weights.json")
@@ -86,7 +95,7 @@ def run(root, destination, name, steps=100, focus=True, seed_offset=0, skip_corr
     require(record["windows_ml"].count("max logit error") == len(recipes), "Rebuild the Capture checker")
     record["candidate"] = replay.model_hashes(models)
     save_json(models/"trial.json", record)
-    require(replay.digest(root/"splits.json")==split_hash and replay.digest(manifest)==record["training_manifest_sha256"]
+    require(replay.split_digest(root,manifest)==split_hash and replay.digest(manifest)==record["training_manifest_sha256"]
             and replay.model_hashes(replay.INSTALLED)==installed, "Inputs changed during training")
     report = replay.compare(root, models, manifest, results,skip_corrupt)
     for role in replay.ROLES:

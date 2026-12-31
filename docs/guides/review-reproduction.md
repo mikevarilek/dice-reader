@@ -6,10 +6,10 @@ Have someone outside the modeling work compare the same printed face in the came
 
 1. Refresh the [die library](review-loop.md) and choose an `approved/<set>/<type>/<die_id>` key from `local-data/dice/index.json`. Keep camera photos, crops, sheets and review notes private. Exclude reserved sets and sessions.
 2. Make a development proof with the [match-dice skill](../../skills/match-dice/SKILL.md). Keep the exact style JSON used for the proof and wait for `settings.json`. Complete the [mesh and pixel checks](mesh-audit.md) separately.
-3. From the repository root, run the [comparison tool](../../blender-dice/galleries/review_reproduction.py). Supply your proof folder, style file, approved die key and a new output folder.
+3. From the repository root, run the [comparison tool](../../blender-dice/galleries/review_reproduction.py). Supply your proof folder, style file, approved die key and a new output folder. Use `local-data/proofs/your-review` for a camera comparison so [Capture intake](review-loop.md#process-new-captures) can track it.
 
 ~~~powershell
-python blender-dice/galleries/review_reproduction.py render-review/your-proof --profile .local/your-style.json --die approved/your-set/d20/your-id --out render-review/your-review
+python blender-dice/galleries/review_reproduction.py render-review/your-proof --profile .local/your-style.json --die approved/your-set/d20/your-id --out local-data/proofs/your-review
 ~~~
 
 Open the new `index.html`. Each readable reference gets the first matching printed value from the proof. The d4 comparison uses the upward vertex. On a d10, a printed 0 scores 10. A printed 10 has no matching face in a zero-marked proof. The tool refuses mismatched profiles, missing faces, stale approvals and non-development renders. It checks the profile against the batch settings. You must still confirm that you chose the right physical die for that profile.
@@ -25,10 +25,10 @@ Give the reviewer fresh context, the numbered comparison sheets and `feedback-te
 - Propose a specific change or the next view needed to resolve uncertainty.
 
 ~~~powershell
-python blender-dice/galleries/review_reproduction.py render-review/your-review --check render-review/your-review/review.json
+python blender-dice/galleries/review_reproduction.py local-data/proofs/your-review --check local-data/proofs/your-review/review.json
 ~~~
 
-Open `review.html` beside the sheets. The check verifies completeness and image identity. It cannot establish visual accuracy. Use fresh filenames for subsequent reviews. Keep camera-derived training and proof data in their original split.
+Open `review.html` beside the sheets. Checking `review.json` also records the file hashes and verdict in `verified.json`. The check verifies completeness and image identity. It cannot establish visual accuracy. Use fresh filenames for subsequent reviews. Keep camera-derived training and proof data in their original split.
 
 ## Reproduce the amber example
 

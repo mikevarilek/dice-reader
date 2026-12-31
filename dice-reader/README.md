@@ -23,11 +23,11 @@ Capture uses a local model to find numbered d4, d6, d8, d10, d12 and d20 dice. K
 
 Capture can also learn a background from a steady, clear tray. It checks for small objects and waits for movement before using that view as a reference.
 
-## Start a camera session
+## Collect camera photos
 
-Choose **New session** (**Ctrl+Shift+R**) or wait for the first camera snapshot to prompt you. Choose **Training** for photos you want to learn from. Use separate sets and sessions for [comparison and final tests](../docs/guides/capture-trials.md#decide-which-dice-to-set-aside).
+Press **Space** to start labeling. Each launch gets a session ID automatically. Repeated views of one roll keep their roll ID. All camera photos join one local pool. Capture leaves training and comparison decisions to the [trial tools](../docs/guides/capture-trials.md#decide-which-dice-to-set-aside).
 
-Enter all set or tray IDs for this session, separated by commas. For example, `jade, red-2, mat` uses `jade` by default. Use lowercase letters, digits, underscores and hyphens. Capture saves the assignments in `local-data/splits.json` before the first camera photo. Use **New session** to switch groups or add another set.
+Set and die IDs are optional here. Use **Ctrl+D** or add them later in Review Dice. Reuse a name such as `jade` for the same physical set across sessions. If you want to compare different sets, restart the reader between them so they can be separated.
 
 ## Label a snapshot
 
@@ -53,9 +53,13 @@ The app saves the original photo before review. This checkout writes to `local-d
 
 The prediction includes the reader version, SHA-256 hashes of the executable and all thirteen models, the camera mode and the settings the driver reports at save time. Controls such as focus, exposure, gain and white balance vary by camera. Automatic settings may change between the exposure and the save, especially on a paused frame.
 
+Camera snapshots record lens settings even when the [angle guides](#angle-guides) are hidden. In `prediction.json`, `camera_lens` contains the horizontal, vertical and diagonal fields of view in degrees, focal lengths and optical center in full-frame pixels, and the calibration source. Capture prefers a manual correction for the current view, then checks the camera. The source distinguishes measured distances, a typed angle, frame or format calibration, and estimates from the driver.
+
+Each prediction and confirmed die has a `view_angle_deg` measured from the lens axis to the center of its box. Moving the box in Capture or Review Dice recalculates the angle using the tray offset. The approved export keeps this information in `assisted.json`. Without calibration the lens and angles are `null`. You can still label the roll. Older files may lack these fields.
+
 To label an extra distracting object, press **A**, draw its box and press **N**. The app saves those regions in `no_die_boxes`. Saving labels does not retrain the reader. See [an example](out/evaluations/capture/no-die.png).
 
-For everyday use, confirm or correct the values you can see. You can fill in missing boxes and IDs later through [Review Dice.cmd](../Review%20Dice.cmd). The [review guide](../docs/guides/review-loop.md) covers agent drafts, approval history, grouped references and recovery from damaged files. For independent boxes, enter the set ID and drag a new rectangle directly over the current suggestion. Use **M** to mark the readable numeral. Moving or resizing a suggestion still counts as assisted. **A** adds a die and keeps the current suggestion for later review. [Collect physical rolls](../docs/guides/physical-rolls.md) explains how to separate tests from training.
+For everyday use, confirm or correct the values you can see. Ask Codex to [process new captures](../docs/guides/review-loop.md#process-new-captures) for independent readings, likely die matches and recommendations for Blender. You can fill in missing boxes and IDs later through [Review Dice.cmd](../Review%20Dice.cmd). The [review guide](../docs/guides/review-loop.md) covers agent drafts, approval history, grouped references and recovery from damaged files. For independent boxes, enter the set ID and drag a new rectangle directly over the current suggestion. Use **M** to mark the readable numeral. Moving or resizing a suggestion still counts as assisted. **A** adds a die and keeps the current suggestion for later review. [Collect physical rolls](../docs/guides/physical-rolls.md) explains how to separate tests from training.
 
 Open **Capture plan** in the review page for missing faces and conditions. You can [train and compare a candidate](../docs/guides/capture-trials.md) on separate development rolls without replacing the installed reader.
 
@@ -73,6 +77,24 @@ Aim straight down and focus on the print. Try to keep the shorter side of every 
 Capture checks the full delivered image size and the frame rate reported by the selected mode. It flags unknown rates separately. The live preview can update more slowly. Capture respects your saved format, even when it falls below the minimum. Otherwise it prefers a qualifying 4K mode, then 1440p, then 1080p.
 
 Press **C** to stop the camera, choose another from the list and press **C** again to start it. Open **Camera settings** while the camera is running. Select a format and check **Receiving** for the actual resolution. Clear **Auto** next to **Exposure** if available. If the preview lags at 4K, try 1440p or 1080p. Check for blur after changing exposure.
+
+## Angle guides
+
+In automatic view, click **Angle guides** or press **G**. Aim the camera straight down. The dashed circles estimate where the line of sight reaches **10°, 20° and 35°** from the camera axis. The angle beside each reading uses the center of its box. These are positioning aids. They do not predict accuracy, reject dice or change saved photos.
+
+Press **G** to use your camera’s settings immediately. **Angle guides** shows what the camera reported and lets you change it. Capture checks the video frames and the selected camera format first. If those lack calibration, it asks the Windows driver for the current viewing angle or lens information. A camera-wide estimate can be off if the video is cropped.
+
+If the camera supplies no usable settings, the reader asks for two measurements. Use inches or centimeters for both.
+
+1. Measure across the mat from the left edge of the full camera picture to the right edge. Include any area outside a selected tray.
+2. Measure straight down from the lens to the mat.
+3. Click **Show guides**. Press **G** to hide or restore the rings for this view.
+
+If you know the angle for the current zoom, **Enter a known angle** accepts the diagonal (corner to corner) or horizontal (left to right) value. Recheck the guides after changing the camera settings or zoom. Photos need their own measurements.
+
+Moving the camera closer shrinks the physical area inside a ring. The visible width of the mat shrinks in the same proportion, so the ring stays the same size on screen when the lens and zoom stay fixed. A selected tray clips the rings without moving their center to the middle of the crop.
+
+With a tilted mount, the angles are relative to the lens axis and can differ from the angle to the mat. Wide-angle distortion and digital cropping can affect the estimates. For a cropped photo, use the field of view of that image. [See an example](out/evaluations/capture/angle-guides.png), [simulated camera settings](out/evaluations/capture/guide-auto.png) and [the measurement steps](out/evaluations/capture/guide-settings.png).
 
 ## Live results
 

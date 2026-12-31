@@ -105,7 +105,7 @@ class Plan(unittest.TestCase):
         self.assertEqual(info["lighting"], {"side":1})
         self.assertEqual(info["requests"][0], dict(type="d6",score=2,count=1,priority=4,covered=1))
         self.assertIn("lookalike", (self.data/"plan.html").read_text(encoding="utf8"))
-        with self.assertRaisesRegex(ValueError, "Assign separate"):
+        with self.assertRaisesRegex(ValueError, "separate sessions"):
             run(self.data, self.root/"scratch", "trial")
         export(self.data,self.root/"packed")
         for key in ("photos","no-die"):

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.IO;
 using System.Linq;
+using System.Text.RegularExpressions;
 using System.Web.Script.Serialization;
 
 namespace Dice {
@@ -16,7 +17,10 @@ namespace Dice {
         internal bool Confirmed;
         readonly string session,rollId,id;
         readonly bool synthetic;
-        readonly CaptureCollection collection;
+        readonly LensSnapshot optics;
+        static bool ValidName(string id) =>
+            Regex.IsMatch(id,@"\A[a-z0-9][a-z0-9_-]{0,47}\z") &&
+            !Regex.IsMatch(id,@"\A(all|con|prn|aux|nul|com[0-9]|lpt[0-9])\z");
         sealed class Candidate {
             public Rectangle Box, Origin, Mark;
             public int Type;
@@ -49,11 +53,10 @@ namespace Dice {
         internal IEnumerable<Rectangle> Upcoming => pending.Select(p => p.Box);
 
         internal LabelSession(Frame image,string folder,string session,string roll,string id,bool synthetic,
-            Read[] predictions, string set, string lighting, int sides, LabelSession previous = null,
-            CaptureCollection collection = null) {
+            Read[] predictions, string set, string lighting, int sides, LabelSession previous = null, LensSnapshot optics = default) {
+            this.optics=optics;
             Image = image; Folder = folder; this.session = session; rollId = roll; this.id = id; this.synthetic = synthetic;
             Set = set; Lighting = lighting; Sides = sides;
-            this.collection=collection;
             if (previous != null && previous.SameRoll(roll) && previous.Image.Full == image.Full) {
                 // A fresh prediction can jitter by a few pixels. Preserve the
                 // edited box but link it to the matching proposal on this photo.
@@ -167,8 +170,9 @@ namespace Dice {
                 throw new ArgumentException("This overlaps a box already labeled.");
             string identity=DieId.Trim().ToLowerInvariant(),group=DieSet.Trim().ToLowerInvariant();
             if(item!=null) {
-                if(group!="")collection?.CheckSet(group);
-                if(identity!="" && !CaptureCollection.ValidName(identity))
+                if(group!="" && !ValidName(group))
+                    throw new ArgumentException("Use a short set ID like jade or blue-2.");
+                if(identity!="" && !ValidName(identity))
                     throw new ArgumentException("Use a short die ID like blue-1. Avoid spaces and reserved names.");
             }
             // Preserve the previous input for undo, but never export a rejected number.
@@ -194,14 +198,13 @@ namespace Dice {
             if (!Body.IsEmpty) throw new ArgumentException("Confirm with Enter, mark No die with N or skip with Delete.");
             Empty = Complete && Items.Count == 0;
             Set=Set.Trim().ToLowerInvariant();
-            collection?.CheckSet(Set);
-            collection?.Register();
+            if(Set!="" && !ValidName(Set))throw new ArgumentException("Use a short set ID like jade or blue-2.");
             var accepted=reviewed.Where(c=>c.Reviewed).ToArray();
             if(accepted.Where(c=>c.Identity!="").GroupBy(c=>new {set=c.Group==""?Set:c.Group,c.Identity}).Any(g=>g.Count()>1))
                 throw new ArgumentException("Duplicate die ID in one set. Use Ctrl+Z and Ctrl+D to correct it.");
             var dice=Items.Select((d,i)=>new {
                 d.die_xywh,d.mark_xywh,d.dice_type,d.value,d.text,d.readable,d.suggested,d.convention,
-                set=accepted[i].Group,die_id=accepted[i].Identity
+                view_angle_deg=optics.Angle(d.Box()), set=accepted[i].Group,die_id=accepted[i].Identity
             }).ToArray();
             var json=new JavaScriptSerializer().Serialize(new {session,roll_id=rollId,frame_id=id,
                 set=Set.Trim(),lighting=Lighting.Trim(),synthetic,actual="",empty=Empty,dice,schema=2,

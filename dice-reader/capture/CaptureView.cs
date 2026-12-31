@@ -88,8 +88,8 @@ namespace Dice {
             var simple=Add(sidebar,new Panel(),0,131,306,440);
             var snapshot=ActionAt(simple,"Label snapshot      Space",16,0,274,RequestCapture,true);
             snapshot.Height=46;
-            ActionAt(simple,"New session    Ctrl+Shift+R",16,55,274,()=>NewSession());
-            sessionInfo=TextAt(simple,"Choose a group before saving.",16,94,274,28,14,Teal,true);
+            ActionAt(simple,"Fresh photo    Shift+Space",16,55,274,()=>RequestCapture(true));
+            TextAt(simple,"Photos stay on this computer.",16,94,274,28,14,Teal,true);
             ActionAt(simple,"Set empty tray",16,132,132,()=>ReadCurrent(true));
             ActionAt(simple,"Read now    R",156,132,134,()=>ReadCurrent(false));
             TextAt(simple,"Start with dice in view. On printed mats, set an empty tray first. Check the count on each roll.",16,169,274,76,15,Gray);
@@ -98,6 +98,8 @@ namespace Dice {
             ActionAt(simple,"Open photo",16,365,132,OpenCapturePhoto);
             ActionAt(simple,"Roll lab",156,365,134,OpenRollLab);
             ActionAt(simple,"New roll      Ctrl+R",16,404,274,NextCaptureRoll).Height=34;
+            var guides=ActionAt(this,"Angle guides   G",ClientSize.Width-310,15,140,ConfigureAngles);
+            guides.Anchor=AnchorStyles.Right|AnchorStyles.Top;
             options=ActionAt(this,"More tools",ClientSize.Width-162,15,140,()=>Toggle(!compact));
             options.Anchor=AnchorStyles.Right|AnchorStyles.Top;
 
@@ -116,6 +118,7 @@ namespace Dice {
                 origin.Left=basic?212:292;
                 origin.Width=Math.Max(1,ClientSize.Width-origin.Left-(basic?325:603));
                 simple.Visible=basic;
+                guides.Visible=basic;
                 foreach(var c in advanced)c.Visible=!basic && c!=oldSave;
                 save.Visible=!basic;
                 pause.Visible=!basic;
@@ -229,12 +232,12 @@ namespace Dice {
                 return base.ProcessCmdKey(ref msg,key);
             Action act=null;
             if(key==(Keys.Control|Keys.R))act=NextCaptureRoll;
-            else if(key==(Keys.Control|Keys.Shift|Keys.R))act=()=>NewSession();
             else if(key==Keys.Space)act=RequestCapture;
             else if(key==(Keys.Shift|Keys.Space))act=()=>RequestCapture(true);
             else if(compact && key==Keys.C)act=()=>start.PerformClick();
             else if(compact && key==Keys.R)act=()=>ReadCurrent(false);
             else if(compact && key==Keys.O)act=OpenCapturePhoto;
+            else if(compact && key==Keys.G)act=ToggleAngles;
             if(act==null)return base.ProcessCmdKey(ref msg,key);
             if(!repeated)Guard(act);
             return true;
@@ -300,15 +303,7 @@ namespace Dice {
         void RequestCapture() => RequestCapture(false);
         void RequestCapture(bool freshPhoto) {
             if(Editor!=null || waiting!=null)return;
-            // Decide at key-down, before a first-use session dialog. Its
-            // message loop suspends camera polling while the user enters IDs.
-            bool pin=!freshPhoto && camera!=null && CanLabelHeld(CaptureTime);
-            if(camera!=null && collection==null) {
-                long start=clock.ElapsedMilliseconds;
-                if(!NewSession())return;
-                if(pin)pausedDuration+=clock.ElapsedMilliseconds-start;
-            }
-            if(pin) {LabelHeld();return;}
+            if(!freshPhoto && camera!=null && CanLabelHeld(CaptureTime)) {LabelHeld();return;}
             if(camera==null || (!compact && (locked || paused))) {LabelSnapshot();return;}
             timer.Stop();
             WaitForPhoto(CaptureTime,compact && !freshPhoto);
@@ -422,14 +417,16 @@ namespace Dice {
             if(Editor==null && !compact)ReadAgain();
         }
 
-        object LiveDecision() {
+        object LiveDecision(LensSnapshot saved) {
             if(confirmed!=null || !compact || !source.StartsWith("AUTO") || automatic.RollId!=rollId)return null;
             var result=automatic.Decision;
             if(result==null || ReferenceEquals(result,shown))return null;
+            var optics=automatic.Selected?.CaptureLens!=null ? SnapshotLens(automatic.Selected) : saved;
             return new {roll_id=rollId,single_frame=automatic.SingleFrame,decision=result.Status,total=result.Total,
+                camera_lens=optics.Metadata,
                 predictions=result.Dice.Select(d=>new {
                     box=new[]{d.Box.X,d.Box.Y,d.Box.Width,d.Box.Height},
-                    d.Sides,d.Guess,d.Accepted,d.Score,d.Reason})};
+                    view_angle_deg=optics.Angle(d.Box),d.Sides,d.Guess,d.Accepted,d.Score,d.Reason})};
         }
 
         internal string WriteLabelSnapshot(out LabelSession record) {
@@ -443,14 +440,9 @@ namespace Dice {
                     try {count.Value=Math.Max(1,Math.Min(12,shown?.Dice.Count??0));}
                     finally {updating=false;}
                 }
-                if(camera!=null) {
-                    if(collection==null)throw new InvalidOperationException("Start a session before saving.");
-                    collection.Register();
-                }
-                var path=WriteSnapshot(out Frame frame,out string id);
+                var path=WriteSnapshot(out Frame frame,out string id,out LensSnapshot optics);
                 record=new LabelSession(frame,path,session,rollId,id,demo,
-                    shown?.Dice.ToArray()??Array.Empty<Read>(),setName,lighting,lastType,lastLabels,
-                    camera==null?null:collection) { Prediction=shown, Confirmed=confirmed!=null };
+                    shown?.Dice.ToArray()??Array.Empty<Read>(),camera==null?"":setName,camera==null?"":lighting,lastType,lastLabels,optics) { Prediction=shown, Confirmed=confirmed!=null };
                 return path;
             } finally {shown=visible;}
         }
@@ -480,7 +472,7 @@ namespace Dice {
             var panel=Editor;
             var record=panel.Session;
             if(saved) {
-                if(camera!=null || collection==null) {setName=record.Set;lighting=record.Lighting;}
+                if(camera!=null) {setName=record.Set;lighting=record.Lighting;}
                 lastType=record.Sides;
                 RestoreMachine();
                 lastLabels=record;

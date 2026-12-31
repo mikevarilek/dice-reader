@@ -4,7 +4,7 @@ Save the first decision for every throw, including missed dice, empty trays and 
 
 ## Capture with the keyboard
 
-1. [Choose separate sets and sessions](capture-trials.md#decide-which-dice-to-set-aside) for training, comparison and final testing. Record the camera, lighting, build and number of throws before you start. Select **New session** in [Capture](../../dice-reader/README.md).
+1. [Choose separate sets and sessions](capture-trials.md#decide-which-dice-to-set-aside) for training, comparison and final testing. Record the camera, lighting, build and number of throws before you start. Launch [Capture](../../dice-reader/README.md) for a fresh session. Reserve the new session and set IDs before opening Review Dice.
 2. Decide whether to provide an empty photo. The detector can start with dice in view. For a printed mat, clear the tray and click **Set empty tray**. Capture can also reuse a clear view after movement. Record which rolls used a reference.
 3. When the roll settles, press **Space** to label the photo behind the held decision. Check the entire tray. For independent boxes, **drag a new rectangle on the photo** around each suggested die. Moving or resizing the suggestion still counts as assistance. Use **A** for a missed die. Press **M** to mark the scoring ink.
 4. Use **Ctrl+D** for set ID, physical die ID and lighting. Confirm each visible die with **Enter**. Use **U** for an unreadable value and **N** for a box containing no die. A photo can contain both dice and rejected objects. Choose **Save no dice** only when you see no dice anywhere in the tray.

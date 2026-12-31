@@ -21,6 +21,7 @@ TESTS = (
     "dice-reader/learning/test_prepare_captures.py",
     "dice-reader/learning/test_review_captures.py",
     "dice-reader/learning/test_capture_loop.py",
+    "dice-reader/learning/test_capture_intake.py",
     "blender-dice/validation/test_reproduction.py",
     "dice-reader/learning/test_die_identity.py",
     "dice-reader/learning/test_capture_plan.py",
@@ -52,6 +53,8 @@ def check_git():
         print(f"Ignored paths pending removal from Git: {sorted(ignored_tracked - existing)}", flush=True)
     required = set(TESTS) | {"Review Dice.cmd", "docs/architecture/index.html",
                              "dice-reader/learning/review_template.html", "dice-reader/learning/capture_loop.py",
+                             "skills/process-captures/SKILL.md", "skills/process-captures/agents/openai.yaml",
+                             "dice-reader/learning/capture_intake.py", "dice-reader/learning/intake_template.html",
                              "skills/match-dice/SKILL.md", "skills/match-dice/agents/openai.yaml",
                              "dice-reader/capture/CaptureApp.cs", "dice-reader/release/build_capture.py",
                              "dice-reader/checks/capture/CaptureChecks.cs",

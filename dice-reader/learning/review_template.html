@@ -111,6 +111,7 @@ details p{margin-top:7px;font-size:.91rem}
 <header>
   <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M16 2 29 9V23L16 30 3 23V9ZM3 9 16 16 29 9M16 16V30"/><g fill="currentColor" stroke="none"><circle cx="16" cy="9" r="1.9"/><circle cx="8" cy="16" r="1.6"/><circle cx="12" cy="22" r="1.6"/><circle cx="23" cy="19" r="1.6"/></g></svg>
   <h1>Review rolls</h1><span>Dice Reader &nbsp; / &nbsp; Local photos</span>
+  <a href="intake.html" target="_blank" rel="noopener" style="color:inherit">Capture intake</a>
   <a href="plan.html" target="_blank" rel="noopener" style="color:inherit">Capture plan</a>
   <a href="dice/index.html" target="_blank" rel="noopener" style="color:inherit">Die library</a>
   <button id="download" disabled>Download decisions</button>
@@ -534,7 +535,8 @@ if(!jobs?.length){
     title.append('Roll '+(i+1),document.createElement('br'),document.createElement('small'));
     button.append(img,title);button.onclick=()=>openRoll(i);$('queue').append(button);
   });
-  openRoll(Math.max(0,jobs.findIndex(j=>!['approved','reserved'].includes(j.status))));
+  const requested=jobs.findIndex(j=>j.id===location.hash.slice(1));
+  openRoll(requested>=0?requested:Math.max(0,jobs.findIndex(j=>!['approved','reserved'].includes(j.status))));
   window.addEventListener('resize',fit);
   window.addEventListener('keydown',e=>{if(e.key==='Escape'){drag=null;setDraw('');}});
   window.addEventListener('beforeunload',e=>{if(unsaved.size){e.preventDefault();e.returnValue='';}});

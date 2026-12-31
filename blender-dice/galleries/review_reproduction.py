@@ -122,6 +122,7 @@ def build(batch, profile, out, group=None, *, root=DATA):
     require(not out.exists(), "Use a fresh output directory")
     typ, sources = amber_views() if group is None else approved_views(root, group)
     faces = proof_faces(batch, profile, typ)
+    revisions = {r["job"]:r.get("revision") for r in read_json(root/"dice/index.json")[group]} if group else {}
     tasks, reviews = [], []
     for text, *_ in sources:
         require(text in faces, f"No {typ} proof with the printed mark {text}")
@@ -134,7 +135,7 @@ def build(batch, profile, out, group=None, *, root=DATA):
         upright = (-render["yaw"], render["silhouette"]) if alignment else None
         digest = _sheet(_tile(path, box, alignment), _tile(image, render["die_xywh"], upright),
                         typ, text, out/name)
-        tasks.append(dict(sheet=name, sha256=digest, source=job, position=position, proof=render["file"],
+        tasks.append(dict(sheet=name, sha256=digest, source=job, position=position, revision=revisions.get(job), proof=render["file"],
                           text=text, score=render["value"]))
         reviews.append(dict(sheet=name, sha256=digest, verdict="", **dict.fromkeys(FIELDS, "")))
     save_json(out/"tasks.json", dict(group=group or "legacy amber development example", dice_type=typ,
@@ -186,6 +187,11 @@ section{{border-top:1px solid #c5d0d6}}</style><h1>Visual review</h1>
     else:
         with report.open("x", encoding="utf8") as f:
             f.write(page)
+    if feedback.resolve()==(folder/"review.json").resolve():
+        verdicts = {r["verdict"] for r in data["reviews"]}
+        status = "Revise" if "revise" in verdicts else "Uncertain" if "uncertain" in verdicts else "Reviewed close"
+        save_json(folder/"verified.json",dict(status=status, tasks=sha256((folder/"tasks.json").read_bytes()).hexdigest(),
+                                              feedback=sha256(feedback.read_bytes()).hexdigest()))
     return len(tasks)
 
 

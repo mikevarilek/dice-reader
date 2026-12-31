@@ -65,7 +65,7 @@ def collect(root,sessions,held_sets,*,no_die=False,skip_corrupt=False):
             if p["synthetic"] or not p.get("camera") or p.get("manual_boxes"):
                 skipped["not a camera view"]+=1
                 continue
-            if p.get("collection", "training") != "training":
+            if p.get("collection", "training") not in ("pool", "training"):
                 skipped["reserved session"]+=1
                 continue
             if a.get("schema")==2 and "no_die_boxes" in a:

@@ -81,10 +81,10 @@ def import_legacy(root, source,skip_corrupt=False):
     return counts
 
 
-def inventory(root,skip_corrupt=False):
+def inventory(root,skip_corrupt=False, *, links=None):
     """Prefer the latest labeled view after excluding every protected roll."""
     selected = {}
-    rows,counts = eligible(root,*policy(root),skip_corrupt=skip_corrupt,validate=validate_input)
+    rows,counts = eligible(root,*policy(root),skip_corrupt=skip_corrupt,validate=validate_input,links=links)
     for folder,p,a in rows:
         stamp = (a is not None,int(p["time"][6:-2]),p["frame_id"])
         key = (p["session"],p["roll_id"])

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Process Dice Captures"
+  short_description: "Review new rolls and find dice for Blender"
+  default_prompt: "Use $process-captures to review my new Dice Reader photos, find match-dice candidates and tell me what to photograph next."

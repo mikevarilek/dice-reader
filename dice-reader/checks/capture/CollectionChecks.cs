@@ -5,6 +5,26 @@ using System.Linq;
 using System.Web.Script.Serialization;
 
 namespace Dice {
+    sealed partial class Camera {
+        internal static Camera FixtureCamera(string folder,VideoMode mode) => new Camera(folder){Active=mode};
+    }
+
+    sealed partial class ReaderForm {
+        // Route Space through the live camera branch without opening a real webcam.
+        internal void PressWithCamera(VideoMode mode,long now,Action press) {
+            var previousPause=pausedDuration;
+            var sensor=cameraSize;
+            using(var simulated=Camera.FixtureCamera(CaptureRoot,mode)) {
+                try {
+                    camera=simulated;
+                    cameraSize=current.Full.Size;
+                    pausedDuration=clock.ElapsedMilliseconds-now;
+                    press();
+                } finally {camera=null;cameraSize=sensor;pausedDuration=previousPause;}
+            }
+        }
+    }
+
     static partial class Check {
         sealed class MetadataCamera : ICameraSettings {
             public VideoMode[] Modes=>Array.Empty<VideoMode>();
@@ -22,46 +42,14 @@ namespace Dice {
         }
 
         static void CollectionChecks() {
-            string root=Path.Combine(fixtureRoot,"partition"), captures=Path.Combine(root,"captures");
-            string file=Path.Combine(root,"splits.json");
-            CaptureCollection Start(int group,string ids) {
-                var current=new CaptureCollection(captures,group,ids);
-                current.Register(true);
-                return current;
-            }
+            string root=Directory.CreateDirectory(Path.Combine(fixtureRoot,"partition")).FullName;
+            string old=Directory.CreateDirectory(Path.Combine(root,"duplicate")).FullName;
             void Decline(Action conflict,string name) {
-                string before=File.ReadAllText(file);
                 bool blocked=false;
                 try {conflict();}
-                catch(Exception e) when(e is ArgumentException || e is InvalidOperationException || e is InvalidDataException) {blocked=true;}
-                Expect(blocked && File.ReadAllText(file)==before,name);
+                catch(ArgumentException) {blocked=true;}
+                Expect(blocked && !File.Exists(Path.Combine(old,"annotation.json")),name);
             }
-            var training=Start(0,"Jade, blue-2");
-            var comparison=Start(1,"purple");
-            var final=Start(2,"orange");
-            training.Register();comparison.Register();final.Register();
-            Expect(training.Sets.SequenceEqual(new[]{"jade","blue-2"}) && comparison.Session!=training.Session &&
-                Directory.Exists(Path.Combine(captures,final.Session)) &&
-                File.ReadAllText(file).Contains("\"comparison_sessions\":[\""+comparison.Session+"\"]"),
-                "sessions and all assigned sets persist before the first photo");
-            Decline(()=>Start(0,"new, PuRple"),"mixed group rejected");
-            Decline(()=>Start(1,"orange"),"final group stays separate");
-            Decline(()=>Start(2,"jade"),"training set cannot become independent");
-            Decline(()=>Start(0,"all"),"invalid review ID");
-            Decline(()=>training.CheckSet("purple"),"per-die set belongs to current session");
-            var old=Directory.CreateDirectory(Path.Combine(captures,"legacy","old")).FullName;
-            File.WriteAllText(Path.Combine(old,"annotation.json"),"{\"set\":\"notes\"}");
-            Decline(()=>Start(1,"notes"),"legacy notes guard");
-            File.WriteAllText(Path.Combine(old,"annotation.json"),"{\"dice\":[{\"set\":\"per-die\"}]}");
-            Decline(()=>Start(2,"per-die"),"legacy mixed roll guard");
-            var review=Directory.CreateDirectory(Path.Combine(root,"review","id")).FullName;
-            File.WriteAllText(Path.Combine(review,"approved.json"),"{\"labels\":{\"set\":\"later\"}}");
-            Decline(()=>Start(1,"later"),"review assignments guard");
-            File.WriteAllText(file,"{\"reserved_sets\":[],\"reserved_sessions\":[]}");
-            Decline(()=>comparison.Register(),"refuse missing assignment on later frames");
-            File.WriteAllText(file,"{\"reserved_sets\":true,\"reserved_sessions\":[]}");
-            Decline(()=>Start(1,"another"),"damaged policy preserved");
-
             var pixels=new Frame(100,80,new byte[100*80*4]);
             var guess=new Read {Box=new Rectangle(3,4,30,30),Sides=6,Guess=2,Accepted=true};
             var session=new LabelSession(pixels,root,"s","r","f",false,new[]{guess},"jade","",6);
@@ -73,6 +61,15 @@ namespace Dice {
             session.Save();
             Expect(!session.Empty && File.ReadAllText(Path.Combine(root,"annotation.json")).Contains("\"skipped_boxes\":[[3,4,30,30]]"),
                 "all skipped saved as a draft");
+            var unnamed=new LabelSession(pixels,Directory.CreateDirectory(Path.Combine(root,"pool")).FullName,
+                "s","r","first",false,new[]{guess},"","",6);
+            unnamed.DieSet="bad name";
+            Decline(()=>unnamed.Add(),"invalid optional set ID rejected");
+            unnamed.DieSet="";
+            unnamed.Add();
+            unnamed.Save();
+            Expect(File.Exists(Path.Combine(unnamed.Folder,"annotation.json")) &&
+                !File.Exists(Path.Combine(root,"splits.json")),"save without set, die ID or split policy");
             var labels=new LabelSession(pixels,old,"s","r","f",false,
                 new[]{guess,new Read {Box=new Rectangle(50,4,30,30),Sides=6,Guess=3,Accepted=true}},"jade","",6);
             labels.DieId="a";labels.Add();

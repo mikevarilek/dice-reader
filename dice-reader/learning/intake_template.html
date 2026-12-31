@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Capture intake · Dice Reader</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f3f6f6;color:#162d36;font:16px/1.5 system-ui,sans-serif}
+header{background:#122e38;color:white}header div,main{max-width:1170px;margin:auto;padding:22px 4%}
+header div,nav,.row,.tabs,figure{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+header b{letter-spacing:.02em;margin-right:auto}header a{color:#a6ebdc}a{color:#086c60;text-underline-offset:3px}
+h1{font-size:clamp(32px,5vw,46px);letter-spacing:-.045em;line-height:1.1;margin:14px 0}
+h2{letter-spacing:-.02em;font-size:24px;margin:12px 0}h3{font-size:18px;margin:2px 0}
+p{margin:8px 0 14px;max-width:82ch}small,.hint{color:#516973}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(305px,100%),1fr));gap:14px}
+article,.box{background:#fff;border:1px solid #d4e0df;padding:18px;border-radius:13px;overflow-wrap:anywhere}
+article{display:flex;flex-direction:column;align-items:flex-start}
+article a:last-child{margin-top:auto}article p{font-size:15px}
+button,select{max-width:100%;background:white;color:inherit;border-radius:8px;cursor:pointer;border:1px solid #c7d7d6;padding:8px 13px;font:inherit}
+button[aria-pressed=true]{background:#08695e;color:white;border-color:#08695e}
+button:hover,select:hover{border-color:#139e8c}
+.tabs{border-block:1px solid #ccd9db;padding:16px 0;margin:24px 0;gap:8px}
+.tag{background:#e0f2eb;color:#145949;border-radius:6px;padding:3px 8px;font-size:14px;font-weight:600}
+.warn{background:#fff1d8;color:#844513}
+.row{margin:6px 0 15px;gap:8px}figure{margin:10px 0;gap:8px;align-items:start}
+figure a{display:grid;gap:3px;text-align:center;max-width:92px;overflow-wrap:anywhere;font-size:13px}
+img{width:87px;height:87px;object-fit:contain;background:#ebf0f0;border-radius:7px}
+.photo{width:100%;height:162px;background:#142c36;margin:12px 0}
+table{border-collapse:collapse;width:100%;text-align:right;font-variant-numeric:tabular-nums}
+td,th{padding:10px 12px;border-bottom:1px solid #dfe9eb}th{background:#e6efef;white-space:nowrap}
+td:first-child,th:first-child{text-align:left;overflow-wrap:anywhere;min-width:112px}td:not(:first-child){color:#385860}
+.scroll{overflow:auto;margin:15px 0 25px}section{margin-bottom:24px}
+@media(max-width:600px){header div,main{padding:15px}nav{font-size:14px}.tabs button{padding:7px 9px;font-size:14px}}
+</style></head><body>
+<header><div><b>Dice Reader</b><nav><a href="index.html">Review rolls</a><a href="plan.html">Capture plan</a><a href="dice/index.html">Die library</a></nav></div></header>
+<main><h1>Capture intake</h1><p id="status"></p><div id="counts" class="row"></div>
+<div class="tabs" id="tabs"></div><section id="content"></section>
+<p class="hint">Generated locally. Refresh Review Dice after collecting photos, importing decisions or checking a Blender proof.</p>
+</main>
+<script>
+'use strict';
+const data=/*DATA*/null;
+const $=id=>document.getElementById(id), content=$('content');
+const count=(n,word)=>n+' '+word+(n===1?'':'s');
+function el(parent,tag,value,cls){
+  const e=document.createElement(tag);
+  if(value!==undefined)e.textContent=value;
+  if(cls)e.className=cls;
+  parent.append(e);return e;
+}
+function link(parent,label,path){const a=el(parent,'a',label);a.href=path;return a}
+function pill(parent,text,warn=false){el(parent,'span',text,warn?'tag warn':'tag')}
+function photo(parent,url,alt,cls){const img=el(parent,'img',undefined,cls);img.loading='lazy';img.src=url;img.alt=alt}
+function views(parent,rows){
+  const fig=el(parent,'figure');
+  for(const r of rows){
+    const a=link(fig,'',r.image);
+    const caption=[r.type,r.text,r.angle!=null?'· '+Math.round(r.angle)+'°':''].filter(Boolean).join(' ');
+    photo(a,r.image,'Die crop '+caption);el(a,'span',caption);
+  }
+}
+function filter(options,render){
+  const bar=el(content,'div',undefined,'row');
+  const label=el(bar,'label','Show');label.htmlFor='filter';
+  const menu=el(bar,'select');menu.id='filter';
+  for(const name of options)el(menu,'option',name);
+  const items=el(content,'div',undefined,'grid');
+  menu.onchange=()=>{items.replaceChildren();render(items,menu.value)};menu.onchange();
+}
+function review(){
+  el(content,'h2','Rolls that need attention');
+  if(!data.pending.length){
+    el(content,'p',data.active?'All active rolls have decisions.':'Press Space in Dice Reader to collect a roll. Confirm your labels, then refresh Review Dice.','box');return;
+  }
+  const stage=r=>r.blocked?'Blocked':({draft:'First reading',check:'Second reading',human:'Human review'})[r.stage];
+  filter(['All',...new Set(data.pending.map(stage))],(grid,value)=>{
+    for(const r of data.pending){
+      if(value!=='All' && value!==stage(r))continue;
+      const card=el(grid,'article');pill(card,stage(r),!!r.blocked);
+      photo(card,r.image,'Roll '+r.id,'photo');
+      el(card,'p',r.blocked||r.reasons.join(' · ')||'Confirm the labels and physical IDs.');
+      link(card,'Inspect roll '+r.id.slice(0,8),'index.html#'+r.id);
+    }
+  });
+}
+function match(){
+  el(content,'h2','References for match-dice');
+  el(content,'p','Only approved physical IDs appear here. Open each crop to check glare, color gradients, lettering and borders before fitting.');
+  if(!data.candidates.length){el(content,'p','Approve identified dice in Review rolls to see reference choices.','box');return}
+  filter(['All',...new Set(data.candidates.map(c=>c.action))],(grid,value)=>{
+    for(const c of data.candidates){
+      if(value!=='All' && value!==c.action)continue;
+      const card=el(grid,'article');pill(card,c.action,c.action.startsWith('Collect'));
+      el(card,'h3',c.group.split('/').slice(1).join(' / '));
+      el(card,'small',count(c.views,'photo')+' · '+count(c.faces,'distinct usable print'));
+      views(card,c.selection);
+      const caution=new Set(c.selection.flatMap(v=>v.flags));
+      if(c.needs_cue)caution.add('Look for a 6 or 9 to check orientation');
+      if(c.type==='d4')caution.add('Use a single apex numeral for fitting');
+      if(caution.size)el(card,'p',[...caution].join(' · '),'hint');
+      for(const proof of c.proofs)link(card,proof.status+' · '+proof.pairs+' pairs',proof.path);
+      link(card,'See all approved views','dice/index.html#'+c.group);
+    }
+  });
+}
+function similar(){
+  el(content,'h2','Possible shared finishes');
+  el(content,'p','Resin, texture and ink can suggest a family. Check the original rolls before identifying a die. A finish can occur on several dice.');
+  if(!data.finishes.length)el(content,'p','No clear pairs yet. Capture another face and box its mark.','box');
+  const grid=el(content,'div',undefined,'grid');
+  for(const f of data.finishes){
+    const card=el(grid,'article');el(card,'h3',f.types.join(' · '));
+    el(card,'p',count(f.rolls,'roll')+' · '+count(f.pending,'unverified view'));
+    if(f.together)pill(card,'Separate dice appear together',true);
+    if(f.possible_same_die.length)el(card,'p','Check for the same physical die across rolls · '+f.possible_same_die.join(', '));
+    views(card,f.views.slice(0,6));
+    const detail=el(card,'details');el(detail,'summary','Inspect all '+f.views.length+' views');
+    f.views.forEach(v=>link(el(detail,'p'),(v.approved||'Unverified')+' · '+v.type+' · '+v.text,'index.html#'+v.job));
+  }
+}
+function analysis(){
+  el(content,'h2','Where did the reader struggle?');
+  el(content,'p','Counts cover approved dice in saved photos. Angle is measured from the lens axis. Unknown angles stay separate.');
+  const chart=el(content,'div');
+  const keys=['correct','wrong accepted','missed','withheld','unreadable','unscored'];
+  function show(field){
+    chart.replaceChildren();
+    const rows=Object.entries(data.breakdown[field]);
+    if(!rows.length){el(chart,'p','No approved dice yet.','box');return}
+    const table=el(el(chart,'div',undefined,'scroll'),'table');
+    const head=el(table,'tr');
+    for(const title of [field,'Dice','Correct','Wrong','Missed','Withheld','Unreadable','Unscored'])el(head,'th',title);
+    for(const [name,counts] of rows.sort((a,b)=>a[0].localeCompare(b[0],undefined,{numeric:true}))){
+      const row=el(table,'tr');el(row,'td',name);el(row,'td',Object.values(counts).reduce((a,b)=>a+b,0));
+      for(const key of keys)el(row,'td',counts[key]||0);
+    }
+  }
+  const select=el(content,'select');select.setAttribute('aria-label','Break down results by');
+  Object.keys(data.breakdown).forEach(key=>el(select,'option',key));
+  content.insertBefore(select,chart);select.onchange=()=>show(select.value);show(select.value);
+  for(const [title,c] of [['Saved photo',data.saved],['Separate live vote',data.live]]){
+    if(Object.keys(c).length)el(content,'p',title+' · '+Object.entries(c).map(([k,v])=>k+' '+v).join(' · '));
+  }
+  el(content,'h2','Next steps');el(content,'p',data.trial);
+  if(data.approved){
+    const row=el(content,'div',undefined,'row');
+    for(const r of data.next_photos)pill(row,r.type+' showing '+(r.type==='d10'&&r.score===10?'0':r.score),!!r.priority);
+  }
+  link(content,'Open the capture plan','plan.html');
+}
+$('status').textContent=count(data.active,'active roll')+' · '+data.approved+' approved · '+data.candidates.length+(data.candidates.length===1?' verified die':' verified dice');
+for(const [key,n] of Object.entries(data.excluded))if(n)pill($('counts'),n+' '+key,true);
+const pages={'Review':review,'Blender references':match,'Lookalikes':similar,'Results':analysis};
+for(const [title,render] of Object.entries(pages)){
+  const b=el($('tabs'),'button',title);
+  b.onclick=()=>{for(const t of $('tabs').children)t.setAttribute('aria-pressed',String(t===b));content.replaceChildren();render()};
+}
+$('tabs').firstChild.click();
+</script></body></html>

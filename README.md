@@ -15,10 +15,10 @@ The reader supports numbered dice, including d4s read at the tip and d10s where 
 
 ## Improve the reader with your rolls
 
-1. Choose **New session** before saving photos. Pick training, comparison or final test and enter the set IDs. Keep test dice separate from training dice.
-2. Press **Space** to review the exact photo behind the held result. **Shift+Space** takes a fresh photo. [Correct the labels](dice-reader/README.md#label-a-snapshot), then press **Enter** after the last die to save.
-3. Open [Review Dice.cmd](Review%20Dice.cmd) to compare photos with corrections. To ask Codex for a first pass, say “Review my new dice captures with agents.” Check the differences, approve the rolls you trust and drag the downloaded decisions file onto the launcher.
-4. Use **Capture plan** to find missing faces. When you have approved examples and separate comparison rolls, [run a trial](docs/guides/capture-trials.md).
+1. Press **Space** to review the exact photo behind the held result. **Shift+Space** takes a fresh photo. [Correct the labels](dice-reader/README.md#label-a-snapshot), then press **Enter** after the last die to save.
+2. Capture groups photos automatically. Add optional set and die IDs with **Ctrl+D** or identify them later in review.
+3. Open [Review Dice.cmd](Review%20Dice.cmd) to compare photos with corrections. For a guided pass, ask Codex to [process the new dice captures](skills/process-captures/SKILL.md). Open **Capture intake** for pending decisions, possible matches and errors by viewing angle. Check the differences, approve the rolls you trust and drag the downloaded decisions file onto the launcher.
+4. Use **Capture plan** to find missing faces. [Run a trial](docs/guides/capture-trials.md) when you have approved examples from separate sets and sessions. The trial chooses comparison rolls automatically.
 
 The [review guide](docs/guides/review-loop.md) covers damaged records, training exports and grouping photos of one die for Blender. The [interactive architecture guide](docs/architecture/index.html) shows how a roll becomes a reading and how the models learn.
 

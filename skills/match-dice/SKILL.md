@@ -7,7 +7,7 @@ Work from the repository root. Follow the [development setup](../../DEVELOPMENT.
 
 ## Select the references
 
-Refresh the camera library with `python dice-reader/learning/capture_loop.py`. Start from `local-data/dice/index.json` or the [review guide](../../docs/guides/review-loop.md). Use only current `approved/<set>/<type>/<die_id>` entries. Old folders can contain superseded or newly reserved references. Pending matches are provisional. Never infer a physical identity from position, shared color or an agent's suggested ID.
+Refresh the camera library with `python dice-reader/learning/capture_loop.py`. The [process-captures skill](../process-captures/SKILL.md) ranks candidate views in `local-data/review/intake.json`. Start from `local-data/dice/index.json` or the [review guide](../../docs/guides/review-loop.md). Use only current `approved/<set>/<type>/<die_id>` entries. Old folders can contain superseded or newly reserved references. Pending matches are provisional. Never infer a physical identity from position, shared color or an agent's suggested ID.
 
 Inspect the cropped images and corresponding originals. Each `fit_args` array supplies one complete `--photo` argument using crop coordinates. Pass it as individual arguments from the repository root. Combine distinct clear prints of the same verified die. For a d4, measure one apex numeral manually in the crop. The training box contains the full apex group and cannot serve as the font box. Preserve the source job IDs with the profile so its synthetic derivatives stay in the same split.
 

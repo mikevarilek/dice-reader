@@ -152,6 +152,8 @@ namespace Dice {
                         var msg=Message.Create(target.Handle,0x100,(IntPtr)key,IntPtr.Zero);
                         Expect(target.PreProcessMessage(ref msg),"keyboard routing "+key);
                     }
+                    AngleChecks(form,Screen,Key);
+                    LensChecks(form);
                     Key(Keys.Space);
                     var editor=form.Editor;
                     var session=editor.Session;
@@ -307,6 +309,8 @@ namespace Dice {
                         Array.Copy(body.Data,row*640,three.Data,((300+row)*three.W+400)*4,640);
                     three=Patch(three,480,380,6,200);
                     var five=Patch(three,480,380,6,30);
+                    three.CaptureLens=AngleGuide.Calibrated(three.Full.Size,900,905,640,360);
+                    five.CaptureLens=AngleGuide.Calibrated(five.Full.Size,1000,1005,620,380);
                     int passes=0;
                     Read Printed(Frame image,Rectangle box) {
                         passes++;
@@ -335,12 +339,18 @@ namespace Dice {
                     Expect(form.DisplayedTotal==3,"live decision before snapshot");
                     Send(five,1);
                     Expect(form.CanLabelHeld(when) && !form.CanLabelHeld(when+901),"pin only a fresh held reading");
-                    form.LabelHeld();
+                    form.PressWithCamera(simulatedMode,when,()=>Key(Keys.Space));
+                    Expect(form.Editor!=null && Application.OpenForms.Count==windows,"first camera Space opens inline labels directly");
                     var pinned=form.Editor.Session;
                     var originalPixels=Frame.Load(Path.Combine(pinned.Folder,"frame.png"));
                     var pinnedData=new System.Web.Script.Serialization.JavaScriptSerializer()
                         .Deserialize<System.Collections.Generic.Dictionary<string,object>>(
                             File.ReadAllText(Path.Combine(pinned.Folder,"prediction.json")));
+                    Expect((string)pinnedData["collection"]=="pool" && (string)pinnedData["set"]=="" &&
+                        !pinnedData.ContainsKey("session_sets") &&
+                        (string)pinnedData["session"]==Directory.GetParent(pinned.Folder).Name &&
+                        !File.Exists(Path.Combine(fixtureRoot,"splits.json")),"automatic session has no split or required IDs");
+                    CheckPinnedLens(pinned,pinnedData,three.CaptureLens);
                     Expect(passes==lockedCalls && pinned.Score=="3" && ReferenceEquals(pinned.Image,three) &&
                         originalPixels.Data[(380*five.W+480)*4]==200 && (int)pinnedData["total"]==3 &&
                         (bool)pinnedData["confirmed_frame"] && pinnedData["live_decision"]==null,

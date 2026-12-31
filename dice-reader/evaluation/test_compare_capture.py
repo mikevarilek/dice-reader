@@ -11,6 +11,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import compare_capture as replay
 import compare_webcams
 from review_jobs import save_json, read_json
+from trial_split import plan
+from capture_loop import approve, resolve, export
 from test_review_captures import sample, die, read
 
 
@@ -57,6 +59,81 @@ class CompareCapture(unittest.TestCase):
         if labeled:
             save_json(folder/"annotation.json",dict(a,set=name))
         return folder
+
+    def pooled(self, session, color, frame="first", time=100, name="", labeled=True):
+        p,a = sample(frame=frame,time=time)
+        p.update(session=session, collection="pool",set="")
+        a.update(session=session,set=name)
+        folder = self.root/"captures"/session/frame
+        folder.mkdir(parents=True)
+        Image.new("RGB",(160,80),color).save(folder/"frame.png")
+        save_json(folder/"prediction.json",p)
+        if labeled:
+            save_json(folder/"annotation.json",a)
+        return folder
+
+    def approve_pool(self, names):
+        records, _ = resolve(self.root)
+        labels = [dict(id=key, labels=dict(set=names[p["session"]],no_die=[],
+            dice=[dict(type="d6", text="3", box=[8,8,30,30], mark=[14,14,10,12],die_id="mint")]))
+            for key, (_,p,_,_,_) in records.items()]
+        approve(self.root, labels)
+
+    def test_pooled_split_uses_review_for_identity_and_original_for_score(self):
+        self.rules.update(comparison_sessions=[],comparison_sets=[])
+        self.configure()
+        for session, color in [("east","red"),("west","blue")]:
+            self.pooled(session,color)
+            self.pooled(session,color,"second",200)
+        self.approve_pool(dict(east="copper",west="silver"))
+        links = {}
+        records,_ = resolve(self.root,links=links)
+        train, held = plan(records,links,self.rules)
+        self.assertEqual(len(train),1)
+        self.assertEqual(held,plan(records,dict(reversed(list(links.items()))),self.rules)[1])
+        self.assertEqual(plan(records,links,dict(self.rules,comparison_sessions=["a"],comparison_sets=["b"])),(records,None))
+        cache = self.root/"cache"
+        export(self.root,cache,records=train)
+        held["policy_sha256"]=replay.digest(self.root/"splits.json")
+        save_json(cache/"comparison.json",held)
+        rows, _ = replay.select(self.root,cache/"assisted.json")
+        row, = rows
+        self.assertEqual(row["frame_id"],"first")
+        self.assertEqual(row["truth"]["set"],"")
+        self.assertIn(row["set"], held["comparison_sets"])
+        self.assertNotEqual(row["session"],next(iter(train.values()))[1]["session"])
+        self.assertEqual(read_json(self.root/"splits.json"),self.rules)
+        save_json(self.root/"splits.json",dict(self.rules,reserved_sets=[row["set"]]))
+        with self.assertRaisesRegex(ValueError,"policy changed"):
+            replay.select(self.root,cache/"assisted.json")
+
+    def test_one_group_cannot_be_split_even_through_an_earlier_view(self):
+        self.rules.update(comparison_sessions=[],comparison_sets=[])
+        self.configure()
+        self.pooled("east","red",name="silver")
+        self.pooled("east","green","second",200)
+        self.pooled("west","blue")
+        self.pooled("extra","green")
+        self.approve_pool(dict(east="copper",west="silver",extra="ruby"))
+        links = {}
+        records,_ = resolve(self.root,links=links)
+        with self.assertRaisesRegex(ValueError,"separate sessions"):
+            plan(records,links,self.rules)
+
+    def test_unlabeled_first_frame_does_not_promote_a_retry(self):
+        self.rules.update(comparison_sessions=[],comparison_sets=[])
+        self.configure()
+        self.pooled("fresh","red",labeled=False)
+        self.pooled("fresh","blue","second",200)
+        self.pooled("old","green")
+        self.approve_pool(dict(fresh="copper",old="jade"))
+        links = {}
+        records,_ = resolve(self.root,links=links)
+        _,held = plan(records,links,self.rules)
+        self.assertEqual(held["comparison_sessions"],["old"])
+        self.rules["training_sets"]=["jade"]
+        with self.assertRaisesRegex(ValueError,"separate sessions"):
+            plan(records,links,self.rules)
 
     def test_profile_replay_uses_sensor_size_for_both_views(self):
         folder = self.frame()

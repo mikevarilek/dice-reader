@@ -29,7 +29,7 @@ def exercise(t, output=None, pairs=False, webcam_profiles=False):
         save_json(f/"prediction.json",p)
     c,=t.queue()
     approve(t.data,[dict(id=c["id"],labels=t.labels)])
-    save_json(t.data/"splits.json",dict(reserved_sessions=[],reserved_sets=[],comparison_sessions=["compare"],comparison_sets=["test"]))
+    # Only the new pooled session can be held out. The older approval stays in training.
     for name in ("mixed","mixed-empty"):
         root=t.data/"captures"/"compare"/name
         root.mkdir(parents=True)
@@ -42,13 +42,16 @@ def exercise(t, output=None, pairs=False, webcam_profiles=False):
                 labels.append(die(n=n,score=v,die_xywh=[x,y,w,h]))
         p,a=sample(frame=name,roll=name,truth=labels,reads=[],total=None)
         with Image.open(root/'frame.png') as im:
-            p.update(width=im.width,height=im.height,session="compare")
+            p.update(width=im.width,height=im.height,session="compare",collection="pool")
         if webcam_profiles:
             p.update(sensor_wh=[3840,2160],tray_xywh=[1320,680,p["width"],p["height"]])
         a.update(session="compare",set="test")
         save_json(root/'prediction.json',p)
         save_json(root/'annotation.json',a)
     report=run(t.data,t.root/'scratch','fixture',steps=2)
+    split=read_json(t.root/"scratch/cache/trials/fixture/comparison.json")
+    if split["comparison_sessions"]!=["compare"] or len(split["frames"])!=2:
+        raise AssertionError("Automatic split did not retain the full comparison session")
     print(read_json(t.root/'scratch/checkpoints/trials/fixture/trial.json')['windows_ml'])
     for model in ["installed","candidate"]:
         c = report[model]["counts"]

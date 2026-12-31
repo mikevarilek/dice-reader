@@ -1,4 +1,4 @@
-"""Compare two mixed readers on explicitly assigned development rolls, without installing either."""
+"""Compare two mixed readers on held-out development rolls, without installing either."""
 import argparse
 from collections import Counter, defaultdict
 from hashlib import sha256
@@ -21,7 +21,7 @@ sys.path.insert(0, str(PROJECT/"learning"))
 import review_captures as audit
 from review_captures import read_json, require
 from webcam_profiles import SIZES, SEED, geometry, simulate
-from capture_policy import BAD_DATA, SAFE, damaged, identifiers as physical_sets
+from capture_policy import BAD_DATA, SAFE, damaged, fingerprint, identifiers as physical_sets
 
 INSTALLED = PROJECT/"out/capture/DiceReader"
 RUNNER = PROJECT/"out/evaluations/capture/CaptureChecks.exe"
@@ -37,8 +37,27 @@ def model_hashes(folder):
     return {name: digest(folder/name) for name in (*MODELS,"locator.onnx")}
 
 
+def split_digest(root, manifest):
+    policy = digest(root/"splits.json")
+    sidecar = manifest.with_name("comparison.json")
+    if not sidecar.exists():
+        return policy
+    return sha256((policy+digest(sidecar)).encode()).hexdigest()
+
+
 def split(root, manifest):
     rules = read_json(root/"splits.json")
+    sidecar = manifest.with_name("comparison.json")
+    planned = None
+    if sidecar.exists():
+        trial = read_json(sidecar)
+        require(trial["policy_sha256"] == digest(root/"splits.json") and
+                not rules.get("comparison_sessions") and not rules.get("comparison_sets"),
+                "Split policy changed since the automatic trial")
+        planned = trial["frames"]
+        require(isinstance(planned,dict) and planned, "Missing automatic comparison frames")
+        for key in ("comparison_sessions", "comparison_sets"):
+            rules[key] = trial[key]
 
     def identifiers(key):
         values = rules.get(key)
@@ -59,12 +78,12 @@ def split(root, manifest):
         require(row["session"].strip().casefold() not in sessions and not physical_sets(row) & sets,
                 "Comparison overlaps a training session or set")
         hashes.add(row["image_sha256"].lower())
-    return sessions, sets, hashes
+    return sessions, sets, hashes, planned
 
 
 def select(root, manifest,skip_corrupt=False):
     """Select by saved time before inspecting labels. A retry cannot replace an unlabeled first view."""
-    sessions, sets, training = split(root, manifest)
+    sessions, sets, training, planned = split(root, manifest)
     captures = root.resolve()/"captures"
     folders = {d.name.casefold(): d for d in captures.iterdir() if d.name.casefold() in sessions}
     require(folders.keys() == sessions, "Missing comparison session")
@@ -94,13 +113,22 @@ def select(root, manifest,skip_corrupt=False):
             if p["synthetic"] or not p.get("camera") or p.get("manual_boxes") or not label.is_file():
                 skipped["not a labeled camera frame"] += 1
                 continue
-            if p.get("collection", "comparison") != "comparison":
+            if p.get("collection", "comparison") not in ("pool", "comparison"):
                 skipped["outside declared comparison group"] += 1
                 continue
             require(label.resolve() == label, "Linked annotation file")
             try:
                 a = read_json(label)
-                if a.get("assisted") or a.get("synthetic") or a.get("set", "").strip().casefold() not in sets or not physical_sets(a)<=sets:
+                name = a.get("set", "").strip()
+                if planned is not None:
+                    entry = planned.get(session.name.casefold()+"/"+p["roll_id"])
+                    if entry is None:
+                        skipped["outside trial selection"] += 1
+                        continue
+                    require(p.get("collection")=="pool" and fingerprint(file.parent)==entry["digest"],
+                            "The first photo or its label changed since the trial split")
+                    name = name or entry["set"]
+                if a.get("assisted") or a.get("synthetic") or name.casefold() not in sets or not physical_sets(a)<=sets:
                     skipped["outside comparison sets or assisted"] += 1
                     continue
                 frame, empty = file.with_name("frame.png"), file.with_name("empty.png")
@@ -127,9 +155,11 @@ def select(root, manifest,skip_corrupt=False):
                 skipped["damaged record"] += 1
                 continue
             selected.append(dict(session=p["session"], frame_id=p["frame_id"], roll_id=p["roll_id"],
-                                 time_ms=time, set=a["set"], reference=audit.tag(p,a)[4],
+                                 time_ms=time, set=name, reference=audit.tag(p,a)[4],
                                  hashes=hashes, truth=a, width=p["width"], height=p["height"], sensor=geometry(p),
                                  camera=p["camera"], camera_fps=p.get("camera_fps"), format=p.get("format")))
+    if planned is not None:
+        require(len(selected)==len(planned), "Incomplete automatic comparison. Check the frozen first frames")
     require(selected, "No eligible first frames with original comparison labels")
     return selected, skipped
 
@@ -300,13 +330,13 @@ def compare(root, candidate, manifest, output,skip_corrupt=False,profile=None):
     root, candidate, manifest = root.resolve(), candidate.resolve(), manifest.resolve()
     require(not output.exists(), "Choose a fresh comparison directory")
     selected, skipped = select(root, manifest,skip_corrupt)
-    provenance = dict(training_manifest_sha256=digest(manifest), splits_sha256=digest(root/"splits.json"),
+    provenance = dict(training_manifest_sha256=digest(manifest), splits_sha256=split_digest(root,manifest),
                       runner_sha256=digest(RUNNER), installed=model_hashes(INSTALLED),
                       candidate=model_hashes(candidate), cpu=os.environ.get("PROCESSOR_IDENTIFIER",platform.processor()),
                       platform=platform.platform())
     result = replay(root, candidate, selected, profile)
     require(digest(manifest) == provenance["training_manifest_sha256"]
-            and digest(root/"splits.json") == provenance["splits_sha256"]
+            and split_digest(root,manifest) == provenance["splits_sha256"]
             and digest(RUNNER) == provenance["runner_sha256"]
             and model_hashes(candidate) == provenance["candidate"]
             and model_hashes(INSTALLED) == provenance["installed"], "Comparison inputs changed during replay")

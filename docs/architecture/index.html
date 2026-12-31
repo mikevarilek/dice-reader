@@ -246,6 +246,7 @@ footer {border-top:1px solid var(--line); padding:21px 0 42px}
         <p>Capture runs <strong>locator.onnx</strong> on three scaled views of the current image. It predicts boxes around possible dice and scores how much they resemble dice. The reader merges duplicates and checks nearby edges. It can scan smaller regions again for tiny dice.</p>
         <dl><dt>In</dt><dd>Tray pixels and an optional empty photo</dd><dt>Out</dt><dd>Up to 12 boxes in original image coordinates</dd></dl>
         <p>When the empty photo still matches the scene, changed areas can reveal missed dice. A missed box can make a confident total too low. <a href="../../dice-reader/out/evaluations/locator/index.html">Compare boxes in the local gallery</a>.</p>
+        <p><a href="../../dice-reader/README.md#angle-guides">Angle guides</a> project the 10°, 20° and 35° circles onto the preview using lens settings from the camera. If the driver has no usable settings, measure the visible width and lens height or enter a known field of view. The detector always receives the original pixels.</p>
         <p>Aim for at least 100 pixels across the shorter side of each die box. Check the count, even if the total looks plausible. A clear tray and space between dice help separate objects.</p>
         <div class="links"><a href="../../dice-reader/capture/AutomaticReader.cs">AutomaticReader.cs</a><a href="../../dice-reader/capture/DieLocator.cs">DieLocator.cs</a><a href="../../dice-reader/STATUS.md#ml-detection">Detector results</a></div>
       </article>
@@ -267,9 +268,10 @@ footer {border-top:1px solid var(--line); padding:21px 0 42px}
       </article>
       <article id="save">
         <h3>Preserve the evidence</h3>
-        <p>Press <kbd>Space</kbd> to label the selected exposure as soon as the reader decides. <kbd>Shift+Space</kbd> waits for a fresh, steady exposure. If the camera stays unsteady for eight seconds, the request expires without saving a photo.</p>
+        <p>Capture creates a session ID on launch and puts camera photos in a shared pool. Press <kbd>Space</kbd> to label the selected exposure as soon as the reader decides. <kbd>Shift+Space</kbd> waits for a fresh, steady exposure. If the camera stays unsteady for eight seconds, the request expires without saving a photo.</p>
         <dl><dt>In</dt><dd>The selected exposure and the machine decision</dd><dt>Out</dt><dd><code>local-data/captures/&lt;session&gt;/&lt;frame&gt;/</code> in this checkout</dd></dl>
         <p><code>frame.png</code> keeps pixels without overlays. In automatic mode, <code>prediction.json</code> stores the reading from those pixels. When a fresh photo has a separate live vote for the same roll, <code>live_decision</code> keeps it separately. <code>empty.png</code> records the background when available.</p>
+        <p>Even with the guides hidden, <code>camera_lens</code> stores available calibration and its source. Each prediction and corrected box gets a <code>view_angle_deg</code> relative to the lens axis. The calculation adds the tray offset before locating the center of the box. Missing calibration leaves the angles unknown.</p>
         <p>Canceling the editor keeps these files. Each snapshot gets a new folder. Outside the checkout, Capture saves under <code>%LOCALAPPDATA%&#92;DiceReader&#92;captures</code>. Back up private data separately from Git.</p>
         <div class="links"><a href="../../dice-reader/capture/StillCapture.cs">StillCapture.cs</a><a href="../../dice-reader/capture/CaptureApp.cs">Storage selection</a><a href="../../dice-reader/desktop/ReaderForm.cs">Snapshot files</a></div>
       </article>
@@ -285,13 +287,13 @@ footer {border-top:1px solid var(--line); padding:21px 0 42px}
         <h3>Check a correction independently</h3>
         <p>The review tool selects the latest labeled photo of each eligible camera roll, or the latest photo if none have labels. It skips reserved sessions and sets. Its review tasks show the pixels and box locations while hiding previous answers.</p>
         <dl><dt>In</dt><dd>Original snapshots and their review history</dd><dt>Out</dt><dd>Review records under <code>local-data/review/</code></dd></dl>
-        <p>An optional agent can propose labels in <code>draft.json</code>. Uncertain readings, disagreements, tricky marks and a sample of ordinary cases go to a second check.</p>
+        <p>The <a href="../../skills/process-captures/SKILL.md">process-captures skill</a> assigns batches of up to four rolls. A blind reviewer can propose labels in <code>draft.json</code>. Uncertain readings, disagreements, tricky marks and a sample of ordinary cases go to a second check.</p>
         <p>You decide what to approve in the generated <code>local-data/index.html</code>. Importing your decisions records approvals separately. The installed models stay unchanged.</p>
         <div class="links"><a href="#review-process">Review files</a><a href="../../dice-reader/learning/review_jobs.py">review_jobs.py</a><a href="../../dice-reader/learning/review_labels.py">review_labels.py</a><a href="../../dice-reader/learning/capture_loop.py">capture_loop.py</a></div>
       </article>
       <article id="group">
         <h3>Keep one die’s views together</h3>
-        <p>Group clear crops by physical die. Two blue d6s may have different fonts or wear. Check those details across angles before combining their images. Use several values and include a 6 or 9 where possible.</p>
+        <p>Open <b>Capture intake</b> to compare possible shared finishes, inspect distinct approved prints and check results by viewing angle. Group clear crops by physical die. Two blue d6s may have different fonts or wear. Check those details across angles before combining their images. Use several values and include a 6 or 9 where possible.</p>
         <dl><dt>In</dt><dd>A set ID, die type, physical die ID and reviewed boxes</dd><dt>Out</dt><dd>Per-die references under <code>local-data/dice/approved/</code></dd></dl>
         <p>Choose test sets and sessions <b>before</b> fitting a synthetic die. Use only the current approved development entries in <code>local-data/dice/index.json</code>. A pending crop belongs to one review job until you confirm the physical identity.</p>
         <p>In a photo adaptation trial, the trainer samples a simulated 1080p view 45% of the time, 1440p 25% and native detail 30%. These <a href="../guides/capture-trials.md#train-for-other-webcams">camera views</a> share a label and stay in one split. Blender can add angles, lighting and combinations of dice.</p>
@@ -681,9 +683,61 @@ footer {border-top:1px solid var(--line); padding:21px 0 42px}
 
   <section id="models" class="section">
     <h2>Which models read a die?</h2>
-    <p>Capture uses one model to find dice and eleven to read mixed rolls. A thirteenth model reads known numbered cubes. Windows ML runs these ONNX files locally on the CPU.</p>
+    <p>One model finds the dice. Capture chooses among eleven more to read each box. A separate model reads known numbered cubes. Windows ML runs all 13 ONNX files locally on the CPU.</p>
+    <figure class="ml-flow" id="model-flow" aria-labelledby="flow-title">
+      <figcaption class="bar">
+        <h3 id="flow-title">From one frame to a mixed roll</h3>
+        <span>Select a model to compare its inputs and training.</span>
+      </figcaption>
+      <div class="flow-start">
+        <div>
+          <b>Find boxes in the tray</b>
+          <p><a href="#compare" data-with="shape">locator</a> proposes boxes. Capture merges duplicates and can use an empty photo to find misses.</p>
+        </div>
+        <div>
+          <b>Check each box</b>
+          <p><a href="#compare" data-with="guard">shape</a> estimates the type and print location. <a href="#compare" data-with="shape">guard</a> checks for lookalikes.</p>
+          <p>If the predicted die type scores below 0.80, <a href="#compare" data-with="refine">interior</a> checks the facets. A background prediction rules out a score.</p>
+        </div>
+        <div>
+          <b>Read the scoring mark</b>
+          <p><a href="#compare" data-with="interior">refine</a> adjusts the location and size. <a href="#compare" data-with="face">token</a> reads the print up close. <a href="#compare" data-with="token">face</a> sees the surrounding edges too.</p>
+        </div>
+      </div>
+      <div class="flow-fork" aria-hidden="true"></div>
+      <div class="flow-paths">
+        <div>
+          <b>d4 &nbsp;·&nbsp; Read the tip</b>
+          <p><a href="#compare" data-with="arms">apex</a> reads the three copies together and suggests a center. <a href="#compare" data-with="apex">alternate</a> checks the print again.</p>
+          <p>The estimated size of the whole group determines which model reads the individual sides.</p>
+          <div class="flow-size">
+            <span>Under 27 pixels → <a href="#compare" data-with="arms">small</a></span>
+            <span>27 pixels or more → <a href="#compare" data-with="small">arms</a></span>
+          </div>
+        </div>
+        <div>
+          <b>d6, d8, d10, d12 or d20 &nbsp;·&nbsp; Read one face</b>
+          <p><a href="#compare" data-with="token">alternate</a> tries different rotations and can shift toward the center suggested by <code>face</code>.</p>
+          <p>If the readers disagree or a score falls below 0.80, <a href="#compare" data-with="face">oriented</a> can check which way is up. This helps with 6 and 9.</p>
+          <p>For weak print, Capture can separate ink by color and repeat the reading.</p>
+        </div>
+      </div>
+      <div class="flow-join" aria-hidden="true"></div>
+      <div class="flow-end">
+        <b>Accept a value or flag the box</b>
+        <p>Capture checks the type, mark size and competing readings. A d10 showing 0 scores 10. A flagged box blocks the total. A missed box can leave a wrong sum.</p>
+        <a href="#vote">Try the live vote across frames ↑</a>
+      </div>
+      <p class="flow-cube"><b>Numbered d6 mode</b> uses <a href="#compare" data-with="token">marks</a> on a known cube. A d6 in a mixed roll follows the single-face branch above.</p>
+      <details>
+        <summary>When does Capture take a second look?</summary>
+        <p>For an unclear d4 or d20, <a href="../../dice-reader/desktop/PolyReader.cs">the mixed reader</a> can try eight nearby print locations. For an uncertain d20, <a href="../../dice-reader/desktop/FaceReader.cs">the facet check</a> can change the type to d8 if both closer views agree and the number fits.</p>
+        <p>For a weak reading on a colored face, <a href="../../dice-reader/capture/PrintContrast.cs">the color check</a> can repeat the print tests while keeping the original type and background evidence. If a d6 still resembles a keycap, <a href="../../dice-reader/capture/DieLocator.cs">the guard</a> checks two more crop sizes before accepting it.</p>
+      </details>
+    </figure>
+    <div class="bar" id="compare" tabindex="-1"><h3>Compare two models</h3><a href="#model-flow">Back to the flowchart ↑</a></div>
     <div class="ml-intro">
-<p><b>Start with locator and shape.</b> One finds objects in a tray. The other looks inside a box to identify the die and find the print. Switch the empty photo on and off to see how a missed box changes the sum.</p>
+<p>Choose a pair or pick two model names below. In <b>locator</b>, switch the empty photo on and off to see how a missed box changes the sum.</p>
 <div class="ml-shortcuts" hidden>
 <button data-pair="locator shape">Tray vs one die</button>
 <button data-pair="shape token">Whole die vs print</button>
@@ -696,6 +750,49 @@ footer {border-top:1px solid var(--line); padding:21px 0 42px}
 <button data-pair="token marks">Mixed vs d6 only</button>
 </div></div>
 <style>
+.ml-flow {margin:0 0 28px;padding:clamp(14px,2vw,24px);background:#e9eee7;border-radius:12px;font-size:15px}
+.ml-flow figcaption {margin-bottom:16px;gap:6px;color:var(--dim)}
+.ml-flow h3 {color:var(--ink)}
+.flow-start,.flow-paths {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:30px}
+.flow-start>div,.flow-paths>div {position:relative;border:1px solid var(--line);border-radius:9px;background:#fffef9;padding:14px 16px}
+.ml-flow b {font-size:16px}
+.ml-flow p {margin-top:7px}
+.ml-flow a[data-with] {font:700 15px/1.4 var(--mono);background:#d9eee5;border-radius:4px;padding:1px 5px;text-decoration:none;display:inline-block}
+.ml-flow a[data-with]:hover,.ml-flow a[data-with]:focus-visible {color:white;background:var(--teal)}
+.flow-start>div+div::before {content:"→";position:absolute;right:100%;top:50%;transform:translateY(-50%);width:32px;text-align:center;font-size:24px;color:var(--teal)}
+.flow-paths {grid-template-columns:repeat(2,minmax(0,1fr))}
+.flow-paths>div {border-top:3px solid var(--blue)}
+.flow-paths>div:first-child {border-top-color:var(--rust)}
+.flow-paths>div b {color:var(--blue)}
+.flow-paths>div:first-child b {color:var(--rust)}
+.flow-size {display:flex;flex-wrap:wrap;gap:6px 24px;margin-top:9px}
+.flow-size span {white-space:nowrap}
+/* Route the print estimate to the two possible branches, then join their verdicts. */
+.flow-fork,.flow-join {position:relative;height:36px;--branch:calc(25% - 7.5px)}
+.flow-fork::before,.flow-join::before,.flow-fork::after,.flow-join::after {content:"";position:absolute;border:solid var(--teal);border-width:0}
+.flow-fork::before {inset:0 calc((100% - 60px)/6) 50% var(--branch);border-width:0 2px 2px 0}
+.flow-fork::after,.flow-join::before {inset:50% var(--branch) 0;border-width:0 2px}
+.flow-join::before {inset:0 var(--branch) 50%;border-width:0 2px 2px}
+.flow-join::after {inset:50% 50% 0 auto;border-left-width:2px}
+.flow-paths>div::before,.flow-end::before {content:"";position:absolute;left:50%;bottom:100%;transform:translateX(-50%);border:7px solid transparent;border-top:9px solid var(--teal);border-bottom:0}
+.flow-end {position:relative;background:var(--ink);color:white;padding:16px 20px;border-radius:9px}
+.flow-end a {color:var(--mint);display:inline-block;margin-top:5px}
+.ml-flow .flow-cube {margin-top:15px}
+#compare {scroll-margin-top:15px}
+@media(max-width:900px){
+  .flow-start {grid-template-columns:1fr}
+  .flow-start>div+div::before {content:"↓";right:50%;top:auto;bottom:100%;transform:translateX(50%);line-height:32px}
+  .flow-fork::before {right:50%;left:50%;border-bottom:0}
+  .flow-fork::after {border-top-width:2px}
+}
+@media(max-width:650px){
+  .flow-paths {grid-template-columns:1fr;gap:12px;padding-left:20px;position:relative}
+  .flow-fork::before,.flow-join::before {display:none}
+  .flow-fork::after {inset:0 50% 0 8px;border-width:0 2px 2px 0}
+  .flow-paths::before {content:"";position:absolute;left:7px;inset-block:0;border-left:2px solid var(--teal)}
+  .flow-paths>div::before {bottom:50%;left:-11px;transform:none;border:7px solid transparent;border-left:10px solid var(--teal);border-right:0}
+  .flow-join::after {inset:0 50% 0 7px;border-width:2px 2px 0 0}
+}
 #models .ml-intro {background:#e9eee7;border-radius:12px;padding:20px;margin-block:16px}
 .ml-intro p{max-width:88ch}
 .ml-shortcuts{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
@@ -923,6 +1020,9 @@ footer {border-top:1px solid var(--line); padding:21px 0 42px}
    for(const field of [a,b])for(const opt of field.options)opt.disabled=opt.value===(field===a?y:x);
  }
  for(const btn of pairs)btn.onclick=()=>choose(...btn.dataset.pair.split(' '));
+ for(const link of root.querySelectorAll('.ml-flow a[data-with]')){
+   link.onclick=()=>choose(link.textContent,link.dataset.with);
+ }
  a.onchange=b.onchange=()=>choose(a.value,b.value);
  choose('locator','shape');
  root.querySelector('.ml-shortcuts').hidden=root.querySelector('.ml-choice').hidden=false;
@@ -940,7 +1040,7 @@ footer {border-top:1px solid var(--line); padding:21px 0 42px}
       <p><a href="../../dice-reader/learning/review_captures.py">review_captures.py</a> scores the first saved decision for each roll by default. It counts the extra box even after you correct the result. If an otherwise empty tray got a total, the report also records that mistake. A successful retry cannot replace the first attempt.</p>
     </details>
     <details><summary>Prepare a training example</summary>
-      <p>Before using any photos for development, reserve test sets and sessions in <code>local-data/splits.json</code>. The <code>refresh</code> action in <a href="../../dice-reader/learning/capture_loop.py">capture_loop.py</a> builds a queue and a private review page. The optional <code>import</code> action copies older captures from the Windows profile.</p>
+      <p>The <a href="../../dice-reader/learning/trial_split.py">trial splitter</a> keeps sessions, known physical sets and copies of a photo together. It selects comparison rolls when a trial starts. For independent testing, reserve fresh sets and sessions in <code>local-data/splits.json</code>. The <code>refresh</code> action in <a href="../../dice-reader/learning/capture_loop.py">capture_loop.py</a> builds a queue and a private review page. The optional <code>import</code> action copies older captures from the Windows profile.</p>
       <p>Check the whole photo for missed dice. A readable die needs a box around the scoring print. For a d4, include the three inscriptions around the tip. Give the set and each die a consistent ID. Keep unreadable marks unresolved.</p>
       <p>Download the decisions and use <code>approve</code> to validate and record them. The separate <code>export</code> action writes approved examples into a fresh folder under <code>dice-reader/out/cache/</code>. Readable dice go in <code>photos/</code>. The keycap goes in <code>no-die/</code>. The source record in <code>assisted.json</code> lets you trace each crop back to its review.</p>
     </details>

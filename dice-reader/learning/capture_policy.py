@@ -51,7 +51,7 @@ def damaged(folder, error, skip):
     print("WARNING: skipped",message,file=sys.stderr)
 
 
-def eligible(root, sessions, sets, *, skip_corrupt=False, validate=None):
+def eligible(root, sessions, sets, *, skip_corrupt=False, validate=None, links=None):
     """Exclude connected rolls before choosing a view, across all sessions."""
     counts = Counter()
     rows, blocked = [], set()
@@ -80,13 +80,13 @@ def eligible(root, sessions, sets, *, skip_corrupt=False, validate=None):
             # original reservation. Honor the group embedded at capture too.
             collection = p.get("collection", "training")
             declared = p.get("session_sets", [])
-            if collection not in ("training", "comparison", "reserved") or not isinstance(declared, list) or not all(
+            if collection not in ("pool", "training", "comparison", "reserved") or not isinstance(declared, list) or not all(
                     isinstance(name, str) and name.strip() for name in declared):
                 raise ValueError("Invalid session assignment")
             groups = {name.strip().casefold() for name in declared}
             if p.get("set"):
                 groups.add(p["set"].strip().casefold())
-            if collection != "training":
+            if collection in ("comparison", "reserved"):
                 protected_sessions.add(key[0].casefold())
                 protected_sets.update(groups)
             if digest is None:
@@ -101,10 +101,12 @@ def eligible(root, sessions, sets, *, skip_corrupt=False, validate=None):
                 groups.update(identifiers(record["labels"]))
                 groups.update(identifiers(record["annotation"]))
             roll_sets[key].update(groups)
-            if collection != "training":
+            if collection in ("comparison", "reserved"):
                 protected_sets.update(groups)
             if validate:
                 validate(folder,p,a)
+            if links is not None:
+                links[folder] = p, a, groups, digest
             rows.append((folder,p,a,key))
         except BAD_DATA as exc:
             damaged(folder,exc,skip_corrupt)
@@ -123,7 +125,12 @@ def eligible(root, sessions, sets, *, skip_corrupt=False, validate=None):
                 queue.append(key)
     if blocked:
         counts["reserved"] += sum(key in blocked for *_,key in rows)
-    return [(f,p,a) for f,p,a,key in rows if key not in blocked], counts
+    active = [(f,p,a) for f,p,a,key in rows if key not in blocked]
+    if links is not None:
+        for folder,p,a,key in rows:
+            if key in blocked:
+                del links[folder]
+    return active, counts
 
 
 def active_references(root=DATA,skip_corrupt=False):

@@ -4,17 +4,17 @@ Open [Review Dice.cmd](../../Review%20Dice.cmd) and choose **Capture plan**. The
 
 ## Decide which dice to set aside
 
-Before collecting data, give each physical set a short name. Keep three groups separate, including their camera sessions.
+Press **Space** to label a roll. Capture creates a session ID on launch and saves camera photos in one pool. You can add physical set and die IDs with **Ctrl+D** or during [review](review-loop.md). Use a consistent ID for each set. For trials, collect different sets in separate launches.
 
-| Group | How to use it |
-|---|---|
-| Training | Photograph missing faces and repeat difficult cases. Approve labels in the [review page](review-loop.md). |
-| Comparison | Roll different physical dice naturally. Label the first snapshot of each roll in Capture, including the set ID. Include empty trays, failures and unreadable dice. Use these rolls repeatedly to compare versions. |
-| Final test | Keep these dice and sessions untouched for a future [independent test](physical-rolls.md). |
+When you [run a trial](#run-a-local-comparison), the [splitter](../../dice-reader/learning/trial_split.py) groups photos that share a session, a known physical set or an identical camera image. A mixed roll can link several sets. The trial holds out about one in five eligible groups, with at least one for comparison and approved examples left for training. It stops if there is no safe division.
 
-Choose **New session** (**Ctrl+Shift+R**) in Capture or wait for the prompt before your first camera snapshot. Choose the group and enter the set or tray IDs, separated by commas. The first is the default. Use **Ctrl+D** while labeling to record each physical die and its set. Start another session when switching groups. **Ctrl+R** only starts a new roll.
+The choice uses a repeatable shuffle of the session IDs. The same inputs produce the same comparison across training seeds. Each trial saves its selection in `comparison.json` beside `assisted.json` in its cache. Photos stay in place and the review queue stays available. Adding photos or identifying more sets can change the next trial’s split.
 
-Capture registers new sessions in `local-data/splits.json`. For **older photos** that predate the session picker, add the full session folder names from `local-data/captures/` and the set or tray IDs before refreshing Review Dice. Preserve existing assignments. These example entries show the four lists that exclude photos from training.
+Only the first saved photo of a roll can score. Give it a complete label in Capture. A later approval can supply a missing set name. It cannot replace the first photo or correct its ground truth for the comparison. Results describe development performance on this split. The trial cannot detect unrecorded physical identities or undo earlier use of a die for training or Blender.
+
+### Independent tests and existing assignments
+
+Keep fresh physical sets and sessions aside for a [final accuracy test](physical-rolls.md) before reviewing, training or matching dice. A random subset of previously reviewed rolls cannot establish independence. For that separate protocol, record the session folder names from `local-data/captures/` and physical set IDs in `local-data/splits.json`. Preserve existing assignments. An explicit comparison takes precedence over the automatic split.
 
 ~~~json
 {
@@ -25,7 +25,7 @@ Capture registers new sessions in `local-data/splits.json`. For **older photos**
 }
 ~~~
 
-Reopen the launcher. A match on **either** a session or a set removes the roll from the active review queue, die library and assisted training export. The comparison requires **both** a listed session and a listed set. It uses the original in-app annotations. If the first saved frame lacks a complete label, a later retry cannot replace it. A set used for fitting a Blender style already influenced development. Moving it to a new list cannot undo that.
+Reopen the launcher. A match on **either** a session or a set removes the roll from the active review queue, die library and assisted training export. An explicit comparison requires **both** a listed session and a listed set in the original annotation.
 
 ## Collect examples that help
 
