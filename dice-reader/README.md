@@ -6,9 +6,17 @@ Run [DiceReader.exe](out/capture/DiceReader/DiceReader.exe). Capture automatical
 
 Point the camera down at a plain, contrasting surface. Roll the dice with room between them. The app counts the dice it finds, waits for a stable reading and watches for movement. Roll again when ready. **Ctrl+R** starts a new roll explicitly in either view. In **More tools**, Capture also watches for changes before an empty reference is available.
 
-You can start with dice in view. Capture estimates the surface color at startup. It checks a steady, clear tray for small objects and waits for movement before using that view as a background. If it misses dice, move them aside briefly or choose **More tools** to select a smaller tray area.
+You can start with dice in view. Capture estimates the surface color at startup. It checks a steady, clear tray for small objects and waits for movement before using that view as a background. If the mat itself gets boxes, remove all dice and hands, wait for the image to settle and click **Set empty tray**. You can also choose **More tools** to select a smaller tray area.
+
+**Waiting for a still roll** means Capture is checking movement. **Reading dice** means it is collecting votes. If the dice are stationary and the reader keeps waiting, press **R** or click **Read now**. This checks one fresh frame without saving a photo. Check the result carefully because it has no confirming votes. Movement restarts automatic reading.
 
 **Check the count and values.** A missed die can leave a plausible partial total. A stationary result can still be wrong. Printed numbers on d4, d6, d8, d10, d12 and d20 dice are supported.
+
+## Start a camera session
+
+Choose **New session** (**Ctrl+Shift+R**) or wait for the first camera snapshot to prompt you. Choose **Training** for photos you want to learn from. Use separate sets and sessions for [comparison and final tests](../docs/guides/capture-trials.md#decide-which-dice-to-set-aside).
+
+Enter all set or tray IDs for this session, separated by commas. For example, `jade, red-2, mat` uses `jade` by default. Use lowercase letters, digits, underscores and hyphens. Capture saves the assignments in `local-data/splits.json` before the first camera photo. Use **New session** to switch groups or add another set.
 
 ## Label a snapshot
 
@@ -24,11 +32,15 @@ You can start with dice in view. Capture estimates the surface color at startup.
 | **A** | Add a missing die. You can also drag a box on the photo. |
 | **Arrows** / **Shift+arrows** | Move or resize a box. Hold **Ctrl** for one-pixel steps. |
 | **M** | Switch between the die and its scoring ink. Editing the outer box clears the ink box. |
-| **Delete** / **Ctrl+Z** | Skip without labeling the box or undo the last label, including **No die**. |
-| **Ctrl+D** | Enter a default set, an optional **This die** override for the highlighted box and the lighting. **Enter** advances through the fields. |
-| **Ctrl+S** / **Esc** | Save completed labels or exit review. Press **Esc** again to discard edits. |
+| **Delete** / **Ctrl+Z** | Skip a box or undo the last action, including a skip or **No die**. |
+| **Ctrl+D** | Edit the default set and lighting. Use **Die set** to override the default for this box. Enter a **Die ID** such as `blue-1` and reuse it for later views of that die. **Enter** advances through the fields. |
+| **Ctrl+S** / **Esc** | Save labels or exit review. Press **Esc** again to discard edits. |
+
+**Save draft** appears if you skip any boxes. Capture withholds the total and keeps this frame out of empty tray detection. Use **Space** to finish the same roll, or finish a training draft in Review Dice. For comparison rolls, use **Ctrl+Z** to resolve skips before saving. A later snapshot cannot replace the first one for scoring.
 
 The app saves the original photo before review. This checkout writes to `local-data/captures/<session>/<frame>/` at the project root. A copy outside the project uses `%LOCALAPPDATA%\DiceReader\captures\`. Keep the entire folder. The photo is `frame.png`. Capture stores its reading and any separate live decision in `prediction.json`. Your confirmed labels go in `annotation.json`.
+
+The prediction includes the reader version, SHA-256 hashes of the executable and all twelve models, the camera mode and the settings the driver reports at save time. Controls such as focus, exposure, gain and white balance vary by camera. Automatic settings may change between the exposure and the save, especially on a paused frame.
 
 You can also draw a box around a distracting object and press **N**. The app saves those regions in `no_die_boxes`. Saving labels does not retrain the reader. See [an example](out/evaluations/capture/no-die.png).
 
@@ -38,7 +50,18 @@ Open **Capture plan** in the review page for missing faces and conditions. You c
 
 ## Webcam controls
 
-Press **C** to stop the camera, choose another from the list and press **C** again to start it. Open **Camera settings** while the camera is running. Select a format and check **Receiving** for the actual resolution. Clear **Auto** next to **Exposure** if available. Choose a lower resolution if preview or analysis lags.
+| Camera format | Guidance |
+|---|---|
+| 3840 × 2160 (4K) | Preferred for collecting training photos and covering a large tray |
+| 2560 × 1440 | Recommended for everyday use |
+| 1920 × 1080 | Provisional minimum at 15 fps |
+| Smaller or slower | Unsupported. Capture shows a warning and keeps running. |
+
+Aim straight down and focus on the print. Try to keep the shorter side of every detected die box at least **100 pixels**. A warning below that target leaves the reading intact. Move the camera closer or narrow its field of view. Selecting a tray area alone adds no detail. A missed die has no box to measure.
+
+Capture checks the full delivered image size and the frame rate reported by the selected mode. It flags unknown rates separately. The live preview can update more slowly. Capture respects your saved format, even when it falls below the minimum. Otherwise it prefers a qualifying 4K mode, then 1440p, then 1080p.
+
+Press **C** to stop the camera, choose another from the list and press **C** again to start it. Open **Camera settings** while the camera is running. Select a format and check **Receiving** for the actual resolution. Clear **Auto** next to **Exposure** if available. If the preview lags at 4K, try 1440p or 1080p. Check for blur after changing exposure.
 
 ## Live results
 

@@ -16,7 +16,64 @@ namespace Dice {
             return new Frame(f.W,f.H,pixels);
         }
 
+        static void NoisyStartup() {
+            // Every exposure has different block noise, including the first
+            // image. Yield after detection and after each classifier call.
+            var rng=new Random(12);
+            var reader=new AutomaticReader();
+            var still=new StillCapture(0);
+            int calls=0;
+            long time=800;
+            bool ready=false;
+            Read Predict(Frame frame,Rectangle box) {
+                calls++;
+                return new Read{Box=box,Sides=6,Guess=2,Accepted=true};
+            }
+            var id=reader.RollId;
+            for(int i=0;i<15;i++,time+=100) {
+                const int w=3840,h=2160,block=16;
+                var pixels=new byte[w*h*4];
+                for(int y=0;y<h;y+=block)for(int x=0;x<w;x+=block) {
+                    byte tone=(byte)(95+(rng.Next(12)==0?18:0));
+                    for(int v=y;v<y+block;v++)for(int u=x;u<x+block;u++) {
+                        int p=4*(v*w+u);
+                        pixels[p]=pixels[p+1]=pixels[p+2]=
+                            (byte)(u>=1100 && u<1300 && v>=800 && v<1000 ? 210 : tone);
+                    }
+                }
+                var frame=new Frame(w,h,pixels);
+                reader.Observe(frame,time,Predict,()=>true);
+                ready|=still.Ready(frame,time);
+            }
+            Expect(reader.Decision?.Total==2 && calls==3 && id==reader.RollId,
+                   "4K block noise during acquisition permits a vote and a stable lock");
+            Expect(ready,"4K noise also permits a fresh Space snapshot");
+        }
+
         static void CameraScenes() {
+            NoisyStartup();
+            var hd=Mode(1280,720,30);
+            var minimum=Mode(1920,1080,15);
+            var recommended=Mode(2560,1440,30);
+            var preferred=Mode(3840,2160,30);
+            var modes=VideoMode.Order(new[]{hd,Mode(3840,2160,10),Mode(3200,1000,30),recommended,minimum,preferred},null);
+            Expect(modes.Take(3).SequenceEqual(new[]{preferred,recommended,minimum}),"supported modes first, 4K preferred");
+            Expect(VideoMode.Order(modes,hd.Key)[0]==hd && VideoMode.Startup(modes).Contains(hd),
+                   "saved 720p choice and low resolution fallback remain usable");
+            var full=new Size(1920,1080);
+            Expect(CameraSupport.FormatNotice(full,15)=="" && CameraSupport.FormatNotice(new Size(1080,1920),29.97)=="",
+                   "minimum rate and portrait orientation");
+            Expect(CameraSupport.FormatNotice(new Size(1920,1079),60).Contains("Unsupported") &&
+                   CameraSupport.Receiving(new Size(1280,720),30).Contains("Below minimum"),"resolution warning");
+            Expect(CameraSupport.FormatNotice(full,14.99).Contains("Unsupported") &&
+                   CameraSupport.Receiving(full,0).Contains("unknown"),"low and unknown nominal rates");
+            var layout=new Roll{Dice={new Read{Accepted=true,Sides=6,Guess=3,Box=new Rectangle(0,0,100,101)}}};
+            Expect(CameraSupport.Advice(new Size(3840,2160),30,layout)=="","100 px box on a 4K sensor");
+            layout.Dice.Add(new Read{Accepted=true,Sides=6,Guess=1,Box=new Rectangle(0,0,110,99)});
+            Expect(CameraSupport.Advice(new Size(3840,2160),30,layout).Contains("99 px") && layout.Total==4,
+                   "smallest die triggers advice without withholding the total");
+            Expect(CameraSupport.Advice(new Size(1280,720),30,layout).Contains("99 px") &&
+                   CameraSupport.Advice(new Size(1280,720),30,layout).Contains("Unsupported"),"combine warnings");
             var reader=new AutomaticReader();
             int calls=0;
             long time=0;
@@ -118,6 +175,21 @@ namespace Dice {
             reader.Stale(time+=900);
             Feed(die);
             Expect(reader.Background==null,"stale input cannot promote a candidate");
+
+            id=reader.RollId;
+            int start=calls;
+            reader.ReadNow(die,time,Predict);
+            Expect(reader.SingleFrame && reader.Decision?.Total==2 && id==reader.RollId &&
+                   reader.Fresh(time) && !reader.Fresh(time+901),"explicit read uses the current roll and checks age");
+            Feed(die,8);
+            Expect(calls==start+1 && reader.SingleFrame,"single read stays held without further predictions");
+            Feed(pair);
+            Expect(reader.RollId!=id && !reader.SingleFrame && reader.Decision?.Total==4,
+                   "movement releases explicit read and restarts automatic voting");
+            reader.ReadNow(clear,time,Predict);
+            Feed(die);
+            Expect(reader.Background==null && reader.Decision?.Total==2,
+                   "explicit single read cannot silently calibrate a tray");
 
             foreach(int w in new[]{1280,1920,3840}) {
                 int h=w*9/16;

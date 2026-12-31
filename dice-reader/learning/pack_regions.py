@@ -70,7 +70,7 @@ def transform(image,die):
     return np.asarray(patch),(t,v,(cx-left)*a,(cy-top)*a,span*a,(mx-left)*a,(my-top)*a,size*a)
 
 
-def store(out,rows,source):
+def store(out,rows,source,*,webcam=False):
     rows=list(rows)
     count=sum(len(r["dice"]) for r in rows)
     if not count:
@@ -82,6 +82,12 @@ def store(out,rows,source):
     marks=[]
     index=dict(source=source,split={"synthetic":"train","real":"development","negative":"negative"}[source],
                rolls=[],styles=[],rigs=[])
+    views={}
+    if webcam:
+        from webcam_profiles import MIX, SEED, SIZES, simulate
+        index["webcam"]=dict(mix=MIX,seed=SEED,frames={})
+        for profile in SIZES:
+            views[profile]=np.lib.format.open_memmap(out/f"rgb-{profile}.npy","w+",np.uint8,pictures.shape)
     if any("sets" in row for row in rows):
         index["roll_sets"]={row["roll_id"]:row["sets"] for row in rows}
     if any("raw_source" in row for row in rows):
@@ -92,6 +98,15 @@ def store(out,rows,source):
     for row in rows:
         with Image.open(row["file"]) as im:
             image=im.convert("RGB")
+        if webcam:
+            roll=row["roll_id"]
+            info=dict(sensor=row["sensor"],frame_id=row["frame_id"])
+            for profile,array in views.items():
+                simulated,info[profile]=simulate(image,row["sensor"],roll,profile)
+                for i,die in enumerate(row["dice"],start=len(marks)):
+                    array[i],_=transform(simulated,die)
+                del simulated
+            index["webcam"]["frames"][roll]=info
         for die in row["dice"]:
             patch,target=transform(image,die)
             pictures[len(marks)]=patch
@@ -99,6 +114,8 @@ def store(out,rows,source):
             index["rolls"].append(row["roll_id"])
             index["styles"].append(die["style"])
             index["rigs"].append(row["rig"])
+    for array in views.values():
+        array.flush()
     pictures.flush()
     np.save(out/"targets.npy",np.asarray(marks,"f"))
     (out/"index.json").write_text(json.dumps(index),encoding="utf8")

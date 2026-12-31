@@ -119,6 +119,7 @@ def packet(root, folder, p, a):
         preview.save(job/"overview.jpg", quality=92)
         boxes = [r["box"] for r in p.get("predictions") or []]
         if a:
+            boxes += a.get("skipped_boxes", [])
             boxes += [d["die_xywh"] for d in a["dice"]]
             boxes += [n["box_xywh"] for n in a.get("no_die_boxes", [])]
         regions = []

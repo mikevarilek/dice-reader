@@ -9,6 +9,7 @@ from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import compare_capture as replay
+import compare_webcams
 from review_jobs import save_json, read_json
 from test_review_captures import sample, die, read
 
@@ -46,6 +47,28 @@ class CompareCapture(unittest.TestCase):
             save_json(folder/"annotation.json",dict(a,set=name))
         return folder
 
+    def test_profile_replay_uses_sensor_size_for_both_views(self):
+        folder = self.frame()
+        p = read_json(folder/"prediction.json")
+        p.update(sensor_wh=[3840,2160],tray_xywh=[500,600,160,80])
+        save_json(folder/"prediction.json",p)
+        Image.new("RGB",(160,80),"gray").save(folder/"empty.png")
+        rows,_ = replay.select(self.root,self.manifest)
+        row, = rows
+        paths = replay.replay_input(folder,row,self.root,0,"1080p")
+        for name in ("frame","empty"):
+            with Image.open(paths[name]) as im:
+                self.assertEqual(im.size,(80,40))
+            self.assertEqual(replay.digest(folder/(name+".png")),row["hashes"][name+".png"])
+        pair = {key:result([dict(read(),box=[4,4,15,15],evidence=dict(X=11,Y=10,Span=4))])
+                for key in replay.ROLES}
+        replay.restore_coordinates(row,pair)
+        for key in replay.ROLES:
+            pred, = pair[key]["predictions"]
+            self.assertEqual(pred["box"],[8,8,30,30])
+            self.assertEqual(pred["evidence"],dict(X=22,Y=20,Span=8))
+        self.assertEqual(row["truth"]["dice"][0]["die_xywh"],[8,8,30,30])
+
     def test_first_frame_before_labels(self):
         self.frame(labeled=False)
         self.frame(time=101,frame="retry")
@@ -58,6 +81,48 @@ class CompareCapture(unittest.TestCase):
         rows,skips = replay.select(self.root,self.manifest)
         self.assertEqual([r["frame_id"] for r in rows],["new"])
         self.assertEqual(sum(skips.values()),3)
+
+    def test_incomplete_first_photo_cannot_be_replaced_by_retry(self):
+        folder = self.frame()
+        label = folder/"annotation.json"
+        save_json(label, dict(read_json(label), complete=False, skipped_boxes=[[50,8,30,30]]))
+        self.frame(time=101,frame="retry",color="gray")
+        self.frame(time=102,frame="new",roll="ii",color="blue")
+        other = self.frame(time=103,frame="train",roll="iii",color="green")/"prediction.json"
+        save_json(other, dict(read_json(other), collection="training"))
+        rows, skipped = replay.select(self.root, self.manifest)
+        self.assertEqual([r["frame_id"] for r in rows], ["new"])
+        self.assertEqual(skipped["incomplete first label"], 1)
+        self.assertEqual(skipped["outside declared comparison group"], 1)
+
+    def test_physical_camera_pairs(self):
+        for name, size, color, stamp in (("basic",[1920,1080],"blue",1), ("pro",[3840,2160],"green",2)):
+            path = self.frame(frame=name, roll=name, color=color, time=stamp)/"prediction.json"
+            save_json(path, dict(read_json(path), sensor_wh=size, camera=name, camera_fps=15,
+                                 tray_xywh=[0,0,160,80], collection="comparison"))
+        rows, _ = replay.select(self.root, self.manifest)
+        results = [dict(index=i, installed=result([read(score=n)],n), candidate=result([]))
+                   for i,n in enumerate((4,3))]
+        replay.summarize(rows, results)
+        report = dict(provenance={}, frames=rows)
+        pairs = [["session-a/basic","session-a/pro"]]
+        data = compare_webcams.paired(report, pairs)
+        self.assertEqual(data["physical_rolls"], 1)
+        self.assertEqual(data["outcomes_1080p_then_4K"], {"Wrong roll / Exact":1})
+        band = data["cameras"]["1080p"]["by_size"]["under_100"]
+        self.assertEqual((band["wrong_value"], band["warning_size"]), (1, 1))
+        self.assertEqual(len(data["missing_types"]), 5)
+        with self.assertRaisesRegex(ValueError,"Repeated"):
+            compare_webcams.paired(report, pairs*2)
+        with self.assertRaisesRegex(ValueError,"native"):
+            compare_webcams.paired(dict(report, provenance=dict(webcam_profile="1080p")), pairs)
+        with self.assertRaisesRegex(ValueError,"sensor"):
+            compare_webcams.paired(report, [pairs[0][::-1]])
+        rows[0]["truth"]["dice"][0]["value"] = 2
+        with self.assertRaisesRegex(ValueError,"scores"):
+            compare_webcams.paired(report, pairs)
+        rows[0]["truth"]["dice"][0] = die(score=None)
+        compare_webcams.paired(report, pairs)
 
     def test_explicit_comparison_required_and_disjoint(self):
         for key,values in [("comparison_sets",[]),("comparison_sessions",[]),

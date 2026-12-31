@@ -12,11 +12,12 @@ namespace Dice {
         internal readonly string Folder;
         readonly string session,rollId,id;
         readonly bool synthetic;
+        readonly CaptureCollection collection;
         sealed class Candidate {
             public Rectangle Box, Origin, Mark;
             public int Type;
-            public string Text = "", Group="";
-            public bool Reviewed, NoDie;
+            public string Text = "", Group="", Identity="";
+            public bool Reviewed, NoDie, Skipped;
             public Candidate Revisit(Read[] predictions) {
                 if (Origin.IsEmpty) return this;
                 var matches=predictions.Where(r=>Tray.IoU(Origin,r.Box)>.6).ToArray();
@@ -33,18 +34,22 @@ namespace Dice {
         internal readonly List<Observation> Items=new List<Observation>();
         readonly List<Candidate> reviewed = new List<Candidate>();
         internal IEnumerable<Rectangle> NoDieBoxes => reviewed.Where(c=>c.NoDie).Select(c=>c.Box);
+        internal IEnumerable<Rectangle> SkippedBoxes => reviewed.Where(c=>c.Skipped).Select(c=>c.Box);
+        internal bool Complete => !SkippedBoxes.Any();
         Rectangle proposal;
         internal Rectangle Body,Mark;
         internal bool Suggested,EditingMark,Empty;
         internal int Sides;
-        internal string Score="",Set,Lighting,DieSet="";
+        internal string Score="",Set,Lighting,DieSet="",DieId="";
         internal int Remaining => pending.Count;
         internal IEnumerable<Rectangle> Upcoming => pending.Select(p => p.Box);
 
         internal LabelSession(Frame image,string folder,string session,string roll,string id,bool synthetic,
-            Read[] predictions, string set, string lighting, int sides, LabelSession previous = null) {
+            Read[] predictions, string set, string lighting, int sides, LabelSession previous = null,
+            CaptureCollection collection = null) {
             Image = image; Folder = folder; this.session = session; rollId = roll; this.id = id; this.synthetic = synthetic;
             Set = set; Lighting = lighting; Sides = sides;
+            this.collection=collection;
             if (previous != null && previous.SameRoll(roll) && previous.Image.Full == image.Full) {
                 // A fresh prediction can jitter by a few pixels. Preserve the
                 // edited box but link it to the matching proposal on this photo.
@@ -73,7 +78,7 @@ namespace Dice {
         Candidate current;
         void Next() {
             Body = Mark = Rectangle.Empty;
-            Score = DieSet = "";
+            Score = DieSet = DieId = "";
             Suggested = EditingMark = Revisited = Proposed = false;
             current = null;
             if (pending.Count == 0) return;
@@ -83,12 +88,14 @@ namespace Dice {
             proposal = current.Origin;
             Suggested = !proposal.IsEmpty;
             if (current.Type != 0) Sides = current.Type;
-            Score = current.Text; DieSet=current.Group;
+            Score = current.Text; DieSet=current.Group; DieId=current.Identity;
             Proposed = Score.Length > 0;
             Revisited = current.Reviewed;
         }
 
-        internal void Skip() { Next(); }
+        internal void Skip() {
+            if(!Body.IsEmpty)Confirm(null,true);
+        }
         internal void Cycle(int step) {
             if (Body.IsEmpty) NewBox();
             var types = Personal.Types;
@@ -110,7 +117,7 @@ namespace Dice {
             if(!Image.Full.Contains(box) || Math.Min(box.Width,box.Height)<4)
                 throw new ArgumentException("The die box must fit inside the photo.");
             current = null; Proposed = Revisited = false;
-            Empty=false;DieSet="";Body=box;Mark=Rectangle.Empty;Score="";Suggested=EditingMark=false;
+            Empty=false;DieSet=DieId="";Body=box;Mark=Rectangle.Empty;Score="";Suggested=EditingMark=false;
         }
         internal void ToggleMark() {
             if(Body.IsEmpty)throw new ArgumentException("Add a die box first.");
@@ -151,14 +158,20 @@ namespace Dice {
             if(Body.IsEmpty)throw new ArgumentException("Draw a box first.");
             Confirm(null);
         }
-        void Confirm(Observation item) {
-            if(reviewed.Any(c=>Tray.IoU(Body,c.Box)>.5))
+        void Confirm(Observation item,bool skip=false) {
+            if(!skip && reviewed.Any(c=>!c.Skipped && Tray.IoU(Body,c.Box)>.5))
                 throw new ArgumentException("This overlaps a box already labeled.");
+            string identity=DieId.Trim().ToLowerInvariant(),group=DieSet.Trim().ToLowerInvariant();
+            if(item!=null) {
+                if(group!="")collection?.CheckSet(group);
+                if(identity!="" && !CaptureCollection.ValidName(identity))
+                    throw new ArgumentException("Use a short die ID like blue-1. Avoid spaces and reserved names.");
+            }
             // Preserve the previous input for undo, but never export a rejected number.
             reviewed.Add(new Candidate {
-                Box=Body, Group=DieSet.Trim(), Origin=Suggested?proposal:Rectangle.Empty, Type=Sides,
+                Box=Body, Group=group, Identity=identity, Origin=Suggested?proposal:Rectangle.Empty, Type=Sides,
                 Mark=item!=null && !item.readable?Rectangle.Empty:Mark,
-                Text=item==null?Score:item.text??"?", Reviewed=item!=null, NoDie=item==null
+                Text=item==null?Score:item.text??"?", Reviewed=item!=null, NoDie=item==null && !skip,Skipped=skip
             });
             if(item!=null)Items.Add(item);
             Next();
@@ -168,22 +181,28 @@ namespace Dice {
             if(current!=null)pending.Insert(0,current);
             var last=reviewed.Last();
             reviewed.RemoveAt(reviewed.Count-1);
-            if(!last.NoDie)Items.RemoveAt(Items.Count-1);
+            if(last.Reviewed)Items.RemoveAt(Items.Count-1);
             pending.Insert(0,last);
             Next();
         }
         static int[] BoxArray(Rectangle box) => box.IsEmpty?null:new[]{box.X,box.Y,box.Width,box.Height};
         internal void Save() {
             if (!Body.IsEmpty) throw new ArgumentException("Confirm with Enter, mark No die with N or skip with Delete.");
-            Empty = Items.Count == 0;
-            var accepted=reviewed.Where(c=>!c.NoDie).ToArray();
+            Empty = Complete && Items.Count == 0;
+            Set=Set.Trim().ToLowerInvariant();
+            collection?.CheckSet(Set);
+            collection?.Register();
+            var accepted=reviewed.Where(c=>c.Reviewed).ToArray();
+            if(accepted.Where(c=>c.Identity!="").GroupBy(c=>new {set=c.Group==""?Set:c.Group,c.Identity}).Any(g=>g.Count()>1))
+                throw new ArgumentException("Duplicate die ID in one set. Use Ctrl+Z and Ctrl+D to correct it.");
             var dice=Items.Select((d,i)=>new {
                 d.die_xywh,d.mark_xywh,d.dice_type,d.value,d.text,d.readable,d.suggested,d.convention,
-                set=accepted[i].Group
+                set=accepted[i].Group,die_id=accepted[i].Identity
             }).ToArray();
             var json=new JavaScriptSerializer().Serialize(new {session,roll_id=rollId,frame_id=id,
                 set=Set.Trim(),lighting=Lighting.Trim(),synthetic,actual="",empty=Empty,dice,schema=2,
-                proposal_boxes=reviewed.Where(c=>!c.NoDie).Select(c=>BoxArray(c.Origin)).ToArray(),
+                complete=Complete,skipped_boxes=SkippedBoxes.Select(BoxArray).ToArray(),
+                proposal_boxes=accepted.Select(c=>BoxArray(c.Origin)).ToArray(),
                 no_die_boxes=reviewed.Where(c=>c.NoDie).Select(c=>new {
                     box_xywh=BoxArray(c.Box), suggested=!c.Origin.IsEmpty, proposal_xywh=BoxArray(c.Origin)
                 }).ToArray()});

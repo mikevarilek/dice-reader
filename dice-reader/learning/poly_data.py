@@ -165,11 +165,22 @@ class Dice:
         self.interior=False
         self.context=False
         keep=np.ones(len(self.y),bool)
-        if split=="development" or (split=="negative" and holdout):
+        self.views=None
+        if split in ("development","negative"):
             index=json.loads((folder/"index.json").read_text())
+            if "webcam" in index:
+                from webcam_profiles import MIX, SIZES
+                if index["webcam"]["mix"]!=MIX:
+                    raise ValueError("Unexpected webcam profile mix. Re-export the camera training data.")
+                self.views={"native":self.images}
+                for profile in SIZES:
+                    view=np.load(folder/f"rgb-{profile}.npy",mmap_mode="r",allow_pickle=False)
+                    if view.shape!=self.images.shape or view.dtype!=self.images.dtype:
+                        raise ValueError(f"Misaligned {profile} camera patches")
+                    self.views[profile]=view
             if split=="development" and (index["source"]!="real" or not holdout):
                 raise ValueError("Photo adaptation requires a named holdout or explicit all")
-            if holdout!="all":
+            if holdout and holdout!="all":
                 group=holdout.strip().casefold()
                 sets=index.get("roll_sets",{})
                 keep=np.array([group!=style.casefold() and group not in sets.get(roll,[])
@@ -216,6 +227,20 @@ class Dice:
             ids[k]=g[np.searchsorted(prob.cumsum(),draws).clip(max=len(g)-1)]
         return ids
 
+    def pixels(self,ids,rng,x,y):
+        # Select a view after choosing eligible patches. No new class slots,
+        # increased error weights or extra independent rolls. Evaluation stays native.
+        if self.views is None or rng is None:
+            return get_pixels(self.images,ids,x,y)
+        from webcam_profiles import MIX
+        choices=rng.choice(len(MIX),size=len(ids),p=list(MIX.values()))
+        result=np.empty((*x.shape,self.images.shape[-1]),dtype="f")
+        for i,key in enumerate(MIX):
+            use=choices==i
+            if use.any():
+                result[use]=get_pixels(self.views[key],ids[use],x[use],y[use])
+        return result
+
     def camera(self,rgb,rng):
         if not self.robust or rng is None:
             return rgb
@@ -253,7 +278,7 @@ class Dice:
             # Both a d8 and d20 can present as hexagons. Make the second
             # classifier attend to the internal structure of the facets.
             width*=.90/1.22
-        rgb=get_pixels(self.images,ids,*warp(48,cx,cy,width,angle,aspect))
+        rgb=self.pixels(ids,rng,*warp(48,cx,cy,width,angle,aspect))
         dx=(mx-cx)/width
         dy=(my-cy)/width
         tx=(dx*np.cos(angle)+dy*np.sin(angle))/np.asarray(aspect).reshape(-1)
@@ -271,7 +296,7 @@ class Dice:
         angle=rng.uniform(-np.pi,np.pi,n)
         x=cx+span*rng.normal(0,.023,n)
         y=cy+span*rng.normal(0,.023,n)
-        rgb=get_pixels(self.images,ids,*warp(48,x,y,width,angle))
+        rgb=self.pixels(ids,rng,*warp(48,x,y,width,angle))
         return shape_input(self.camera(rgb,rng),rng),np.zeros(n,int),np.zeros((n,3),'f')
 
     def refine(self,ids,rng,turn=0):
@@ -287,7 +312,7 @@ class Dice:
         cy=my+ms*np.clip(rng.normal(size=n)*jitter,-.55,.55)
         width=ms*2.45*np.exp(rng.normal(.025,.135,n).clip(-.32,.37))
         angle=rng.uniform(-np.pi,np.pi,n)
-        rgb=get_pixels(self.images,ids,*warp(48,cx,cy,width,angle))
+        rgb=self.pixels(ids,rng if train else None,*warp(48,cx,cy,width,angle))
         dx=(mx-cx)/width
         dy=(my-cy)/width
         tx=dx*np.cos(angle)+dy*np.sin(angle)
@@ -325,7 +350,7 @@ class Dice:
             cx[reject]=mx[reject]+distance[reject]*np.cos(angle_offset[reject])
             cy[reject]=my[reject]+distance[reject]*np.sin(angle_offset[reject])
             labels[reject]=REJECT
-        rgb=get_pixels(self.images,ids,*warp(32,cx,cy,width,angle,aspect))
+        rgb=self.pixels(ids,rng,*warp(32,cx,cy,width,angle,aspect))
         rgb=self.camera(rgb,rng)
         channel=rgb.var(axis=1).argmax(axis=1)
         a=rgb[np.arange(len(ids)),:,channel]

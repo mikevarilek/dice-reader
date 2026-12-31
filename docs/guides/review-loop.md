@@ -14,7 +14,9 @@ Choose **Capture plan** to see missing faces and errors. The [trial guide](captu
 
 To correct an approved roll, choose **Revise approval**, make the change and approve it again. Import the new file as usual. A revision must match the previous approval. The old JSON stays beside the current approval under its content hash. Refresh the library and refit any affected styles. Unsaved edits and holds stay in this browser tab. The page warns before closing, including after you download a different subset.
 
-**Before collecting test data**, reserve whole physical sets and camera sessions. The first refresh creates `local-data/splits.json` with empty lists. Put the full session folder names in `reserved_sessions` and the physical set IDs in `reserved_sets`. Reserve a session when raw labels lack set IDs. Use separate sessions for test sets. Refresh after changes. The queue, active references and assisted export omit reserved records. Earlier exports, cached crops and models remain on disk. Excluding a set later cannot restore its independence if it already influenced training or design.
+**Drafts with skipped boxes** show the original locations on the photo. Check each one, finish any missing labels and confirm you reviewed the skips. If the tray is empty, confirm that too. Approving a completed draft creates a separate training record. The original draft stays out of scoring and raw training exports.
+
+**Before collecting test data**, use [New session](capture-trials.md#decide-which-dice-to-set-aside) to reserve whole physical sets and camera sessions. Capture records these groups in `local-data/splits.json` and on each camera photo. Register older sessions manually before refreshing. The queue, active references and assisted export omit reserved records. Earlier exports, cached crops and models remain on disk. Excluding a set later cannot restore its independence if it already influenced training or design.
 
 ## Damaged records
 

@@ -21,6 +21,7 @@ sys.path.insert(0, str(PROJECT/"learning"))
 import review_captures as audit
 from review_captures import read_json, require
 from review_jobs import SAFE
+from webcam_profiles import SIZES, SEED, geometry, simulate
 from capture_policy import BAD_DATA, damaged, identifiers as physical_sets
 
 INSTALLED = PROJECT/"out/capture/DiceReader"
@@ -94,6 +95,9 @@ def select(root, manifest,skip_corrupt=False):
             if p["synthetic"] or not p.get("camera") or p.get("manual_boxes") or not label.is_file():
                 skipped["not a labeled camera frame"] += 1
                 continue
+            if p.get("collection", "comparison") != "comparison":
+                skipped["outside declared comparison group"] += 1
+                continue
             require(label.resolve() == label, "Linked annotation file")
             try:
                 a = read_json(label)
@@ -103,6 +107,9 @@ def select(root, manifest,skip_corrupt=False):
                 frame, empty = file.with_name("frame.png"), file.with_name("empty.png")
                 require(frame.resolve() == frame and empty.resolve() == empty, "Linked image file")
                 audit.check(p, a, p["width"], p["height"], allow_unscored=True)
+                if not a.get("complete", True):
+                    skipped["incomplete first label"] += 1
+                    continue
                 hashes = {x.name:digest(x) for x in (file, label, frame, empty) if x.is_file()}
             except BAD_DATA as exc:
                 damaged(file.parent,exc,skip_corrupt)
@@ -122,22 +129,62 @@ def select(root, manifest,skip_corrupt=False):
                 continue
             selected.append(dict(session=p["session"], frame_id=p["frame_id"], roll_id=p["roll_id"],
                                  time_ms=time, set=a["set"], reference=audit.tag(p,a)[4],
-                                 hashes=hashes, truth=a, width=p["width"], height=p["height"]))
+                                 hashes=hashes, truth=a, width=p["width"], height=p["height"], sensor=geometry(p),
+                                 camera=p["camera"], camera_fps=p.get("camera_fps"), format=p.get("format")))
     require(selected, "No eligible first frames with original comparison labels")
     return selected, skipped
 
 
-def replay(root, candidate, selected):
+def replay_input(folder, row, scratch, index, profile):
+    paths = dict(frame=str(folder/"frame.png"), empty=None)
+    if "empty.png" in row["hashes"]:
+        paths["empty"] = str(folder/"empty.png")
+    if profile is not None:
+        roll = row["session"]+"/"+row["roll_id"]
+        for key, source in paths.items():
+            if source is None:
+                continue
+            with Image.open(source) as original:
+                view, settings = simulate(original.convert("RGB"), row["sensor"], roll,
+                                          profile, restore=False, reference=key=="empty")
+            if key=="frame":
+                row["simulation"] = dict(settings, profile=profile, seed=SEED)
+            path = scratch/f"{index}-{key}.png"
+            view.save(path, compress_level=1)
+            paths[key] = str(path)
+    return dict(index=index, **paths)
+
+
+def restore_coordinates(row, pair):
+    """Map both readers' results to the original, unmodified label coordinates."""
+    w,h = row["simulation"]["size"]
+    sx,sy = row["width"]/w, row["height"]/h
+    for role in ROLES:
+        for d in pair[role]["predictions"]:
+            x,y,width,height = d["box"]
+            left,top = round(x*sx), round(y*sy)
+            d["box"] = [left,top,round((x+width)*sx)-left,round((y+height)*sy)-top]
+            if d.get("evidence") is not None:
+                d["evidence"]["X"] *= sx
+                d["evidence"]["Y"] *= sy
+                d["evidence"]["Span"] *= max(sx,sy)
+
+
+def replay(root, candidate, selected, profile=None):
     with TemporaryDirectory(prefix="capture-pair-") as scratch:
         source, result = Path(scratch)/"input.jsonl", Path(scratch)/"output.jsonl"
         with source.open("x", encoding="utf8") as f:
             for i, row in enumerate(selected):
                 folder = root/"captures"/row["session"]/row["frame_id"]
-                empty = str(folder/"empty.png") if "empty.png" in row["hashes"] else None
-                print(json.dumps(dict(index=i, frame=str(folder/"frame.png"), empty=empty)),file=f)
+                item = replay_input(folder,row,Path(scratch),i,profile)
+                print(json.dumps(item),file=f)
         subprocess.run([RUNNER, "--replay", INSTALLED, candidate, source, result], cwd=PROJECT,
                        check=True, stdout=subprocess.DEVNULL, timeout=120+60*len(selected))
-        return [json.loads(line) for line in result.read_text(encoding="utf8").splitlines()]
+        pairs = [json.loads(line) for line in result.read_text(encoding="utf8").splitlines()]
+        if profile is not None:
+            for row, pair in zip(selected, pairs, strict=True):
+                restore_coordinates(row,pair)
+        return pairs
 
 
 def summarize(selected, results):
@@ -250,7 +297,7 @@ def write_summary(report, root, folder):
     (folder/"index.html").write_text(body, encoding="utf8")
 
 
-def compare(root, candidate, manifest, output,skip_corrupt=False):
+def compare(root, candidate, manifest, output,skip_corrupt=False,profile=None):
     root, candidate, manifest = root.resolve(), candidate.resolve(), manifest.resolve()
     require(not output.exists(), "Choose a fresh comparison directory")
     selected, skipped = select(root, manifest,skip_corrupt)
@@ -258,7 +305,7 @@ def compare(root, candidate, manifest, output,skip_corrupt=False):
                       runner_sha256=digest(RUNNER), installed=model_hashes(INSTALLED),
                       candidate=model_hashes(candidate), cpu=os.environ.get("PROCESSOR_IDENTIFIER",platform.processor()),
                       platform=platform.platform())
-    result = replay(root, candidate, selected)
+    result = replay(root, candidate, selected, profile)
     require(digest(manifest) == provenance["training_manifest_sha256"]
             and digest(root/"splits.json") == provenance["splits_sha256"]
             and digest(RUNNER) == provenance["runner_sha256"]
@@ -272,6 +319,10 @@ def compare(root, candidate, manifest, output,skip_corrupt=False):
                   "saved empty reference when available. Excludes decode and model loading. Includes first use. "
                   "Alternating reader order. Training exclusions are relative to the supplied manifest.",
                   provenance=provenance, frames=selected, skipped=skipped, **summarize(selected,result))
+    if profile is not None:
+        report["protocol"] += (f" Simulated {profile} profile, capped at source resolution. "
+                               "Photos and coordinates shown are the originals. These are paired views of the same rolls.")
+        report["provenance"]["webcam_profile"] = profile
     output.mkdir(parents=True,exist_ok=False)
     with (output/"report.json").open("x",encoding="utf8") as f:
         json.dump(report,f,indent=2,allow_nan=False)
@@ -285,9 +336,10 @@ if __name__ == "__main__":
     for option in ("--candidate", "--manifest", "--output"):
         parser.add_argument(option,type=Path,required=True)
     parser.add_argument("--skip-corrupt",action="store_true",help="Omit damaged camera records and count exclusions")
+    parser.add_argument("--webcam-profile",choices=SIZES,help="Replay paired, reduced camera views instead of native images")
     args = parser.parse_args()
     try:
-        report = compare(args.root,args.candidate,args.manifest,args.output,args.skip_corrupt)
+        report = compare(args.root,args.candidate,args.manifest,args.output,args.skip_corrupt,args.webcam_profile)
     except (KeyError,ValueError,TypeError,OSError,subprocess.SubprocessError) as exc:
         parser.error(str(exc))
     print(json.dumps({role:report[role] for role in ROLES},indent=2))

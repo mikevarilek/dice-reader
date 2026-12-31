@@ -10,6 +10,7 @@ import numpy as np
 from prepare_captures import collect,write
 from test_review_captures import die,sample
 from poly_data import Dice
+from webcam_profiles import MIX, geometry, scale_for, simulate
 
 
 class Preparation(unittest.TestCase):
@@ -54,6 +55,56 @@ class Preparation(unittest.TestCase):
         self.assertEqual(len(self.gather([" RESERVE "])[0]),3)
         with self.assertRaises(FileExistsError):
             write(out,rows)
+
+    def test_camera_profile_alignment(self):
+        # A tray crop from a 4K sensor is only half its width at 1080p.
+        self.save("a",[die(mark_xywh=[11,11,14,14])])
+        folder=self.root/"session-a/a"
+        p=folder/"prediction.json"
+        meta=dict(json.loads(p.read_text(encoding="utf-8-sig")),sensor_wh=[3840,2160],
+                  tray_xywh=[256,144,160,80])
+        p.write_text(json.dumps(meta))
+        frame=folder/"frame.png"
+        pixels=np.zeros((80,160,3),np.uint8)
+        pixels[11:25,11:25]=245
+        Image.fromarray(pixels).save(frame)
+        original=frame.read_bytes()
+        rows,_=self.gather()
+        out=self.root/"profiles"
+        write(out,rows)
+        self.assertEqual(frame.read_bytes(),original)
+        index=json.loads((out/"index.json").read_text())
+        self.assertEqual(index["rolls"],["session-a/roll"])
+        self.assertEqual(index["webcam"]["mix"],{"1080p":.45,"1440p":.25,"native":.30})
+        info=index["webcam"]["frames"]["session-a/roll"]
+        self.assertEqual(info["1080p"]["size"],[80,40])
+        self.assertEqual(info["1440p"]["size"],[107,53])
+        data=Dice(out,"development",True,"all")
+        for key,view in data.views.items():
+            self.assertEqual(view.shape,(1,320,320,3))
+            y,x=np.where(view[0,:,:,0]>120)
+            np.testing.assert_allclose([x.mean()+.5,y.mean()+.5],data.y[0,5:7],atol=3)
+            if key!="native":
+                self.assertFalse(np.array_equal(view,data.images))
+        # Two exports of a roll must receive identical camera conditions.
+        args=Image.fromarray(pixels), geometry(meta), "session-a/roll","1080p"
+        np.testing.assert_array_equal(simulate(*args)[0],simulate(*args)[0])
+        self.assertEqual(scale_for((2160,3840,0,0),"1080p"),.5)
+        self.assertEqual(scale_for((1280,720,0,0),"1440p"),1.)
+        with self.assertRaisesRegex(ValueError,"tray_xywh"):
+            geometry(dict(meta,tray_xywh=[3800,0,160,80]))
+
+    def test_sampling_uses_all_profiles_and_evaluation_stays_native(self):
+        data=Dice.__new__(Dice)
+        data.views={k:np.full((2,3,3,3),i+1,dtype=np.uint8) for i,k in enumerate(MIX)}
+        data.images=data.views["native"]
+        n=10000
+        ids=np.arange(n)%2
+        mid=np.full((n,1),1.5,dtype="f")
+        samples=data.pixels(ids,np.random.default_rng(313),mid,mid)
+        _,freq=np.unique(samples[:,0,0],return_counts=True)
+        np.testing.assert_allclose(freq/n,[.45,.25,.30],atol=.015)
+        self.assertTrue((data.pixels(ids,None,mid,mid)==3).all())
 
     def test_only_explicit_human_scoring_regions(self):
         d=die(mark_xywh=[11,11,14,14])

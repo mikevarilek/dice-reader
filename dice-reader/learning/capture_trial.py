@@ -8,6 +8,7 @@ import sys
 from capture_loop import export, resolve
 from review_captures import require, read_json
 from review_jobs import DATA, REPO, save_json
+from webcam_profiles import MIX, SEED
 from review_labels import valid_name
 
 PROJECT = REPO/"dice-reader"
@@ -57,6 +58,7 @@ def run(root, destination, name, steps=100, focus=True, seed_offset=0, skip_corr
     catalog = read_json(PROJECT/"learning/studio_weights.json")
     installed = replay.model_hashes(replay.INSTALLED)
     record = dict(name=name, updates=steps, focus_errors=focus, installed=installed,
+                  webcam=dict(mix=MIX, seed=SEED),
                   training_manifest_sha256=replay.digest(manifest), splits_sha256=split_hash,
                   synthetic_index_sha256=replay.digest(OUT/"cache/poly/train/index.json"), runs={})
     models.mkdir(parents=True,exist_ok=False)

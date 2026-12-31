@@ -1,5 +1,6 @@
 """Build Capture from the published Studio assets without changing Studio."""
 import argparse
+from contextlib import ExitStack
 import shutil
 from uuid import uuid4
 from hashlib import sha256
@@ -35,45 +36,63 @@ def compile_app(target, tests=False):
         sources.extend(PROJECT.glob("checks/*.cs"))
         sources.extend(PROJECT.glob("checks/capture/*.cs"))
     target.parent.mkdir(parents=True, exist_ok=True)
-    # Studio unconditionally reads and scores a sample in its constructor.
-    # Adapt the two call sites in a build-only copy of the frozen source.
-    studio = PROJECT / "desktop/ReaderForm.cs"
-    code = studio.read_text(encoding="utf-8-sig")
-    demo = 'Demo(mixed!=null && File.Exists(Path.Combine(Root,"sample","mixed.png")));'
-    captures = 'Path.Combine(Local,"captures",session,id)'
-    if code.count(demo) != 1 or code.count(captures) != 1:
-        raise ValueError("Studio startup changed. Review the Capture entry point.")
+    # Adapt build-only copies. Fail loudly if a frozen integration point changes.
     with TemporaryDirectory(dir=target.parent) as work:
-        form = Path(work) / studio.name
-        # Route only snapshot files to the checkout. Camera settings and
-        # personal calibration still use their existing Windows location.
-        code = code.replace(demo, "").replace(captures, "Path.Combine(CaptureRoot,session,id)")
-        # Keep the frozen Studio build byte-identical. Capture owns these hooks.
-        hooks = {
+        def adapt(name, hooks):
+            source = PROJECT / "desktop" / name
+            code = source.read_text(encoding="utf-8-sig")
+            for old, new in hooks.items():
+                if code.count(old) != 1:
+                    raise ValueError(f"Review Capture integration with {name} at {old}")
+                code = code.replace(old, new)
+            adapted = Path(work) / name
+            adapted.write_text(code, encoding="utf-8-sig")
+            sources[sources.index(source)] = adapted
+
+        adapt("ReaderForm.cs", {
+            "readonly string session=Guid.": "string session=Guid.",
+            "net=new Network(modelPath);": "modelHashes=ModelHashes(Root);net=new Network(modelPath);",
+            "saved=confirmed??current;": "saved=confirmed??current;var settings=CameraSettings(camera);",
+            "camera=camera==null?null:devices.Text,":
+                "camera=camera==null?null:devices.Text,camera_settings=settings,"
+                "camera_fps=camera?.Active.Fps>0?camera.Active.Fps:(double?)null,"
+                "collection=camera==null?null:collection?.Group,set=camera==null?null:setName,"
+                "session_sets=camera==null?null:collection?.Sets,"
+                "reader_version=app.GetName().Version.ToString(),reader_sha256=readerHash,model_sha256=modelHashes,",
+            'Demo(mixed!=null && File.Exists(Path.Combine(Root,"sample","mixed.png")));': "",
+            'Path.Combine(Local,"captures",session,id)': "Path.Combine(CaptureRoot,session,id)",
             "if(missing.Length>0 && missing.Length<required.Length)": "if(missing.Length>0)",
             "if(settings.Changed) {": "if(settings.Changed) { ResetCaptureRoll();",
             "confirmed_frame=confirmed!=null,": "confirmed_frame=confirmed!=null,live_decision=LiveDecision(),",
             "frame=CameraView(frame);": "frame=CameraView(frame); ObserveAdvanced(frame);",
             'if(!burst.Armed)rollId=Guid.NewGuid().ToString("N");': "ResetCaptureRoll();",
             'File.WriteAllText(Path.Combine(path,"prediction.json"),': 'PublishPrediction(Path.Combine(path,"prediction.json"),',
-        }
-        for old, new in hooks.items():
-            if code.count(old)!=1:
-                raise ValueError("Review Capture integration with Studio at "+old)
-            code = code.replace(old,new)
-        form.write_text(code, encoding="utf-8-sig")
-        sources[sources.index(studio)] = form
-        # Preserve Studio's threshold on its normal previews. Capture supplies
-        # a fixed component minimum on larger views to retain small dice.
-        detector = PROJECT / "desktop/Detection.cs"
-        code = detector.read_text(encoding="utf-8-sig")
-        old = "int min=Math.Max(12,Math.Min(w,h)/28);"
-        if code.count(old) != 1:
-            raise ValueError("Review Capture's small-die detection threshold")
-        adapted = Path(work) / detector.name
-        adapted.write_text(code.replace(old, "int min=w>560?12:Math.Max(12,Math.Min(w,h)/28);"),
-                           encoding="utf-8-sig")
-        sources[sources.index(detector)] = adapted
+        })
+        adapt("Detection.cs", {
+            "int min=Math.Max(12,Math.Min(w,h)/28);": "int min=w>560?12:Math.Max(12,Math.Min(w,h)/28);",
+        })
+        # Match the full-tray motion gate to Capture's fine grid. Keep the
+        # close-up comparison sensitive to a changed numeral in a known box.
+        adapt("Tray.cs", {
+            "int[] columns=new int[a.W];":
+                "int floor=dieRegion?66:TrayDetail.NoiseFloor(left,right,4,66,out _,out _,out _);"
+                "int[] columns=new int[a.W];",
+            "delta>66?1:0": "delta>floor?1:0",
+        })
+        adapt("Camera.cs", {
+            "public List<CameraAdjustment> Adjustments() {":
+                "internal object Gain()=>ReaderForm.Gain(device.VideoDeviceController);"
+                "public List<CameraAdjustment> Adjustments() {",
+            ".OrderByDescending(m=>m.Key==saved)": ".OrderByDescending(m=>m.Key==saved).ThenByDescending(CameraSupport.Rank)",
+            "new[]{3840,1920,1280,640}": "new[]{3840,2560,1920,1280,640}",
+        })
+        adapt("CameraDialog.cs", {
+            "The preview fits this window. Saved images use the full received resolution.":
+                "Minimum 1080p at 15 fps. Choose 1440p or 4K when available. The preview fits this window.",
+            'actual.Text=$"Receiving   {f.W} x {f.H}";':
+                'actual.Text=CameraSupport.Receiving(f.Full.Size,camera.Active.Fps);'
+                'actual.ForeColor=CameraSupport.FormatNotice(f.Full.Size,camera.Active.Fps)==""?Accent:Amber;',
+        })
         subprocess.run([compiler, "/nologo", "/langversion:latest", "/optimize+", "/platform:x64",
                         "/target:exe" if tests else "/target:winexe",
                         "/main:Dice.CaptureChecks" if tests else "/main:Dice.CaptureApp",
@@ -119,6 +138,25 @@ def build(archive, package):
 
 
 def publish(pairs):
+    # Windows keeps the private ACL of a TemporaryDirectory on a same-volume
+    # rename. Create fresh files under each destination so the person running
+    # Capture inherits the project's access even when another account built it.
+    prepared = []
+    with ExitStack() as cleanup:
+        for source, target in pairs:
+            stage = target.parent / (".publish-" + uuid4().hex)
+            stage.mkdir()
+            cleanup.callback(shutil.rmtree, stage)
+            ready = stage / target.name
+            if source.is_dir():
+                shutil.copytree(source, ready, copy_function=shutil.copyfile)
+            else:
+                shutil.copyfile(source, ready)
+            prepared.append((ready, target))
+        install(prepared)
+
+
+def install(pairs):
     # Keep existing builds (including any extra local files) outside the
     # temporary directory so an interrupted rollback cannot delete them.
     backup=OUT/"capture"/"previous"/uuid4().hex

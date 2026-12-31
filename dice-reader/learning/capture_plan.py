@@ -1,6 +1,10 @@
 """Collection priorities and per-patch training weights, scoped to active development data."""
 from collections import Counter, defaultdict
 from html import escape
+from itertools import combinations
+
+import numpy as np
+from PIL import Image
 
 from review_captures import TYPES, iou, match
 from review_jobs import save_json
@@ -48,12 +52,95 @@ def patch_priorities(out, rows):
     save_json(out/"priorities.json", dict(entries=entries))
 
 
-def plan(root, records):
+def near(a, b):
+    """An axis-aligned box can only suggest possible contact."""
+    x, y, w, h = a
+    u, v, s, t = b
+    gap = max(u-x-w, x-u-s, v-y-h, y-v-t)
+    return gap <= .05 * min(w, h, s, t)
+
+
+def record_layout(layout, p, dice):
+    for d in dice:
+        x, y, w, h = d["die_xywh"]
+        counts = layout["types"][d["dice_type"]]
+        side = min(w, h)
+        counts["under_100" if side < 100 else "100_to_149" if side < 150 else "150_plus"] += 1
+        cx, cy = (x + w/2)/p["width"], (y + h/2)/p["height"]
+        counts["edge" if min(cx, cy, 1-cx, 1-cy) < .2 else "center"] += 1
+    if len({d["dice_type"] for d in dice}) > 1:
+        layout["mixed"] += 1
+        if any(a["dice_type"] != b["dice_type"] and near(a["die_xywh"], b["die_xywh"])
+               for a, b in combinations(dice, 2)):
+            layout["close_mixed"] += 1
+
+
+def mark_warnings(image, mark):
+    """Triage only. Bright ink and low contrast can also trigger these hints."""
+    x, y, w, h = mark
+    patch = np.asarray(image.crop((x, y, x+w, y+h)).convert("L"), dtype=np.float32)
+    flags = []
+    if (patch >= 250).mean() >= .15:
+        flags.append("possible glare")
+    if min(w, h) >= 6:
+        # Look for sharp transitions across the print in either direction.
+        step = max(np.percentile(np.abs(np.diff(patch, axis=axis)), 95) for axis in (0, 1))
+        if step < max(12, .12 * np.ptp(patch)):
+            flags.append("possible blur or low contrast")
+    return flags
+
+
+def inspect_marks(root, groups):
+    # The die library already contains unscaled, revision-specific crops.
+    for group, rows in groups.items():
+        if not group.startswith("approved/"):
+            continue
+        for row in rows:
+            if row["mark"]:
+                with Image.open(root/row["image"]) as im:
+                    flags = mark_warnings(im, row["mark"])
+                if flags:
+                    yield dict(group=group, image=row["image"], job=row["job"], flags=flags)
+
+
+LAYOUT_COLUMNS = ("under_100", "100_to_149", "150_plus", "center", "edge")
+
+
+def layout_section(layout):
+    rows = ['<h2>Size and placement</h2><section><p>Each row counts approved dice by shorter box side '
+            'and by position. An edge die has its center in the outer fifth of the saved tray. '
+            'Try moving a die toward the edge if that column is empty. Aim for at least 100 pixels.</p>',
+            '<div style="overflow-x:auto"><table><thead><tr><th>Type</th><th>Under 100 px</th>'
+            '<th>100–149 px</th><th>150+ px</th><th>Center</th><th>Edge</th></tr></thead><tbody>']
+    for typ, counts in layout["types"].items():
+        cells = "".join(f'<td>{counts[key]}</td>' for key in LAYOUT_COLUMNS)
+        rows.append(f'<tr><th>{typ}</th>{cells}</tr>')
+    rows.append(f'</tbody></table></div><p>Mixed rolls <b>{layout["mixed"]}</b> · '
+                f'Possible contact between different types <b>{layout["close_mixed"]}</b>. '
+                'Nearby boxes can overlap even when the dice are separate.</p>')
+    if not layout["close_mixed"]:
+        rows.append('<p>Try placing two different types side by side, touching, with both scores visible.</p>')
+    warnings = layout["warnings"]
+    if warnings:
+        rows.append(f'<details><summary>Check {len(warnings)} marks for glare or blur</summary>'
+                    '<p>Bright ink or faint print can trigger a warning. All photos remain eligible. '
+                    'Check the crops before adjusting focus or lighting.</p><ul>')
+        for item in warnings:
+            rows.append(f'<li><a href="{escape(item["image"])}">{escape(item["group"])}</a>'
+                        f' · {", ".join(item["flags"])}</li>')
+        rows.append('</ul></details>')
+    rows.append('</section>')
+    return "".join(rows)
+
+
+def plan(root, records, groups=None):
     seen, pending, missing, lighting, angles = (Counter() for _ in range(5))
     by_die = defaultdict(Counter)
     errors, live_errors = Counter(), Counter()
     unreviewed = empty = approved = 0
     recorded = Counter()
+    layout = dict(types={typ: dict.fromkeys(LAYOUT_COLUMNS, 0) for typ in TYPES},
+                  mixed=0, close_mixed=0, warnings=list(inspect_marks(root, groups or {})))
     def timestamp(record):
         return int(record[1]["time"][6:-2])
     for _, p, original, _, decision in sorted(records.values(),key=timestamp):
@@ -64,6 +151,7 @@ def plan(root, records):
                     pending[d["dice_type"], d["value"]] += 1
             continue
         a = decision["annotation"]
+        record_layout(layout, p, a["dice"])
         approved += 1
         empty += int(a["empty"])
         lighting[a.get("lighting", "").strip().lower() or "unknown"] += 1
@@ -110,7 +198,7 @@ def plan(root, records):
     next_light = min(("diffuse", "side", "dim"), key=lambda s: lighting[s])
     next_angle = min(("overhead", "oblique"), key=lambda s: angles[s])
     summary = dict(approved=approved, pending=unreviewed, empty=empty, requests=requests, gaps=gaps,
-                   recorded_scores=len(recorded), trainable_scores=len(seen),
+                   recorded_scores=len(recorded), trainable_scores=len(seen), layout=layout,
                    lighting=lighting, views=angles, failures=errors, live_failures=live_errors, next_light=next_light, next_angle=next_angle)
     save_json(root/"review/plan.json", summary)
     page = ['''<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -121,6 +209,8 @@ h2{margin-top:28px}section{border-radius:14px;background:white;border:1px solid 
 div{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}span{font-size:13px;text-align:center;min-width:44px;border-radius:6px;background:#e9edf2;padding:5px}
 span b{display:block;font-size:16px}.low{background:#fbe6c8}.ok{background:#b7e6d6}.err{background:#8e3922;color:white}
 p,li{max-width:85ch;overflow-wrap:anywhere}small{color:#4b6574}
+table{width:100%;border-collapse:collapse}th,td{padding:6px 10px;text-align:center;white-space:nowrap}
+tbody tr:nth-child(odd){background:#f3f6f8}summary{cursor:pointer;color:#006458;font-weight:650}
 </style><body><a href="index.html">Review rolls</a> &nbsp; / &nbsp; <a href="dice/index.html">Die library</a>
 <h1>What to photograph next</h1>''',
             f'<p>{approved} approved rolls · {unreviewed} waiting · {empty} approved empty trays</p><section>']
@@ -150,6 +240,7 @@ p,li{max-width:85ch;overflow-wrap:anywhere}small{color:#4b6574}
             shade = 'err' if missing[typ,n] else 'ok' if seen[typ,n] else 'low' if pending[typ,n] else ''
             page.append(f'<span class="{shade}"><b>{n}</b>{seen[typ,n]}</span>')
         page.append('</div></section>')
+    page.append(layout_section(layout))
     page.append('<h2>Per physical die</h2>')
     for (group,typ,name), counts in sorted(by_die.items()):
         need = [str(n) for n in range(1,TYPES[typ]+1) if not counts[n]]

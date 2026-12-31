@@ -61,6 +61,20 @@ class CaptureReview(unittest.TestCase):
         p.update(camera=None, source="PHOTO    /    image.png")
         self.assertEqual(audit.tag(p, a)[3], "automatic count, photo")
 
+    def test_incomplete_first_frame_stays_unscored(self):
+        p,a=sample(truth=[])
+        a.update(complete=False,empty=False,skipped_boxes=[[8,8,30,30]])
+        self.saved(p,a)
+        self.saved(*sample("retry",time=101))
+        scores,skips=audit.audit(self.root)
+        self.assertFalse(scores)
+        self.assertEqual(skips,{"incomplete labels":1,"repeated decision":1})
+        with self.assertRaisesRegex(ValueError,"incomplete"):
+            audit.compare(p,a)
+        for patch in [dict(empty=True),dict(complete=True),dict(skipped_boxes=[[159,0,20,20]])]:
+            with self.assertRaises(ValueError):
+                audit.check(p,dict(a,**patch),160,80)
+
     def test_adjusting_a_suggestion_preserves_provenance(self):
         p, a = sample(truth=[die(x=11, suggested=True)])
         a["proposal_boxes"] = [p["predictions"][0]["box"]]

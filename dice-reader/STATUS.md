@@ -4,19 +4,33 @@
 
 The checkout writes snapshots under `local-data/captures/`. See the [review loop](../docs/guides/review-loop.md) and [architecture map](../docs/architecture/index.html). A portable copy still uses the Windows profile. Camera preferences and calibration stay in place.
 
+### Session and review checks
+
+On Windows x64, an isolated source copy built with `python dice-reader/release/build_capture.py` passed 199 Capture checks and the extracted package checks. The [session fixtures](checks/capture/CollectionChecks.cs) cover conflicts between groups, older labels, camera controls and skipped boxes. The tests used simulated controls and generated or bundled images. They cannot establish which settings a physical camera reports.
+
+From `dice-reader/learning/`, `python -B -m unittest test_capture_loop test_prepare_captures test_review_captures` passed 37 tests with temporary records. They include a stale split file, physical IDs after an agent changes box order, explicit draft approval and exclusion of incomplete rolls from scoring and raw exports.
+
 ### Camera checks
+
+On Windows x64 with a Ryzen 7 5800, a clean export built with `python dice-reader/release/build_capture.py` passed 205 Capture checks and the extracted package checks. [Noisy startup](checks/capture/CameraScenes.cs) varies 16-pixel blocks from the first 4K frame and forces a yield after each detection and prediction. The earlier motion check could restart repeatedly before a vote. The revised check completed three predictions and held one result. The fixture uses a controlled classifier. Other checks cover the manual **Read now** command, a new die entering a locked tray and stale input.
+
+In a local development replay of one labeled BRIO photo of two d20s, `DiceReader.exe --auto-read FRAME OUTPUT` found both boxes without an empty reference. It accepted the 2 and withheld the 18. The same command still proposed background regions on an empty textured mat. **Set empty tray** provides an explicit reference. A live webcam check remains open.
+
+Capture uses a [provisional minimum](README.md#webcam-controls) of 1920 × 1080 at 15 fps and warns about detected boxes under 100 pixels on the shorter side. Tests cover saved low-resolution choices, the delivered dimensions, unknown or low reported rates, a 4K sensor with a small box and removal of the warning on disconnect. These checks use simulated modes.
+
+On Windows with a Ryzen 7 5800, `python dice-reader/evaluation/smoke_capture_trial.py --webcam-profiles` exercised the [training mix and paired replay](../docs/guides/capture-trials.md#train-for-other-webcams). Two updates each for shape, guard and token used a synthetic training cache, one generated d6 and one background patch. The comparison treated the bundled mixed roll and empty tray as tray selections from a 4K sensor. At native detail, simulated 1440p and simulated 1080p, both readers accepted all six dice correctly, returned the exact roll and gave the empty control no total. These were three views of the same two fixtures with automatic count and an empty reference for the positive roll. They provide no estimate of cross-camera accuracy.
 
 Capture checks for persistent changes outside known boxes as well as within them. At 4K the original detector still missed a 48-pixel test square after the lock released. The larger preview and revised size threshold now pass it to the classifier. [Generated scenes](checks/capture/CameraScenes.cs) cover a second object, brief movement, glare, exposure drift, noise, corrected misses and stale frames. Very low contrast can still fool both checks. A potential empty reference stays out of its own roll and a correction can invalidate it.
 
 In the [snapshot check](checks/capture/CaptureChecks.cs), a controlled predictor read 3 live and 5 from a later exposure with a changed mark. The saved photo and suggested value matched. The live vote remained separate. The [capture plan](learning/test_capture_plan.py) requests another example after either mistake. Only the saved prediction influences sampling weights.
 
-On a Ryzen 7 5800 running Windows, the fresh export build below measured 60 stationary observations of a generated empty tray at each resolution. Average times were 2.05 ms at 1280 × 720, 2.29 ms at 1920 × 1080 and 3.88 ms at 3840 × 2160. These measurements exclude acquisition, display and inference. The small-object tests use a controlled predictor. They establish motion and detection behavior on those fixtures. [Physical camera checks](../TODO.md#physical-webcam-check) remain open.
+On a Ryzen 7 5800 running Windows, the fresh export build below measured 60 stationary observations of a generated empty tray at each resolution. Average times were 2.00 ms at 1280 × 720, 2.53 ms at 1920 × 1080 and 4.10 ms at 3840 × 2160. These measurements exclude acquisition, display and inference. The small-object tests use a controlled predictor. They establish motion and detection behavior on those fixtures. [Physical camera checks](../TODO.md#physical-webcam-check) remain open.
 
 ### Split and packaging checks
 
 The [review procedure](../docs/guides/review-loop.md) explains split checks, bypassing damaged records, individual set overrides and versioned corrections.
 
-On Windows and a Ryzen 7 5800, a fresh source export plus the recorded Studio ZIP passed `python dice-reader/release/verify_release.py` and `python dice-reader/release/build_capture.py`. The latter staged a new executable, ran 170 Capture checks and verified an extracted copy. Automatic count on the bundled six-die image returned 40. The clear tray returned no total. The incomplete distribution failed as expected with one or all mixed models missing. These checks use local fixtures. They do not establish clean-machine startup or physical webcam performance.
+On Windows and a Ryzen 7 5800, a fresh source export plus the recorded Studio ZIP passed `python dice-reader/release/verify_release.py` and `python dice-reader/release/build_capture.py`. The latter staged a new executable, ran 180 Capture checks and verified an extracted copy. Automatic count on the bundled six-die image returned 40. The clear tray returned no total. The incomplete distribution failed as expected with one or all mixed models missing. These checks use local fixtures. They do not establish clean-machine startup or physical webcam performance.
 
 From `dice-reader/`, `python evaluation/audit_splits.py` found no exact nonempty file or roll/family overlap in the recorded synthetic splits. `python learning/prepare_datasets.py audit a b c tip stone print lab dev blind clean dozen --legacy --packed` also passed. The audits cover the prepared inventories. They cannot establish independence of new personal photos or untracked copies.
 

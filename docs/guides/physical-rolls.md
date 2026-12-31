@@ -4,13 +4,13 @@ The desktop app can save a frame with its displayed reading, then ask you to lab
 
 ## Capture with the keyboard
 
-Follow the [Capture shortcuts](../../dice-reader/README.md). Use **Ctrl+D** for set ID and lighting. Press **M** to box the scoring mark. Confirm each visible die with **Enter**, then save. Wait for the live view to return before making the next throw. The camera pauses during review.
+Follow the [Capture shortcuts](../../dice-reader/README.md). Choose **New session** for each group of sets. Use **Ctrl+D** for set ID, die ID and lighting. Press **M** to box the scoring mark. Confirm each visible die with **Enter**, then save. Wait for the live view to return before making the next throw. The camera pauses during review.
 
 The automatic camera reader estimates the background when dice are already visible. It can learn a clear reference later. It infers the count. Check the count even when the app gives a total. For compatibility, `expected` stores the number of proposals with a minimum of one in this mode. The audit uses the `AUTO` or `PHOTO` source prefix to group these separately from supplied-count trials. A missed die still counts as a miss.
 
 Suggestions are hypotheses until confirmed. Reopening a roll preserves the last corrections while keeping the original machine reading separate. For independent training boxes, skip the suggestions and use **A**. Moving a suggestion keeps its original proposal in `proposal_boxes`. Only independently boxed, readable camera dice with scoring regions and a named set qualify as positive training examples.
 
-Press **N** for a box that contains no die, including an object the reader mistook for one. **Delete** skips a box without giving it a label. **U** keeps a real die whose value is unreadable. **Ctrl+Z** undoes the last label. If no dice remain, **Enter** saves the photo as empty. A mixed photo can contain both dice and rejected boxes.
+Press **N** for a box that contains no die, including an object the reader mistook for one. **Delete** skips a box and leaves the roll incomplete. **U** keeps a real die whose value is unreadable. **Ctrl+Z** undoes the last label or skip. Only confirm **Save no dice** when the entire tray is empty. A mixed photo can contain both dice and rejected boxes.
 
 Capture stores the reviewed rectangles in the optional schema-2 `no_die_boxes` array. Each entry has `box_xywh`, `suggested` and the original `proposal_xywh` or null for a drawn box. The audit counts them as `marked_no_die`. A false prediction still counts as an extra. Older annotations remain valid.
 

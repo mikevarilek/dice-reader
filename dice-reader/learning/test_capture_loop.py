@@ -42,6 +42,54 @@ class Loop(unittest.TestCase):
         import_legacy(self.data, self.legacy)
         return refresh(self.data)
 
+    def test_restore_old_policy_still_respects_embedded_group_and_mixed_sets(self):
+        first = self.capture("earlier",color="black")
+        old = first/"annotation.json"
+        save_json(old,dict(read_json(old),set="copper"))
+        path = self.capture("held","separate",labeled=False)/"prediction.json"
+        held = self.legacy/"session-held"/path.parent.name
+        held.parent.mkdir()
+        path.parent.rename(held)
+        path = held/path.name
+        save_json(path,dict(read_json(path),session="session-held",collection="reserved",
+                            set="jade",session_sets=["jade","copper"]))
+        self.assertEqual(self.queue(),[])
+        self.assertEqual(collect(self.data/"captures",["session-a"],[])[0],[])
+        self.assertEqual(collect(self.data/"captures",["session-held"],[])[0],[])
+
+    def test_skips_need_explicit_completion_in_review(self):
+        folder = self.capture()
+        path = folder/"annotation.json"
+        skipped = [[70,8,30,30]]
+        save_json(path,dict(read_json(path),complete=False,skipped_boxes=skipped,no_die_boxes=[]))
+        row, = self.queue()
+        self.assertEqual(row["skipped_boxes"],skipped)
+        self.assertIn("skipped", " ".join(row["reasons"]))
+        for no_die in (True, False):
+            rows,counts = collect(self.data/"captures",["session-a"],[],no_die=no_die)
+            self.assertFalse(rows)
+            self.assertEqual(counts["incomplete labels"],1)
+        with self.assertRaisesRegex(ValueError,"skipped"):
+            approve(self.data,[dict(id=row["id"],labels=self.labels)])
+        approve(self.data,[dict(id=row["id"],labels=dict(self.labels,reviewed_skips=True))])
+        self.assertEqual(refresh(self.data)[0]["status"],"approved")
+        self.assertFalse(read_json(path)["complete"])
+
+    def test_captured_id_survives_reordered_agent_boxes(self):
+        path = self.capture()/"annotation.json"
+        a=read_json(path)
+        a["dice"]=[dict(a["dice"][0],die_id="mint"),die(70,die_id="cobalt",set="sea")]
+        save_json(path,a)
+        row,=self.queue()
+        self.assertEqual(row["labels"]["dice"][0]["die_id"],"mint")
+        draft = dict(self.labels,dice=[dict(self.labels["dice"][0],box=[70,8,30,30],
+                     mark=[74,14,10,12],die_id=""),dict(self.labels["dice"][0],die_id="")],no_die=[])
+        save_json(self.data/"review"/row["id"]/"draft.json",
+                  dict(id=row["id"],labels=draft,complete=True,agent="a",notes=""))
+        updated,=refresh(self.data)
+        self.assertEqual([(d.get("set"),d["die_id"]) for d in updated["labels"]["dice"]],
+                         [("sea","cobalt"),(None,"mint")])
+
     def test_copy_once_deduplicate_and_protect_original(self):
         self.capture("a",time=1)
         self.capture("b",time=20)
@@ -85,6 +133,8 @@ class Loop(unittest.TestCase):
         export(self.data,self.root/"out")
         for kind,target in [("photos",[2,3]), ("no-die",[0,21])]:
             self.assertEqual(np.load(self.root/"out"/kind/"targets.npy")[0,:2].tolist(),target)
+            for view in ("rgb","rgb-1080p","rgb-1440p"):
+                self.assertEqual(np.load(self.root/"out"/kind/(view+".npy")).shape,(1,320,320,3))
         self.assertTrue(json.loads((self.root/"out/assisted.json").read_text())[0]["assisted"])
         with self.assertRaises(FileExistsError):
             export(self.data,self.root/"out")

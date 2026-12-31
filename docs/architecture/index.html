@@ -235,7 +235,7 @@ footer {border-top:1px solid var(--line); padding:21px 0 42px}
       <div class="label" id="current" aria-live="polite"></div>
       <article id="camera">
         <h3>Keep the original pixels</h3>
-        <p>Capture opens the first camera Windows lists. The driver chooses which resolutions, frame rates and exposure controls it offers. Check <b>Receiving</b> in <b>Camera settings</b> to see the size actually delivered.</p>
+        <p>Capture opens the first camera Windows lists. The driver chooses which resolutions, frame rates and exposure controls it offers. Check <b>Receiving</b> in <b>Camera settings</b> for the delivered size. Aim for 4K or 1440p. The provisional minimum is 1080p at 15 fps. Smaller or slower modes still work with a warning.</p>
         <dl><dt>In</dt><dd>A fresh webcam frame</dd><dt>Out</dt><dd>The full frame or your selected tray area</dd></dl>
         <p>The preview can shrink to fit the window. The reader samples the original pixels. If you select a tray, the top left of that area becomes the origin for motion checks, boxes and saved images.</p>
         <p>Press <kbd>C</kbd> to stop or retry the camera. <kbd>O</kbd> opens a photo for a single reading.</p>
@@ -246,7 +246,7 @@ footer {border-top:1px solid var(--line); padding:21px 0 42px}
         <p>Capture compares a preview with an empty tray or an estimated mat color. For a 3840-pixel-wide frame it uses a 960-pixel-wide preview. After seven clear observations it checks for small patches of contrast. A clear view becomes a reference only after movement. Adding a missed die discards the pending reference.</p>
         <dl><dt>In</dt><dd>Tray pixels and an estimated or saved background</dd><dt>Out</dt><dd>Up to 12 boxes in the original image coordinates</dd></dl>
         <p>Connected patches of changed pixels become candidate objects. The detector tries to split some touching pairs. A shadow can add a box. Similar colors can hide a die. The classifier sees only the boxes it receives.</p>
-        <p>Check the count, even if the total looks plausible. A clear tray and space between dice help separate objects.</p>
+        <p>Aim for at least 100 pixels across the shorter side of each die box. Check the count, even if the total looks plausible. A clear tray and space between dice help separate objects.</p>
         <div class="links"><a href="../../dice-reader/capture/AutomaticReader.cs">AutomaticReader.cs</a><a href="../../dice-reader/desktop/Detection.cs">Detection.cs</a><a href="../reports/tray-detection.md">Detection tests</a></div>
       </article>
       <article id="read">
@@ -294,7 +294,7 @@ footer {border-top:1px solid var(--line); padding:21px 0 42px}
         <p>Group clear crops by physical die. Two blue d6s may have different fonts or wear. Check those details across angles before combining their images. Use several values and include a 6 or 9 where possible.</p>
         <dl><dt>In</dt><dd>A set ID, die type, physical die ID and reviewed boxes</dd><dt>Out</dt><dd>Per-die references under <code>local-data/dice/approved/</code></dd></dl>
         <p>Choose test sets and sessions <b>before</b> fitting a synthetic die. Use only the current approved development entries in <code>local-data/dice/index.json</code>. A pending crop belongs to one review job until you confirm the physical identity.</p>
-        <p>Approved training photos can go straight to data preparation. Use Blender when you want extra angles, lighting or combinations of dice.</p>
+        <p>For each real training patch, the reader samples a simulated 1080p view 45% of the time, 1440p 25% and native detail 30%. These <a href="guides/capture-trials.md#train-for-other-webcams">camera views</a> share a label and stay in one split. Blender can add angles, lighting and combinations of dice.</p>
         <div class="links"><a href="../../skills/match-dice/SKILL.md">Match a die</a><a href="../../blender-dice/renderer/fit_photo.py">fit_photo.py</a><a href="#pack">Prepare data</a></div>
       </article>
       <article id="render">

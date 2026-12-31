@@ -2,6 +2,8 @@
 
 Read numbered d4, d6, d8, d10, d12 and d20 dice with an overhead webcam on Windows x64. The app runs on the CPU. Photos, labels and model predictions stay on your PC.
 
+Use **1080p at 15 fps or higher**. We recommend 1440p and prefer 4K. Aim straight down, focus on the print and frame the tray so each die spans at least 100 pixels. These are [provisional camera targets](dice-reader/README.md#webcam-controls).
+
 ## Try Capture
 
 1. Run [DiceReader.exe](dice-reader/out/capture/DiceReader/DiceReader.exe) on the development machine. Keep the models and support folders beside it. If you received a ZIP, extract the whole folder first. If you have only the source, follow the build steps below.
@@ -12,7 +14,7 @@ Read numbered d4, d6, d8, d10, d12 and d20 dice with an overhead webcam on Windo
 
 Open [Review Dice.cmd](Review%20Dice.cmd) to compare the original camera photos with your corrections. For a first pass in Codex, ask “Review my new dice captures with agents.” Check the highlighted differences, approve the rolls you trust and drag the downloaded decisions file onto the launcher. The [review guide](docs/guides/review-loop.md) explains how to keep test dice separate and turn different views of one die into Blender references.
 
-Use **Ctrl+R** to start a new roll. In label review, **Ctrl+D** lets you override the default set for an individual die. If a damaged file blocks review, follow the [recovery steps](docs/guides/review-loop.md#damaged-records).
+Choose **New session** before saving camera photos. Pick training, comparison or final test and enter the set IDs. **Ctrl+R** starts a new roll in the same session. During label review, **Ctrl+D** records each die's set and physical ID. If a damaged file blocks review, follow the [recovery steps](docs/guides/review-loop.md#damaged-records).
 
 Choose **Capture plan** to find missing scores and difficult faces. Once you have approved examples and separate comparison rolls, [run a trial](docs/guides/capture-trials.md) to compare a new reader with the installed one.
 

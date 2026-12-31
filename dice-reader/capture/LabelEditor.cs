@@ -13,14 +13,14 @@ namespace Dice {
             accent = Color.FromArgb(107,232,191), gold = Color.FromArgb(255,190,108),
             muted = Color.FromArgb(174,192,208);
         readonly PictureBox photo = new PictureBox(), zoom = new PictureBox();
-        readonly TextBox dieSet = new TextBox(), set = new TextBox(), lighting = new TextBox();
+        readonly TextBox dieSet = new TextBox(), dieId = new TextBox(), set = new TextBox(), lighting = new TextBox();
         readonly Label heading, progress, hint, summary, message, type, number;
         readonly Button primary, noDie, add, details;
         readonly Panel fields;
         Point? drag;
         bool dirty, discard;
         internal LabelSession Session => data;
-        internal bool ActiveControlIsTextBox => set.Focused || lighting.Focused || dieSet.Focused;
+        internal bool ActiveControlIsTextBox => set.Focused || lighting.Focused || dieSet.Focused || dieId.Focused;
 
         internal LabelEditor(LabelSession session, Size viewport, Action<bool> finish) {
             data = session;
@@ -87,16 +87,19 @@ namespace Dice {
             add=ButtonAt(panel,"Add a box     A",16,278,133,()=>Edit(data.NewBox));
             ButtonAt(panel,"Undo    Ctrl+Z",157,278,133,()=>Edit(data.Undo));
             TextAt(panel,"Tab    Change type       U    Unreadable\nDelete    Skip box          M    Mark area\nArrows    Move       Shift + arrows    Size\nHold Ctrl for one-pixel adjustments",16,322,279,104,14,muted);
-            details=ButtonAt(panel,"Set and lighting    Ctrl+D",16,419,274,ToggleDetails);
-            fields=new Panel {Bounds=new Rectangle(16,457,274,102),Visible=false};
+            details=ButtonAt(panel,"Set, die ID and lighting    Ctrl+D",16,419,274,ToggleDetails);
+            fields=new Panel {Bounds=new Rectangle(16,457,274,134),Visible=false};
             panel.Controls.Add(fields);
-            TextAt(fields,"Set ID",0,0,77,34,14,muted);
-            TextAt(fields,"This die",0,32,77,34,14,muted);
-            TextAt(fields,"Lighting",0,64,77,34,14,muted);
-            set.SetBounds(78,5,194,26);dieSet.SetBounds(78,37,194,26);lighting.SetBounds(78,69,194,26);
-            fields.Controls.AddRange(new Control[]{set,dieSet,lighting});
+            TextAt(fields,"Default set",0,0,85,34,14,muted);
+            TextAt(fields,"Die set",0,32,85,34,14,muted);
+            TextAt(fields,"Die ID",0,64,85,34,14,muted);
+            TextAt(fields,"Lighting",0,96,85,34,14,muted);
+            set.SetBounds(86,5,186,26);dieSet.SetBounds(86,37,186,26);
+            dieId.SetBounds(86,69,186,26);lighting.SetBounds(86,101,186,26);
+            fields.Controls.AddRange(new Control[]{set,dieSet,dieId,lighting});
             set.Text=data.Set;lighting.Text=data.Lighting;
             dieSet.TextChanged+=(s,e)=>{if(dieSet.Text!=data.DieSet){dirty=true;data.DieSet=dieSet.Text;}};
+            dieId.TextChanged+=(s,e)=>{if(dieId.Text!=data.DieId){dirty=true;data.DieId=dieId.Text;}};
             set.TextChanged+=(s,e)=>dirty=true;
             lighting.TextChanged+=(s,e)=>dirty=true;
             photo.Paint+=PaintBoxes;
@@ -151,26 +154,30 @@ namespace Dice {
         }
         void RefreshLabels() {
             bool chosen=!data.Body.IsEmpty;
-            dieSet.Enabled=chosen;
+            dieSet.Enabled=dieId.Enabled=chosen;
             dieSet.Text=data.DieSet;
-            int rejected=data.NoDieBoxes.Count();
-            progress.Text=chosen?"Box "+(data.Items.Count+rejected+1)+" of "+data.Total:"Review";
+            dieId.Text=data.DieId;
+            int rejected=data.NoDieBoxes.Count(),skipped=data.SkippedBoxes.Count();
+            progress.Text=chosen?"Box "+(data.Items.Count+rejected+skipped+1)+" of "+data.Total:"Review";
             heading.Text=chosen?(data.EditingMark?"Adjust the scoring mark":
                 data.Revisited?"Your last label":data.Proposed?"Check this suggestion":
                 data.Suggested?"Check this die":"Label this die"):"Check the photo before saving";
             summary.Text=data.Items.Count==0?(rejected==0?"No labels confirmed yet":""):
                 string.Join("      ",data.Items.Select(d=>d.dice_type+" · "+(d.text??"?")));
             if(rejected>0)summary.Text=rejected+" marked No die      "+summary.Text;
+            if(skipped>0)summary.Text=skipped+" skipped      "+summary.Text;
             message.Text=chosen?"Type to replace the number. Shift + Tab cycles backward.":
                 "Missing a die? Press A or draw a box.";
             type.Text=chosen?"d"+data.Sides:"—";
             number.Text=!chosen || data.Score==""?"—":data.Score=="0" && data.Sides==10?"0 = 10":data.Score;
             hint.Text=chosen?(data.Proposed?"If the type and number match, press Enter. Otherwise correct them first.":"Type the printed number. Use Tab to change the die type."):
+                skipped>0?"Skipped boxes need review. Use Ctrl+Z to go back or save a draft.":
                 data.Items.Count==0?"No dice selected. Save only if the photo shows no dice.":
                 "All boxes reviewed. Press Enter to save and return.";
             noDie.Visible=chosen;
             primary.Width=chosen?156:274;
             primary.Text=chosen?"Confirm    Enter":
+                skipped>0?"Save draft      Enter":
                 data.Items.Count==0?"Save no dice      Enter":"Save labels      Enter";
             var old=zoom.Image;
             zoom.Image=chosen?data.Image.Sample(Frame.Square(data.Body,1.25),200,200).Bitmap():null;
@@ -183,7 +190,8 @@ namespace Dice {
             if(ActiveControlIsTextBox) {
                 if(key==Keys.Escape || key==Keys.Enter || key==Keys.Tab) {
                     if(set.Focused && dieSet.Enabled && key!=Keys.Escape)dieSet.Focus();
-                    else if((set.Focused || dieSet.Focused) && key!=Keys.Escape)lighting.Focus();
+                    else if(dieSet.Focused && key!=Keys.Escape)dieId.Focus();
+                    else if((set.Focused || dieId.Focused) && key!=Keys.Escape)lighting.Focus();
                     else ToggleDetails();
                     return true;
                 }
@@ -224,6 +232,7 @@ namespace Dice {
                     (photo.Height-data.Image.H*k)/2+r.Y*k,r.Width*k,r.Height*k);
             }
             foreach(var box in data.Upcoming)Outline(box,Color.FromArgb(160,174,192,208),1);
+            foreach(var box in data.SkippedBoxes)Outline(box,Color.OrangeRed,2);
             foreach(var box in data.NoDieBoxes) {
                 Outline(box,Color.LightCoral,2);
                 float x=(photo.Width-data.Image.W*k)/2+box.X*k, y=(photo.Height-data.Image.H*k)/2+box.Y*k;

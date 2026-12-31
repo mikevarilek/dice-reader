@@ -13,6 +13,7 @@ from pathlib import Path
 from PIL import Image
 
 from pack_regions import store
+from webcam_profiles import geometry
 from capture_policy import eligible, identifiers, fingerprint, DATA
 from review_jobs import policy, validate_input
 from review_captures import CAPTURE_ROOT, check, read_json, region
@@ -64,6 +65,9 @@ def collect(root,sessions,held_sets,*,no_die=False,skip_corrupt=False):
             if p["synthetic"] or not p.get("camera") or p.get("manual_boxes"):
                 skipped["not a camera view"]+=1
                 continue
+            if p.get("collection", "training") != "training":
+                skipped["reserved session"]+=1
+                continue
             if a.get("schema")==2 and "no_die_boxes" in a:
                 # On rolls reviewed in the new editor, take the latest saved
                 # review for both exports. An undo can change either class.
@@ -76,6 +80,10 @@ def collect(root,sessions,held_sets,*,no_die=False,skip_corrupt=False):
         for path,p,a in reviews:
             if p["roll_id"] in latest and p["frame_id"]!=latest[p["roll_id"]][1]:
                 skipped["superseded review"]+=1
+                continue
+            if not a.get("complete", True) or a.get("skipped_boxes"):
+                check(p,a,p["width"],p["height"],allow_unscored=True)
+                skipped["incomplete labels"]+=1
                 continue
             if a.get("schema")!=2 or not a.get("no_die_boxes" if no_die else "dice"):
                 skipped["no explicit no-die boxes" if no_die else "no labeled dice"]+=1
@@ -111,7 +119,7 @@ def collect(root,sessions,held_sets,*,no_die=False,skip_corrupt=False):
                         dice.append(dict(d,style=(d.get("set") or group).strip().casefold()))
             if dice:
                 row=dict(file=image,roll_id=p["session"]+"/"+p["roll_id"],
-                         frame_id=p["frame_id"],rig=p["session"],dice=dice,sets=sorted(identifiers(a)))
+                         frame_id=p["frame_id"],rig=p["session"],dice=dice,sets=sorted(identifiers(a)),sensor=geometry(p))
                 if root==DATA/"captures":
                     row["raw_source"]=fingerprint(path.parent)
                 candidates.append(row)
@@ -139,7 +147,7 @@ def write(out,rows):
     if any(("dice_type" not in d)!=no_die for r in rows for d in r["dice"]):
         raise ValueError("Keep no-die and positive patches separate")
     out.mkdir(parents=True,exist_ok=False)
-    store(out,rows,"negative" if no_die else "real")
+    store(out,rows,"negative" if no_die else "real",webcam=True)
     # Frame IDs allow auditing exactly which view supplied a training patch.
     manifest=[dict(roll_id=r["roll_id"],frame_id=r["frame_id"],set=r["dice"][0]["style"],
                    sets=sorted({d["style"] for d in r["dice"]}),types=[d.get("dice_type","no die") for d in r["dice"]]) for r in rows]

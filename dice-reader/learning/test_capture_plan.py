@@ -4,10 +4,11 @@ import contextlib
 import io
 from copy import deepcopy
 import numpy as np
+from PIL import Image
 
 import test_capture_loop as fixture
 from capture_loop import approve, export, refresh
-from capture_plan import failure_tags, plan
+from capture_plan import failure_tags, plan, mark_warnings
 from capture_policy import validate_sources
 from capture_trial import run
 from poly_data import Dice
@@ -21,6 +22,35 @@ class Plan(unittest.TestCase):
     setUp = fixture.Loop.setUp
     capture = fixture.Loop.capture
     queue = fixture.Loop.queue
+
+    def test_sizes_use_the_short_side_and_positions_use_saved_tray_coordinates(self):
+        self.data.mkdir()
+        (self.data/"review").mkdir()
+        dice = [dict(die(n=n), die_id=str(n), die_xywh=box) for n, box in (
+            (4, [0, 0, 99, 140]), (8, [100, 20, 125, 100]), (12, [400, 200, 150, 150]))]
+        p, a = sample(truth=dice)
+        p.update(width=800, height=500, sensor_wh=[3840,2160], tray_xywh=[500,500,800,500])
+        layout = plan(self.data, {1:(None, p, None, None, dict(annotation=a))})["layout"]
+        self.assertEqual((layout["mixed"], layout["close_mixed"]), (1, 1))
+        for typ, key, position in (("d4","under_100","edge"), ("d8","100_to_149","edge"),
+                                   ("d12","150_plus","center")):
+            counts = layout["types"][typ]
+            self.assertEqual((counts[key], counts[position], sum(counts.values())), (1, 1, 2))
+
+    def test_quality_flags_only_reference_approved_crops(self):
+        self.capture(color="white")
+        card, = self.queue()
+        report = self.data/"review/plan.json"
+        self.assertFalse(read_json(report)["layout"]["warnings"])
+        approve(self.data,[dict(id=card["id"], labels=self.labels)])
+        refresh(self.data)
+        item, = read_json(report)["layout"]["warnings"]
+        self.assertEqual(item["flags"], ["possible glare", "possible blur or low contrast"])
+        self.assertTrue((self.data/item["image"]).is_file())
+        self.assertIn(item["image"], (self.data/"plan.html").read_text(encoding="utf8"))
+        image = Image.new("L", (12,12), 40)
+        image.paste(175, (5,0,8,12))
+        self.assertEqual(mark_warnings(image, [0,0,12,12]), [])
 
     def test_regions(self):
         p,a = sample(truth=[die(), die(x=42), die(x=74), die(x=112,score=None)],

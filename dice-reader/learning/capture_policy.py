@@ -55,6 +55,8 @@ def eligible(root, sessions, sets, *, skip_corrupt=False, validate=None):
     """Exclude connected rolls before choosing a view, across all sessions."""
     counts = Counter()
     rows, blocked = [], set()
+    protected_sessions, protected_sets = set(sessions), set(sets)
+    roll_sets = defaultdict(set)
     by_image, by_roll = defaultdict(set), defaultdict(set)
     for folder in sorted((root/"captures").glob("*/*")):
         if not folder.is_dir():
@@ -74,10 +76,23 @@ def eligible(root, sessions, sets, *, skip_corrupt=False, validate=None):
                     or ids[2]!=folder.name or not re.fullmatch(r"/Date\((\d+)\)/",p["time"])):
                 raise ValueError("Invalid capture identity or time")
             key = tuple(ids[:2])
+            # A portable import or an old copy of splits.json can omit the
+            # original reservation. Honor the group embedded at capture too.
+            collection = p.get("collection", "training")
+            declared = p.get("session_sets", [])
+            if collection not in ("training", "comparison", "reserved") or not isinstance(declared, list) or not all(
+                    isinstance(name, str) and name.strip() for name in declared):
+                raise ValueError("Invalid session assignment")
+            groups = {name.strip().casefold() for name in declared}
+            if p.get("set"):
+                groups.add(p["set"].strip().casefold())
+            if collection != "training":
+                protected_sessions.add(key[0].casefold())
+                protected_sets.update(groups)
             if digest is None:
                 raise ValueError("Missing frame.png")
             a = read(folder/"annotation.json") if (folder/"annotation.json").exists() else None
-            groups = identifiers(a or {})
+            groups.update(identifiers(a or {}))
             decision = root/"review"/fingerprint(folder)[:20]/"approved.json"
             if decision.exists():
                 record = read(decision)
@@ -85,8 +100,9 @@ def eligible(root, sessions, sets, *, skip_corrupt=False, validate=None):
                     raise ValueError("Approval ID mismatch")
                 groups.update(identifiers(record["labels"]))
                 groups.update(identifiers(record["annotation"]))
-            if key[0].casefold() in sessions or groups & sets:
-                blocked.add(key)
+            roll_sets[key].update(groups)
+            if collection != "training":
+                protected_sets.update(groups)
             if validate:
                 validate(folder,p,a)
             rows.append((folder,p,a,key))
@@ -98,6 +114,7 @@ def eligible(root, sessions, sets, *, skip_corrupt=False, validate=None):
             if digest is not None:
                 by_image[digest].add(key)
                 by_roll[key].add(digest)
+    blocked.update(k for k, names in roll_sets.items() if k[0].casefold() in protected_sessions or names & protected_sets)
     queue = list(blocked)
     while queue:
         for digest in by_roll[queue.pop()]:

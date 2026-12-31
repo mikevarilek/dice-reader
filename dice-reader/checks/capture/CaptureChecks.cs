@@ -35,6 +35,7 @@ namespace Dice {
         internal static void CaptureSuite(string app) {
             RunIsolated(()=>{
                 CameraScenes();
+                CollectionChecks();
                 var watch=new StillCapture(0);
                 var f=new Frame(240,160,new byte[240*160*4]);
                 var moved=new Frame(240,160,new byte[240*160*4]);
@@ -106,7 +107,8 @@ namespace Dice {
                     Expect(form.DisplayedRoll==null,"no demo inference during construction");
                     int lookups=0;
                     var lookup=new TaskCompletionSource<DeviceInformation[]>();
-                    form.EnableCapture(enumerate:()=>{lookups++;return lookup.Task;});
+                    VideoMode simulatedMode=null;
+                    form.EnableCapture(enumerate:()=>{lookups++;return lookup.Task;},activeMode:()=>simulatedMode);
                     form.StartPosition=FormStartPosition.Manual;
                     form.Location=new Point(-10000,-10000);form.ShowInTaskbar=false;
                     form.Show();Application.DoEvents();
@@ -157,11 +159,11 @@ namespace Dice {
                     void Choose(int n) {
                         for(int i=0;i<6 && form.Editor.Session.Sides!=n;i++)Press(Keys.Tab);
                     }
-                    session.DieSet="mint";
+                    session.DieSet="mint";session.DieId="mint-1";
                     Choose(10);Press(Keys.D0);Press(Keys.Enter);
                     Expect(session.Items[0].text=="0" && session.Items[0].value==10,"printed zero");
                     Press(Keys.Control|Keys.Z);Press(Keys.Control|Keys.Right);
-                    Expect(session.DieSet=="mint","undo preserves individual set");
+                    Expect(session.DieSet=="mint" && session.DieId=="mint-1","undo preserves individual ID and set");
                     Choose(20);Press(Keys.D2);Press(Keys.D0);Press(Keys.Enter);
                     Expect(session.Items[0].value==20 && session.Items[0].suggested,"edited proposal");
                     Choose(4);Press(Keys.D8);Press(Keys.Enter);
@@ -173,12 +175,15 @@ namespace Dice {
                     Expect(session.Items.Count==3 && !session.Items[2].suggested && session.Items[2].mark_xywh!=null,"missed die with scoring box");
                     Key(Keys.Enter);
                     Expect(form.Editor==null && File.Exists(Path.Combine(session.Folder,"annotation.json")),"return to reader");
+                    Expect(!session.Complete && !session.Empty && session.SkippedBoxes.Count()==4 &&
+                        form.DisplayedTotal==null && Labels(session).Contains("\"complete\":false") &&
+                        Labels(session).Contains("\"die_id\":\"mint-1\""),"draft suppresses partial total and saves identity");
                     form.LabelSnapshot();
                     var again=form.Editor.Session;
                     Expect(again.DieSet=="mint" && File.ReadAllText(Path.Combine(session.Folder,"annotation.json")).Contains("\"set\":\"mint\""),
                         "individual set survives save and revisit");
-                    Expect(again.Revisited && again.Score=="20" && again.Sides==20 && again.Remaining==2 &&
-                        again.Items.Count==0,"latest corrections carried on same roll only");
+                    Expect(again.Revisited && again.Score=="20" && again.Sides==20 && again.Remaining==6 &&
+                        again.DieId=="mint-1" && again.Items.Count==0,"same roll reopens skipped boxes and IDs");
                     var json=File.ReadAllText(Path.Combine(again.Folder,"prediction.json"));
                     Expect(json.Contains("\"total\":40"),"corrections never replace predictions");
                     Press(Keys.Escape);
@@ -289,7 +294,14 @@ namespace Dice {
                     void Send(Frame image,int n) {
                         for(int i=0;i<n;i++)form.ReceiveFrame(image,when+=110,()=>false,Printed);
                     }
+                    // The negotiated mode reports 4K. Use the delivered 720p
+                    // dimensions for advice even if that mode changed in flight.
+                    simulatedMode=Mode(3840,2160,30);
                     Send(plain,14);
+                    var advisory=form.Controls.OfType<Label>().Single(l=>l.Text.StartsWith("Unsupported resolution"));
+                    var preview=form.Controls.OfType<PictureBox>().Single();
+                    Expect(advisory.Visible && advisory.Top>=preview.Bottom,"resolution message leaves the tray visible");
+                    Screen("camera-advice");
                     form.WaitForPhoto(when);
                     Send(plain,13);
                     Expect(!File.Exists(Path.Combine(form.Editor.Session.Folder,"empty.png")),
@@ -307,6 +319,10 @@ namespace Dice {
                     var snapshot=codec.Deserialize<System.Collections.Generic.Dictionary<string,object>>(
                         File.ReadAllText(Path.Combine(fresh.Folder,"prediction.json")));
                     var live=(System.Collections.Generic.Dictionary<string,object>)snapshot["live_decision"];
+                    var hashes=(System.Collections.Generic.Dictionary<string,object>)snapshot["model_sha256"];
+                    Expect(hashes.Count==12 && hashes.ContainsKey("marks.onnx") && hashes.Values.All(v=>((string)v).Length==64)
+                        && ((string)snapshot["reader_sha256"]).Length==64 && snapshot["reader_version"]!=null &&
+                        snapshot["camera_settings"]==null && snapshot["camera_fps"]==null,"reader provenance without camera");
                     Expect(priorId==form.CaptureRollId && passes==lockedCalls+1 && fresh.Score=="5" &&
                         savedPixels.Data[(380*five.W+480)*4]==30 && (int)snapshot["total"]==5 &&
                         !(bool)snapshot["confirmed_frame"] && (int)live["total"]==3 && (string)live["roll_id"]==priorId,
@@ -325,6 +341,9 @@ namespace Dice {
                         "movement during Space cannot attach the old live result");
                     Key(Keys.Escape);
 
+                    simulatedMode=null;
+                    Send(plain,1);
+                    Expect(!advisory.Visible,"no camera warnings after disconnect");
                     var more=form.Controls.OfType<Button>().Single(b=>b.Text=="More tools");
                     more.PerformClick();
                     form.ObserveAdvanced(clear);

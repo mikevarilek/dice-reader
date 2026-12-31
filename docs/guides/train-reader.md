@@ -15,6 +15,8 @@ Reading a roll only needs the extracted Windows package. These are developer ins
 
 Run from `dice-reader` with 64-bit Python, NumPy and Pillow, and the Windows build tools described in [the project README](studio-desktop.md). For the source images, see the separate Blender, GPU and font requirements. The training uses a single OpenBLAS thread per process. Run stages in sequence for lower memory use. Each process reads its own memory-mapped RGB archives and may use several GB of cache. Concurrent training, renderer and Windows ML processes can slow the machine considerably.
 
+For newly labeled camera photos, use the [webcam training and replay profiles](capture-trials.md#train-for-other-webcams). The archived Studio recipes below retain their original inputs.
+
 ### Prepare the first inputs
 
 Use the existing `out/cache/poly/` archives, out/marks.onnx and original render folders when present. The older [recipe](../../dice-reader/learning/run_baseline_pipeline.py) can rebuild those inputs. Use its render and preparation stages in a clean worktree. Its old desktop and staging targets describe the first preview. The original numbered cube model needs the [d6 corpus](render-numbered-d6.md). When reproducing the first negative proposal set, use the reviewed [recorded boxes](../../dice-reader/checks/negative_boxes.csv).

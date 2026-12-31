@@ -1,0 +1,56 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Security.Cryptography;
+using Windows.Media.Devices;
+
+[assembly:AssemblyVersion("1.0.0.0")]
+
+namespace Dice {
+    sealed partial class ReaderForm {
+        readonly Dictionary<string,string> modelHashes;
+        static readonly Assembly app=typeof(ReaderForm).Assembly;
+        static readonly string readerHash=HashFile(app.Location);
+
+        static string HashFile(string path) {
+            using(var hash=SHA256.Create())
+            using(var stream=File.OpenRead(path))
+                return BitConverter.ToString(hash.ComputeHash(stream)).Replace("-","").ToLowerInvariant();
+        }
+        static Dictionary<string,string> ModelHashes(string folder) =>
+            PolyReader.RequiredFiles.Concat(new[]{"marks.onnx"})
+                .ToDictionary(name=>name,name=>HashFile(Path.Combine(folder,name)));
+
+        internal static Dictionary<string,object> CameraSettings(ICameraSettings device) {
+            if(device==null)return null;
+            var values=new Dictionary<string,object>();
+            try {
+                foreach(var setting in device.Adjustments())
+                    values[setting.Name]=new {value=setting.Value,automatic=setting.Automatic};
+                if(device is Camera camera) {
+                    var gain=camera.Gain();
+                    if(gain!=null)values["Gain"]=gain;
+                }
+            } catch(Exception) {
+                // Controls vary by driver and stream. Missing data is unknown.
+            }
+            return values;
+        }
+
+        // WinRT has no named gain control. Request the optional read-only
+        // KSPROPERTY_VIDEOPROCAMP_GAIN defined in the Windows SDK ksmedia.h.
+        internal static object Gain(VideoDeviceController driver) {
+            var property=new byte[24];
+            new Guid("C6E13360-30AC-11d0-A18C-00A0C9118956").ToByteArray().CopyTo(property,0);
+            property[16]=9; // KSPROPERTY_VIDEOPROCAMP_GAIN
+            property[20]=1; // KSPROPERTY_TYPE_GET
+            var result=driver.GetDevicePropertyByExtendedId(property,36);
+            if(result.Status!=VideoDeviceControllerGetDevicePropertyStatus.Success ||
+               !(result.Value is byte[] bytes) || bytes.Length<36)return null;
+            int flags=BitConverter.ToInt32(bytes,28);
+            return new {value=BitConverter.ToInt32(bytes,24),automatic=flags==1?(bool?)true:flags==2?false:(bool?)null};
+        }
+    }
+}

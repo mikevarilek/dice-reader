@@ -14,6 +14,7 @@ from capture_policy import BAD_DATA, damaged, identifiers
 from capture_plan import failure_tags, patch_priorities, plan
 from die_identity import suggest_identities
 from prepare_captures import write
+from webcam_profiles import geometry
 from reference_gallery import gallery
 from review_captures import read_json, require
 from review_jobs import DATA, REPO, import_legacy, inventory, packet, policy, save_json
@@ -21,6 +22,8 @@ from review_labels import agent_result, annotation, assess, differences, origina
 
 
 def approved_annotation(p, original, labels):
+    if (original or {}).get("skipped_boxes"):
+        require(labels.get("reviewed_skips") is True, "Review every skipped box before approving")
     result = annotation(p, labels, approved=True)
     result["lighting"] = labels.get("lighting", (original or {}).get("lighting", ""))
     require(isinstance(result["lighting"], str) and len(result["lighting"]) <= 128, "Invalid lighting")
@@ -58,7 +61,13 @@ def review_card(root, record):
         labels, reasons, notes, stage = decision["labels"], [], "Approved for development", "done"
     else:
         labels, reasons, notes, stage = assess(job, p, human)
+        if (a or {}).get("skipped_boxes"):
+            reasons.append("Finish the skipped boxes or confirm an empty tray")
     labels = dict(labels)
+    if not decision:
+        labels.pop("reviewed_skips", None)
+    if not labels.get("set") and p.get("set"):
+        labels["set"] = p["set"]
     labels.setdefault("lighting", (a or {}).get("lighting", ""))
     labels.setdefault("view", "unknown")
     status = "approved" if decision else "waiting" if stage == "draft" else "check" if reasons else "ready"
@@ -70,7 +79,8 @@ def review_card(root, record):
                 image=(folder/"frame.png").relative_to(root).as_posix(),
                 preview=(job/"overview.jpg").relative_to(root).as_posix(),
                 width=p["width"], height=p["height"], status=status, reasons=reasons, stage=stage,
-                predictions=guesses, human=human, labels=labels, notes=notes)
+                predictions=guesses, human=human, labels=labels, notes=notes,
+                skipped_boxes=(a or {}).get("skipped_boxes", []))
 
 
 def group_dice(root, cards):
@@ -145,9 +155,9 @@ def refresh(root,skip_corrupt=False):
     (root/"dice").mkdir(exist_ok=True)
     save_json(root/"review/queue.json", queue)
     save_json(root/"review/agent-stats.json", review_stats(records))
-    plan(root, records)
     suggest_identities(root, cards)
     groups = group_dice(root, cards)
+    plan(root, records, groups)
     gallery(root, groups)
     template = Path(__file__).with_name("review_template.html").read_text(encoding="utf8")
     require(template.count("/*DATA*/null") == 1, "Missing review page data slot")
@@ -210,7 +220,7 @@ def export(root, out,skip_corrupt=False):
         digest = sha256(frame.read_bytes()).hexdigest()
         require(digest not in images, "Same image approved for different rolls")
         images.add(digest)
-        row = dict(file=frame, roll_id=p["session"]+"/"+p["roll_id"], frame_id=p["frame_id"], rig=p["session"])
+        row = dict(file=frame, roll_id=p["session"]+"/"+p["roll_id"], frame_id=p["frame_id"], rig=p["session"], sensor=geometry(p))
         row["sets"]=sorted(identifiers(ann))
         if root.resolve()==DATA.resolve():
             row["capture_sources"]=[dict(job=key,revision=sha256((job/"approved.json").read_bytes()).hexdigest())]

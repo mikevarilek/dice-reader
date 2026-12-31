@@ -12,7 +12,9 @@ Before collecting data, give each physical set a short name. Keep three groups s
 | Comparison | Roll different physical dice naturally. Label the first snapshot of each roll in Capture, including the set ID. Include empty trays, failures and unreadable dice. Use these rolls repeatedly to compare versions. |
 | Final test | Keep these dice and sessions untouched for a future [independent test](physical-rolls.md). |
 
-After the first refresh, edit `local-data/splits.json`. Replace the example names below with the full session folder names from `local-data/captures/` and the set or tray IDs you entered in Capture. Add the session as soon as you know its name, before refreshing the review page. Do this even when some photos lack set IDs.
+Choose **New session** (**Ctrl+Shift+R**) in Capture or wait for the prompt before your first camera snapshot. Choose the group and enter the set or tray IDs, separated by commas. The first is the default. Use **Ctrl+D** while labeling to record each physical die and its set. Start another session when switching groups. **Ctrl+R** only starts a new roll.
+
+Capture registers new sessions in `local-data/splits.json`. For **older photos** that predate the session picker, add the full session folder names from `local-data/captures/` and the set or tray IDs before refreshing Review Dice. Preserve existing assignments. These example entries show the four lists that exclude photos from training.
 
 ~~~json
 {
@@ -23,7 +25,7 @@ After the first refresh, edit `local-data/splits.json`. Replace the example name
 }
 ~~~
 
-Reopen the launcher. A match on **either** a session or a set removes the roll from the active review queue, die library and assisted training export. The comparison requires **both** a listed session and a listed set. It uses the original in-app annotations. If the first saved frame lacks a label, a later retry cannot replace it. A set used for fitting a Blender style already influenced development. Moving it to a new list cannot undo that.
+Reopen the launcher. A match on **either** a session or a set removes the roll from the active review queue, die library and assisted training export. The comparison requires **both** a listed session and a listed set. It uses the original in-app annotations. If the first saved frame lacks a complete label, a later retry cannot replace it. A set used for fitting a Blender style already influenced development. Moving it to a new list cannot undo that.
 
 ## Collect examples that help
 
@@ -31,6 +33,20 @@ Reopen the launcher. A match on **either** a session or a set removes the roll f
 2. Try the suggested angle and light. In review, record **overhead** or **oblique** and use **diffuse**, **side** or **dim** for comparable counts. Save clear trays too. If the reader counts a lookalike, box it as **No die**. A blank tray alone supplies no negative patch.
 3. Check any proposed physical ID. The tool compares a marked die to approved views of the same type using body color, texture and ink. Suggestions require matching printed numbers and similar glyph shapes. It skips close ties and conflicting matches. Use the proposed ID only if you recognize the object. Changing a box, type or print invalidates that suggestion.
 4. Approve and import the decisions. The **Die library** groups confirmed views. Use [match-dice](../../skills/match-dice/SKILL.md) to fit a finish, then [review the Blender proof](review-reproduction.md) with a second reviewer. Trial training uses the existing synthetic cache. New proof images stay separate.
+
+### Check size and placement
+
+On **Capture plan**, look for empty columns under **Size and placement**. The plan measures the shorter side of each approved die box in the original pixels. It counts dice centered in the outer fifth of the saved tray as edge examples. Try a different position or a mixed roll with two types touching. The plan estimates possible contact when boxes overlap or come within 5% of the shorter die dimension. Check the photo to confirm.
+
+Follow the crop links to check possible blur and glare. Weak edges and bright pixels inside a labeled mark can also come from pale print or white paint. These hints never exclude a photo or change its training weight.
+
+## Train for other webcams
+
+Capture at 4K when possible. New exports keep the original photos intact and simulate two lower-resolution views **before** extracting the die and background patches. For each real training patch, the sampler chooses a simulated 1080p view with 45% probability, a simulated 1440p view with 25% probability or the native view with 30% probability. The usual random crop and lighting variations still apply. These percentages describe the real patches in a batch. The synthetic portion follows its existing recipe.
+
+The [simulator](../../dice-reader/learning/webcam_profiles.py) uses the full sensor dimensions and the tray offset. A 180-pixel die at 4K retains roughly 90 pixels of detail at 1080p and 120 at 1440p. It varies focus, corner softness, light falloff, exposure, white balance, noise, sharpening and JPEG compression. Smaller inputs keep their available resolution. A different field of view, camera angle or physical lens distortion still needs additional photos or Blender views.
+
+The views share one label, roll ID, split and sampling weight. Each export stores three 320 × 320 RGB patches per region, roughly 900 KiB total. `index.json` records the simulation settings. Older caches remain readable with native views only. A new trial exports the views automatically.
 
 ## Run a local comparison
 
@@ -64,4 +80,30 @@ Open `dice-reader/out/evaluations/trials/first-pass/index.html`. Compare exact r
 
 Both readers see the same pixels and any saved empty reference. They estimate the count themselves. Timing includes the first prediction and excludes opening the image and loading the models. This one-frame replay cannot test locking, flicker or rerolls. It can guide development. Reserve new sessions for an accuracy claim. No trial installs weights or changes the production recipe.
 
+### Check the detector at lower resolutions
+
+After a trial, replay the same development rolls with each camera profile. Replace `first-pass` with the trial name and use fresh output folders. Run from the repository root.
+
+~~~powershell
+foreach ($profile in '1080p','1440p') {
+    python dice-reader/evaluation/compare_capture.py --webcam-profile $profile --candidate dice-reader/out/checkpoints/trials/first-pass --manifest dice-reader/out/cache/trials/first-pass/assisted.json --output "dice-reader/out/evaluations/trials/first-pass-$profile"
+}
+~~~
+
+Both readers see the same reduced image. Any empty reference gets matching camera settings and independent noise. The report maps detections to the original photo for scoring. Compare misses, abstentions and wrong totals against the native replay. Count each physical roll once across the three views. The simulator cannot validate a physical webcam's frame rate or autofocus.
+
 Open the [local synthetic example](../../dice-reader/out/evaluations/trials/demo-synthetic/index.html) to see the comparison page. To exercise the pipeline without personal data, run `python dice-reader/evaluation/smoke_capture_trial.py`. It uses generated labels, a temporary training fixture and the bundled demo images. It discards the temporary models when finished.
+
+### Compare two physical webcams
+
+1. Use **Comparison** sessions with the same set IDs on both cameras. Fix both above the tray with similar framing and keep lighting steady. Select 1920 × 1080 at 15 fps on one camera and 3840 × 2160 at 15 fps or higher on the other. Capture an empty tray for each camera. Include all six types, mixed rolls, small dice and empty trials.
+2. Photograph each throw on both cameras before moving the dice. Label each first snapshot with consistent physical IDs. Mark unreadable results honestly. Keep failures. Record each pair before looking at the replay.
+3. Create `local-data/pairs.csv` with one line per throw, no header. Use the two folder names under `local-data/captures/` for each photo. Put the 1080p photo first, as in `session-a/frame-1,session-b/frame-7`. Never pair by score or by nearest timestamp.
+4. Run a [local trial](#run-a-local-comparison) with those comparison sessions. Use its original report and a fresh output file.
+
+~~~powershell
+$trial = "dice-reader/out/evaluations/trials/first-pass"
+python dice-reader/evaluation/compare_webcams.py "$trial/report.json" local-data/pairs.csv "$trial/webcams.json"
+~~~
+
+The [paired report](../../dice-reader/evaluation/compare_webcams.py) uses the installed reader on both views. Check the physical roll count, unpaired frames and missing types first. Compare exact rolls, false totals, misses and accepted errors by type and size. Size groups use manual boxes so missed dice still count. Within each group, `warning_size` counts matched predictions below 100 pixels. The camera rates are nominal. This replay measures single-frame results and cannot measure live throughput or autofocus speed.

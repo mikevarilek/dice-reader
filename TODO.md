@@ -1,5 +1,3 @@
-* Currently all data gathering will be done with my fairly nice 4k webcam, are we doing anything to adjust the captured images for training to account for worse cameras and their focus, lighting, camera lens differences, FOV, etc?
-
 # Physical webcam check
 
 - [ ] Verify the delivered resolution and exposure on the actual camera.
@@ -10,3 +8,7 @@
 - [ ] Add a missed die with **A**, save, then clear the tray. Check for a phantom die and roll again in the same spot.
 
 See the [Capture guide](dice-reader/README.md) for controls.
+
+# Physical camera comparison
+
+- [ ] [Compare a basic 1080p webcam at 15 fps with the 4K camera](docs/guides/capture-trials.md#compare-two-physical-webcams) on the same physical rolls across all six types. Check the 100-pixel warning against missed dice, wrong values and exact rolls. Count each paired roll once.

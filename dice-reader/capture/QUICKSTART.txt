@@ -6,17 +6,30 @@ The camera starts automatically. Press C to stop it or retry. To switch
 cameras, stop the current one, choose another and press C. For a demo,
 choose More tools, then Demos.
 
+Use 1080p at 15 fps or higher. We recommend 1440p and prefer 4K.
+Lower modes still run with a warning. Aim straight down and check focus.
+Move closer if a die spans less than 100 pixels.
+
 Roll on a plain surface. Leave some room between dice. The reader
 counts what it sees and watches for movement.
+If the mat gets boxes, remove all dice and hands, wait for the image
+to settle and click Set empty tray.
+If the dice have stopped and the reader keeps waiting, press R to read
+one frame immediately. Check the result. Movement resumes automatic reading.
 Press Ctrl+R to start a new roll and clear earlier corrections in either view.
 Check the count and the values before using a total.
+
+Choose New session (Ctrl+Shift+R) or press Space for the first camera photo.
+Pick Training, Comparison or Final test. Enter every set or tray ID for
+this session, separated by commas. Use fresh sets for each group.
 
 Space saves a snapshot. Let the camera settle. Esc cancels the wait.
 Capture reads the saved photo once. Its suggestions may differ from the
 live result. The photo stays on this screen while you review it.
 
-Ctrl+D opens set and lighting details. Use This die to override the set
-for the highlighted die in a mixed roll. Blank uses the default set.
+Ctrl+D opens the set, die ID and lighting details. The first set is the
+default. Use Die set for exceptions. Reuse the same Die ID for later
+views of one die. Give similar dice in the same set different IDs.
 
 Check the highlighted die. Enter confirms the suggestion. Tab changes
 type. Shift + Tab goes back. Type a number to replace the printed value.
@@ -25,10 +38,10 @@ Press N for No die if the box contains no die. Ctrl + Z undoes it.
 Use U then Enter for a real die with an unreadable number.
 If there are no dice in the photo, finish with Save no dice (Enter).
 
-A adds a missing box. Delete skips one. Arrows move the box. Shift
-plus arrows resizes it. Hold Ctrl for fine adjustments. M switches to
-the scoring mark. Ctrl + Z reopens the last entry. Ctrl + D edits the
-set ID and lighting.
+A adds a missing box. Delete skips one and leaves the roll incomplete.
+Ctrl+Z reopens a skipped box or undoes a label. Arrows move the box.
+Shift plus arrows resizes it. Hold Ctrl for fine adjustments.
+M switches to the scoring mark.
 
 After the last die, press Enter again to save and return. The camera
 resumes automatically. Space lets you review the same roll again.

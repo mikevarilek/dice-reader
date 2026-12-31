@@ -18,13 +18,15 @@ def stream(seed, roll):
     return np.random.default_rng(int.from_bytes(digest[:8],"big"))
 
 
-def capture(im,rng,scale,training):
+def capture(im,rng,scale,training,optics=None,noise_rng=None):
     """Approximate small-sensor blur, edge enhancement, white balance and MJPEG."""
     w,h=im.size
-    size=(round(w*scale),round(h*scale))
+    size=(max(1,round(w*scale)),max(1,round(h*scale)))
     edge=int(rng.integers(0,106))
     sigma=rng.uniform(.32,.79 if training else .63)
     im=im.resize(size,Image.Resampling.LANCZOS).filter(ImageFilter.GaussianBlur(sigma))
+    if optics is not None:
+        im=optics(im)
     ev=rng.uniform(-.48,.33) if training else rng.uniform(-.13,.13)
     temp=rng.uniform(-.105,.105) if training else rng.uniform(-.025,.025)
     black=rng.uniform(-12,10) if training else rng.uniform(-2,2)
@@ -33,7 +35,8 @@ def capture(im,rng,scale,training):
     pixels=np.asarray(im).astype('f')
     pixels*=2**(ev/2.2)*np.array([1+temp,1,1-temp],dtype='f')
     pixels+=black
-    pixels+=noise*rng.standard_normal(pixels.shape,dtype='f')
+    noise_rng = rng if noise_rng is None else noise_rng
+    pixels+=noise*noise_rng.standard_normal(pixels.shape,dtype='f')
     im=Image.fromarray(pixels.round().clip(0,255).astype(np.uint8))
     if edge:
         im=im.filter(ImageFilter.UnsharpMask(radius=.9,percent=edge,threshold=4))

@@ -11,18 +11,22 @@ sys.path.insert(0, str(PROJECT/"learning"))
 from test_capture_loop import Loop
 from test_review_captures import die, sample
 from capture_trial import run, paired_trials
-from compare_capture import write_summary
+from compare_capture import compare, write_summary
 from capture_loop import approve
 from review_jobs import read_json, save_json
 
 
-def exercise(t, output=None, pairs=False):
+def exercise(t, output=None, pairs=False, webcam_profiles=False):
     # The test folder mimics camera capture records so the real selection code runs.
     # Keep these synthetic fixtures entirely separate from the camera collection.
     f=t.capture()
     im=Image.new('RGB',(160,80),'#185877')
     ImageDraw.Draw(im).text((19,20),'3',font=ImageFont.truetype('C:/Windows/Fonts/arialbd.ttf',13),fill='white',anchor='mm')
     im.save(f/'frame.png')
+    if webcam_profiles:
+        p = read_json(f/"prediction.json")
+        p.update(sensor_wh=[3840,2160],tray_xywh=[1840,1040,160,80])
+        save_json(f/"prediction.json",p)
     c,=t.queue()
     approve(t.data,[dict(id=c["id"],labels=t.labels)])
     save_json(t.data/"splits.json",dict(reserved_sessions=[],reserved_sets=[],comparison_sessions=["compare"],comparison_sets=["test"]))
@@ -39,6 +43,8 @@ def exercise(t, output=None, pairs=False):
         p,a=sample(frame=name,roll=name,truth=labels,reads=[],total=None)
         with Image.open(root/'frame.png') as im:
             p.update(width=im.width,height=im.height,session="compare")
+        if webcam_profiles:
+            p.update(sensor_wh=[3840,2160],tray_xywh=[1320,680,p["width"],p["height"]])
         a.update(session="compare",set="test")
         save_json(root/'prediction.json',p)
         save_json(root/'annotation.json',a)
@@ -51,6 +57,20 @@ def exercise(t, output=None, pairs=False):
     if not (t.root/"scratch/evaluations/trials/fixture/index.html").is_file():
         raise AssertionError("Missing comparison page")
 
+
+    if webcam_profiles:
+        # Treat the demo pair as tray selections from a 4K sensor. These
+        # trials verify the path and alignment, never physical accuracy.
+        scratch=t.root/"scratch"
+        for profile in ("1080p","1440p"):
+            paired=compare(t.data,scratch/"checkpoints/trials/fixture",
+                           scratch/"cache/trials/fixture/assisted.json",
+                           scratch/"evaluations/trials"/profile,profile=profile)
+            if [r["roll_id"] for r in paired["frames"]]!=[r["roll_id"] for r in report["frames"]]:
+                raise AssertionError("The simulated view changed the comparison split")
+            for model in ("installed","candidate"):
+                c=paired[model]["counts"]
+                print(profile, model, {k:c[k] for k in ("exact","missed","extra","wrong_roll","withheld","empty_sent")})
 
     if pairs:
         scores=paired_trials(t.data,t.root/"scratch","controls",2,3)
@@ -76,10 +96,11 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--report",type=Path,help="Keep a demo report in a new folder")
     parser.add_argument("--pairs",action="store_true",help="Also exercise three matched pairs")
+    parser.add_argument("--webcam-profiles",action="store_true",help="Also test simulated 1080p and 1440p tray replays")
     args = parser.parse_args()
     fixture = Loop()
     fixture.setUp()
     try:
-        exercise(fixture,args.report,args.pairs)
+        exercise(fixture,args.report,args.pairs,args.webcam_profiles)
     finally:
         fixture.doCleanups()

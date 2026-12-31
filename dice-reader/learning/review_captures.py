@@ -11,6 +11,8 @@ import re
 
 from PIL import Image
 
+from webcam_profiles import geometry
+
 
 CAPTURE_ROOT = Path(__file__).resolve().parents[2]/"local-data/captures"
 TYPES = {f"d{n}": n for n in (4, 6, 8, 10, 12, 20)}
@@ -69,10 +71,15 @@ def check(p, a, width, height, *, allow_unscored=False):
             "frame and annotation IDs differ")
     require(type(p["width"]) is int and type(p["height"]) is int and
             (p["width"], p["height"]) == (width, height), "saved frame dimensions differ")
+    geometry(p)
     require(type(p["synthetic"]) is bool and p["synthetic"] is a["synthetic"], "source mismatch")
     require(type(a["schema"]) is int and a["schema"] == 2 and isinstance(a["dice"], list),
             "expected schema 2 labels")
-    require(type(a["empty"]) is bool and a["empty"] != bool(a["dice"]),
+    complete, skipped = a.get("complete", True), a.get("skipped_boxes", [])
+    require(isinstance(skipped, list) and complete is (not skipped) and
+            all(contains([0, 0, width, height], box, 4) for box in skipped),
+            "invalid skipped boxes or completion state")
+    require(a["empty"] is (complete and not a["dice"]),
             "notes only or conflicting empty label")
     require(isinstance(a.get("set", ""), str) and isinstance(p["mode"], str) and p["mode"].strip()
             and isinstance(p["source"], str), "invalid set, mode or source")
@@ -105,6 +112,7 @@ def check(p, a, width, height, *, allow_unscored=False):
     origins = a.get("proposal_boxes", [None] * len(a["dice"]))
     require(isinstance(origins, list) and len(origins) == len(a["dice"]), "invalid proposal history")
     for i, d in enumerate(a["dice"]):
+        require(isinstance(d.get("die_id", ""), str), "invalid die ID")
         require(origins[i] is None or d.get("suggested") is True, "unmarked proposed box")
         box, mark = d["die_xywh"], d["mark_xywh"]
         require(contains(frame, box, 4), "die outside frame")
@@ -189,6 +197,7 @@ def match(truth, observed):
 
 
 def compare(p, a, by_type=None):
+    require(a.get("complete", True) is True and not a.get("skipped_boxes"), "incomplete labels")
     truth, observed = a["dice"], p["predictions"]
     counts = Counter(frames=1, predictions=len(observed), accepted=sum(r["Accepted"] for r in observed))
     if a.get("no_die_boxes"):
@@ -325,6 +334,9 @@ def audit(folder, frames=False, by_type=None, sessions=(), *, skip_corrupt=False
                 require(image.format == "PNG", "expected frame.png")
                 check(p, a, *image.size)
                 image.verify()
+            if not a.get("complete", True):
+                skipped["incomplete labels"] += 1
+                continue
             key = tag(p, a)
             per_type = by_type.setdefault(key, {}) if by_type is not None else None
             counts = compare(p, a, per_type)

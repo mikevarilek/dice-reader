@@ -173,6 +173,7 @@ details p{margin-top:7px;font-size:.91rem}
     </fieldset>
     <button id="add">+ Add a box</button>
     <label id="confirmEmpty"><input type="checkbox" id="noDice">I checked the full photo. There are no dice.</label>
+    <label id="confirmSkipped"><input type="checkbox" id="skipsDone">I checked every skipped box and labeled all dice.</label>
     <p id="issue" role="status"></p>
     <div class="actions"><button id="hold">Hold</button><button id="approve">Approve for development</button></div>
     <p id="policy" class="hint"></p>
@@ -221,12 +222,15 @@ function openRoll(i){
   $('view').value=job.labels.view || 'unknown';
   $('lighting').disabled=$('view').disabled=locked();
   $('noDice').checked=emptyChecked.has(job);
+  $('confirmSkipped').hidden=!job.skipped_boxes.length;
+  $('skipsDone').disabled=locked();
+  $('skipsDone').checked=job.labels.reviewed_skips===true;
   $('rollTitle').textContent='Roll '+(i+1)+' of '+jobs.length;
   $('source').textContent='Session '+job.session.slice(0,8)+'   /   Frame '+job.frame.slice(0,8)+'   /   '+job.width+' × '+job.height;
   $('source').title='Session '+job.session+'  ·  Roll '+job.roll+'  ·  Frame '+job.frame;
   $('prev').disabled=i===0;$('next').disabled=i===jobs.length-1;
   $('prediction').textContent=job.predictions.map(p=>label(p)+(p.accepted?'':' (withheld)')).join('    /    ') || 'No proposals';
-  $('human').textContent=describe(job.human);
+  $('human').textContent=job.skipped_boxes.length?'Draft · '+job.skipped_boxes.length+' skipped':describe(job.human);
   $('alerts').textContent=job.reasons.length?'Check review notes before approving \u2193':'';
   $('reason').textContent=job.reasons.join(' · ');
   $('notes').textContent=job.notes || '';
@@ -279,6 +283,7 @@ function matchHint(){
 function changed(){
   staged.delete(job);held.delete(job);unsaved.add(job);
   job.labels={set:$('set').value.trim(),lighting:$('lighting').value.trim(),view:$('view').value,dice:entries.filter(d=>!neg(d)),no_die:entries.filter(neg).map(d=>d.box)};
+  if(job.skipped_boxes.length)job.labels.reviewed_skips=$('skipsDone').checked;
   $('result').textContent=describe(job.labels);
   $('issue').textContent='';
   matchHint();
@@ -334,6 +339,7 @@ function rect(box,style,title){
 }
 function outlines(){
   overlay.replaceChildren();
+  if(!locked()&&!job.labels.reviewed_skips)for(const box of job.skipped_boxes)rect(box,'reject','Skipped');
   entries.forEach((item,i)=>{
     rect(item.box,(neg(item)?'reject ':'')+(i===selected?'current':''),i+1);
     if(item.mark)rect(item.mark,'mark');
@@ -442,6 +448,7 @@ function validate(){
     if(!item.mark||!contains(item.box,item.mark))return prefix+'Draw the scoring mark inside the die box.';
   }
   if(!job.labels.dice.length&&!emptyChecked.has(job))return 'Confirm the photo contains no dice.';
+  if(job.skipped_boxes.length&&!job.labels.reviewed_skips)return 'Check every skipped box before approval.';
   return '';
 }
 $('set').oninput=$('lighting').oninput=$('view').onchange=changed;
@@ -470,6 +477,7 @@ $('unreadable').onchange=()=>{
   current().text=$('unreadable').checked?null:'';
   current().mark=null;changed();render();
 };
+$('skipsDone').onchange=()=>{changed();outlines();};
 $('noDice').onchange=()=>{
   if($('noDice').checked)emptyChecked.add(job);else emptyChecked.delete(job);
   changed();

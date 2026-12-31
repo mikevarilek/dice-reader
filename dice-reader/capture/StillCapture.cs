@@ -28,11 +28,12 @@ namespace Dice {
             // Local tiles catch a moving die even on a largely blank desk.
             int[] changed=new int[15*10];
             int total=0;
+            int floor=TrayDetail.NoiseFloor(a.Data,b.Data,4,45,out int blue,out int green,out int red);
             for(int y=0;y<a.H;y++) for(int x=0;x<a.W;x++) {
                 int i=(y*a.W+x)*4;
-                int delta=0;
-                for(int c=i;c<i+3;c++) delta+=Math.Abs(a.Data[c]-b.Data[c]);
-                if(delta>45 && (++total>260 || ++changed[(y/16)*15+x/16]>18))return true;
+                int delta=Math.Abs(b.Data[i]-a.Data[i]-blue)+Math.Abs(b.Data[i+1]-a.Data[i+1]-green)
+                          +Math.Abs(b.Data[i+2]-a.Data[i+2]-red);
+                if(delta>floor && (++total>260 || ++changed[(y/16)*15+x/16]>18))return true;
             }
             return false;
         }

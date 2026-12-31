@@ -16,7 +16,7 @@ def original_labels(a):
     if not a:
         return None
     return dict(set=a.get("set", ""), dice=[
-        dict(**({"set":d["set"]} if d.get("set") else {}), type=d["dice_type"], text=d["text"], box=d["die_xywh"], mark=d["mark_xywh"], die_id="")
+        dict(**({"set":d["set"]} if d.get("set") else {}), type=d["dice_type"], text=d["text"], box=d["die_xywh"], mark=d["mark_xywh"], die_id=d.get("die_id", ""))
         for d in a["dice"]], no_die=[d["box_xywh"] for d in a.get("no_die_boxes", [])])
 
 
@@ -105,11 +105,17 @@ def assess(job, p, human):
     base = (resolution or second or draft or {}).get("labels") or human or dict(set="", dice=[], no_die=[])
     labels = dict(base, set=(human or {}).get("set") or base["set"])
     if human and base is not human:
-        # Associate original set overrides by geometry, never by agent box order.
+        # Associate saved IDs by an unambiguous location, never by agent order.
         for d in labels["dice"]:
-            candidates=[h for h in human["dice"] if h.get("set") and iou(h["box"],d["box"])>.5]
-            if len(candidates)==1:
-                d["set"]=candidates[0]["set"]
+            candidates = [h for h in human["dice"] if iou(h["box"], d["box"]) > .5]
+            if len(candidates) == 1:
+                saved = candidates[0]
+                if saved.get("set"):
+                    d["set"] = saved["set"]
+                if saved.get("die_id") and sum(iou(saved["box"], item["box"]) > .5 for item in labels["dice"]) == 1:
+                    d["die_id"] = saved["die_id"]
+                    if not saved.get("set"):
+                        d.pop("set", None)
     if not draft:
         reasons.append("Needs a first reading")
     if not human:
