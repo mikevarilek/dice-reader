@@ -1,5 +1,6 @@
 using System;
 using System.Drawing;
+using System.Diagnostics;
 using System.Linq;
 using System.Threading.Tasks;
 
@@ -9,6 +10,10 @@ namespace Dice {
     sealed class AutomaticReader {
         internal delegate Rectangle[] FindBoxes(Frame image, Frame reference, out string issue);
         readonly FindBoxes locate;
+        internal ReaderLog Log;
+        long sceneStart,firstAttempt;
+        int suspects,attempts;
+        static double Ms(long start) => Math.Round((Stopwatch.GetTimestamp()-start)*1000.0/Stopwatch.Frequency,2);
 
         internal AutomaticReader(FindBoxes locate) {
             this.locate = locate ?? throw new ArgumentNullException(nameof(locate));
@@ -41,7 +46,11 @@ namespace Dice {
         internal bool Clear => Decision != null && Decision.Dice.Count == 0 && clearViews == 3 &&
             (Background != null || candidate != null);
 
-        internal void Reset(Frame background = null) {
+        internal void Reset(Frame background = null,string reason="reset") {
+            if(tracking)Log?.Event("release",RollId,new {reason,held=Decision!=null || holding,
+                reading=Reading,attempts,suspects,span_ms=last-sceneStart,
+                reference=background!=null,promoted=candidate!=null && ReferenceEquals(candidate,background)});
+            attempts=suspects=0;
             Background = background;
             candidate = null;
             detail = null;
@@ -74,9 +83,10 @@ namespace Dice {
         // promoting this exposure to an empty reference or adding a vote.
         internal void ReadNow(Frame frame, long now, Func<Frame,Rectangle,Read> predict, FindBoxes manual) {
             string roll = RollId;
-            Reset(Background?.Full.Size == frame.Full.Size ? Background : null);
+            Reset(Background?.Full.Size == frame.Full.Size ? Background : null,"retry");
             RollId = roll;
-            single = Single(frame, Background, predict, manual);
+            sceneStart=now;
+            single = Single(frame, Background, predict, manual,Log,roll,"manual");
             Selected = frame;
             detail = new TrayDetail(frame);
             detail.Track(frame, single.Dice.Select(d => d.Box).ToArray());
@@ -88,7 +98,7 @@ namespace Dice {
         void NextScene() {
             // A candidate is never used to detect or save the scene it came from.
             // Only observed motion can promote it. Stalls and retries discard it.
-            Reset(Background ?? candidate);
+            Reset(Background ?? candidate,detail.Large?"large_motion":detail.Moved?"local_motion":"scene_change");
         }
 
         internal void HoldReview(Frame image, Rectangle[] dice, Rectangle[] rejected = null) {
@@ -122,7 +132,7 @@ namespace Dice {
 
         internal bool Stale(long now) {
             if (!tracking || now - last <= Burst.StaleMs) return false;
-            Reset(Background);
+            Reset(Background,"stale");
             return true;
         }
 
@@ -136,9 +146,14 @@ namespace Dice {
         }
 
         internal static Roll Single(Frame image, Frame background, Func<Frame,Rectangle,Read> predict,
-                                    FindBoxes locate) {
+                                    FindBoxes locate,ReaderLog log=null,string id=null,string mode="photo") {
+            long started=Stopwatch.GetTimestamp();
             var detected = locate(image,background,out var issue);
-            return Recognize(image, detected, issue, predict);
+            double detect=Ms(started);
+            var result=Recognize(image, detected, issue, predict);
+            log?.Event("single",id,new {mode,detect_ms=detect,read_ms=Math.Round(Ms(started)-detect,2),
+                scan=(locate.Target as DieLocator)?.LastScan,result=ReaderLog.Reading(result)});
+            return result;
         }
 
         internal static Roll Recognize(Frame image, Rectangle[] detected, string issue, Func<Frame,Rectangle,Read> predict) {
@@ -149,9 +164,9 @@ namespace Dice {
 
         internal void Observe(Frame frame, long now, Func<Frame,Rectangle,Read> predict, bool asynchronous = false) {
             if (frame == null) { Stale(now); return; }
-            if (Background != null && Background.Full.Size != frame.Full.Size) Reset();
-            if (tracking && size != frame.Full.Size) Reset();
-            if (tracking && (now <= last || now-last > Burst.StaleMs)) Reset(Background);
+            if (Background != null && Background.Full.Size != frame.Full.Size) Reset(null,"format");
+            if (tracking && size != frame.Full.Size) Reset(null,"format");
+            if (tracking && (now <= last || now-last > Burst.StaleMs)) Reset(Background,now<=last?"clock":"stale");
             // Register the worker's regions before testing edge flicker.
             // Tracking must not wait for every value model to finish.
             if(work!=null && !work.Tracked && vote.Count==0 && work.Boxes!=null) {
@@ -159,8 +174,10 @@ namespace Dice {
                 work.Tracked=true;
             }
             bool suspect = detail != null && detail.Changed(frame);
+            if(suspect)suspects++;
             if (suspect && (detail.Large || detail.Moved || (!holding && Decision==null && !Reading)))
                 NextScene();
+            if(!tracking)sceneStart=now;
             tracking = true;
             last = now;
             size = frame.Full.Size;
@@ -191,6 +208,8 @@ namespace Dice {
                 if (vote.Count < 2 && result.Problem == "" && result.Dice.Count > 0 &&
                     !result.Total.HasValue && now - exposureAt < 180) return;
                 if (result.Dice.Count == 0 && result.Problem == "") clearViews++;
+                Log?.Event("vote",RollId,new {attempt=attempts,exposure_ms=exposureAt-sceneStart,
+                    confirm_ms=now-exposureAt,result=ReaderLog.Reading(result)});
                 vote.Confirm(result, exposure);
                 if (Decision != null && clearViews == 3) {
                     if (Background == null && new TrayDetail(exposure).Plain()) candidate = exposure;
@@ -199,6 +218,9 @@ namespace Dice {
                 DropWork();
                 if (Decision != null) {
                     Selected = vote.Image;
+                    Log?.Event("decision",RollId,new {attempts,suspects,scene_ms=now-sceneStart,
+                        vote_ms=now-firstAttempt,selected=vote.SelectedAttempt,reference=Background!=null,
+                        clear=Clear,result=ReaderLog.Reading(Decision)});
                     detail.Track(Selected, Decision.Dice.Select(d => d.Box).ToArray());
                     return;
                 }
@@ -208,16 +230,33 @@ namespace Dice {
             exposureAt = now;
             var background = Background;
             var job = work = new Job();
+            if(++attempts==1)firstAttempt=now;
+            var id=RollId;
+            int attempt=attempts;
+            Log?.Event("queued",id,new {attempt,scene_ms=now-sceneStart});
+            long queued=Stopwatch.GetTimestamp();
             Roll Infer() {
                 if(job.Cancelled)return null;
-                var boxes = locate(frame,background,out var issue);
-                job.Boxes=boxes;
-                var roll = new Roll { Problem = issue };
-                foreach (var box in boxes) {
-                    if (job.Cancelled) break;
-                    roll.Dice.Add(ReadBox(frame, box, predict));
+                long started=Stopwatch.GetTimestamp();
+                try {
+                    var boxes = locate(frame,background,out var issue);
+                    double detect=Ms(started);
+                    job.Boxes=boxes;
+                    var roll = new Roll { Problem = issue };
+                    foreach (var box in boxes) {
+                        if (job.Cancelled) break;
+                        roll.Dice.Add(ReadBox(frame, box, predict));
+                    }
+                    double total=Ms(started);
+                    Log?.Event("inference",id,new {attempt,cancelled=job.Cancelled,detect_ms=detect,
+                        read_ms=Math.Round(total-detect,2),elapsed_ms=total,boxes=boxes.Length,
+                        queue_ms=Math.Round((started-queued)*1000.0/Stopwatch.Frequency,2),
+                        scan=(locate.Target as DieLocator)?.LastScan});
+                    return roll;
+                } catch(Exception ex) {
+                    Log?.Error("inference",ex,id);
+                    throw;
                 }
-                return roll;
             }
             job.Result = asynchronous ? Task.Run((Func<Roll>)Infer) : Task.FromResult(Infer());
             active = job.Result;

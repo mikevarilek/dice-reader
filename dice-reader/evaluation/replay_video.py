@@ -52,7 +52,7 @@ def interface():
             invoke(ptr, 2)
 
 
-def sample(reader, target, offset):
+def sample(reader, target, offset, recorded=False, selected=None):
     # IMFSourceReader::SetStreamSelection, SetCurrentMediaType and GetCurrentMediaType
     video = UINT(0xfffffffc)
     invoke(reader, 4, UINT(0xfffffffe), UINT(0))
@@ -87,6 +87,8 @@ def sample(reader, target, offset):
                 ms = round(stamp.value / 10000)
                 if not frame.value or ms < step - 10:
                     continue
+                if selected is not None and not any(ms + delta in selected for delta in (-2, -1, 0, 1, 2)):
+                    continue
                 with interface() as buf:
                     invoke(frame, 41, out(buf))  # IMFSample::ConvertToContiguousBuffer
                     address, size = PTR(), UINT()
@@ -98,10 +100,11 @@ def sample(reader, target, offset):
                         stream.write(ct.string_at(address, size.value))
                     finally:
                         invoke(buf, 4)
-                step = max(step + 100, ms + 50)
+                if not recorded:
+                    step = max(step + 100, ms + 50)
 
 
-def decode(path, target, offset):
+def decode(path, target, offset, recorded=False, selected=None):
     check(ct.windll.ole32.CoInitializeEx(None, 0))
     try:
         check(ct.windll.mfplat.MFStartup(0x20070, 0))
@@ -109,7 +112,7 @@ def decode(path, target, offset):
             with interface() as reader:
                 check(ct.windll.mfreadwrite.MFCreateSourceReaderFromURL(
                     ct.c_wchar_p(str(path)), None, ct.byref(reader)))
-                sample(reader, target, offset)
+                sample(reader, target, offset, recorded, selected)
         finally:
             check(ct.windll.mfplat.MFShutdown())
     finally:
@@ -179,10 +182,46 @@ def comparison(baseline,candidate):
     return results
 
 
+def recording_info(folder, reader_samples=False):
+    """Read framing and timing only. Machine guesses never become reviewed intervals."""
+    with (folder / "events.jsonl").open(encoding="utf-8-sig") as source:
+        start = json.loads(next(source, "null"))
+        if not start or start.get("kind") != "start" or start.get("schema") != 1:
+            raise ValueError("Missing recording header")
+        tray = start["header"]["tray_xywh"]
+        if tray is not None:
+            if (not isinstance(tray, list) or len(tray) != 4 or any(type(n) is not int for n in tray)
+                    or min(tray[:2]) < 0 or min(tray[2:]) < 1 or tray[0]+tray[2] > start["width"]
+                    or tray[1]+tray[3] > start["height"]):
+                raise ValueError("Invalid recording tray")
+        times = []
+        samples = []
+        flags = []
+        end = None
+        for line in source:
+            row = json.loads(line)
+            if row["kind"] == "frame":
+                times.append(row["ms"])
+            elif row["kind"] == "sample":
+                samples.append(row["image_ms"])
+            elif row["kind"] == "flag":
+                flags.append(row["ms"])
+            end = row
+        if not times or not end or end["kind"] != "end" or end["frames"] != len(times):
+            raise ValueError("Recording timeline is incomplete")
+    if reader_samples:
+        if not samples or not set(samples).issubset(times) or samples != sorted(set(samples)):
+            raise ValueError("Missing recorded reader exposures. Replay the full recording instead.")
+        times = samples
+    return tray, times, flags, end["dropped"]
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("video", type=Path)
+    parser.add_argument("video", type=Path, help="Capture recording folder or a standalone video")
     parser.add_argument("output", type=Path, help="New .jsonl result file")
+    parser.add_argument("--reader-samples", action="store_true", help="Replay only recorded exposures sampled by the live reader")
+    parser.add_argument("--diagnostics", action="store_true", help="Write reader events next to the output in OUTPUT.diagnostics")
     parser.add_argument("--reference", action="store_true", help="Supply the first frame as an empty reference")
     parser.add_argument("--offset-ms", type=int, default=0, help="Start sampling this many milliseconds into the video")
     parser.add_argument("--locator",type=Path,help="Run the specified candidate locator")
@@ -199,20 +238,45 @@ def main():
         parser.error("Choose a new comparison path")
     if not args.runner.is_file() or not args.models.is_dir():
         parser.error("Build Capture with release/build_capture.py first")
+    recorded = args.video.is_dir()
+    tray_args = []
+    if args.reader_samples and not recorded:
+        parser.error("Choose a Capture recording folder for --reader-samples")
+    if recorded:
+        if args.offset_ms:
+            parser.error("Use a video file for an alternate sampling phase")
+        tray, times, flags, dropped = recording_info(args.video, args.reader_samples)
+        if tray:
+            tray_args = ["--tray", *map(str, tray)]
+        print(f"Replaying {len(times)} frames, {dropped} dropped. F8 markers in ms {flags}. Tray {tray or 'full frame'}.")
+        args.video = args.video / "roll.mp4"
     if args.offset_ms < 0 or args.output.exists() or not args.video.is_file():
         parser.error("Use a nonnegative offset, existing local recording and unused output path")
     args.output.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=args.output.parent) as tmp:
         raw = Path(tmp) / "frames.nv12"
-        decode(args.video.resolve(), raw, args.offset_ms)
+        decode(args.video.resolve(), raw, args.offset_ms, recorded, set(times) if args.reader_samples else None)
+        if recorded:
+            with raw.open("rb") as stream:
+                for expected in times:
+                    head = stream.read(12)
+                    if len(head) != 12:
+                        raise ValueError("Recording ends before its timeline")
+                    ms, width, height = struct.unpack("<iii", head)
+                    if abs(ms - expected) > 2:
+                        raise ValueError("Recording timestamps differ from the timeline")
+                    stream.seek(width * height * 3 // 2, 1)
+                if stream.tell() != raw.stat().st_size:
+                    raise ValueError("Recording length differs from the timeline")
         if args.compare_installed:
             installed=model_hashes(MODELS)
             runner=digest(RUNNER)
             subprocess.run([RUNNER,"--video-replay",MODELS,raw,baseline,
-                            "reference" if args.reference else "auto"],check=True)
+                            "reference" if args.reference else "auto", *tray_args],check=True)
         extra = [args.locator] if args.locator else []
-        subprocess.run([args.runner, "--video-replay", args.models, raw, args.output,
-                        "reference" if args.reference else "auto", *extra], check=True)
+        action = "--video-replay-log" if args.diagnostics else "--video-replay"
+        subprocess.run([args.runner, action, args.models, raw, args.output,
+                        "reference" if args.reference else "auto", *extra, *tray_args], check=True)
     report(args.output)
     rows=[json.loads(line) for line in args.output.read_text().splitlines()]
     hashes=model_hashes(args.models)
@@ -220,6 +284,9 @@ def main():
         hashes["locator.onnx"]=digest(args.locator)
     record=dict(output=digest(args.output),frames=len(rows),models=hashes,runner=digest(args.runner),
                 reference=args.reference,video=digest(args.video),offset_ms=args.offset_ms)
+    if recorded:
+        record.update(tray_xywh=tray, flags_ms=flags, dropped=dropped, reader_samples=args.reader_samples,
+                      timeline=digest(args.video.parent / "events.jsonl"))
     if args.events:
         events=json.loads(args.events.read_text(encoding="utf8"))
         record.update(events=digest(args.events),rolls=measure(rows,events))

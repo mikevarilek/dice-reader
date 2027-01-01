@@ -9,6 +9,7 @@ namespace Dice {
         readonly List<(Roll Roll, Frame Image)> observations=new List<(Roll, Frame)>();
         internal Roll Decision { get; private set; }
         internal Frame Image { get; private set; }
+        internal int SelectedAttempt { get; private set; }
         internal bool Reading => Decision==null && observations.Count!=0;
         internal int Count => observations.Count;
 
@@ -37,6 +38,7 @@ namespace Dice {
             if(Count==2 && (best.Votes!=2 || !best.Roll.Total.HasValue ||
                 observations.Any(o=>o.Roll.Dice.Any(d=>d.Score<.65))))return;
             Image=best.Image;
+            SelectedAttempt=observations.FindIndex(o=>ReferenceEquals(o.Roll,best.Roll))+1;
             Decision=best.Roll;
             if(best.Votes*2<=Count) {
                 // Preserve only supported readings on this exact photo.

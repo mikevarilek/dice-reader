@@ -1,6 +1,6 @@
 Dice Reader  |  Capture
 
-Run DiceReader.exe with its models, sample and RollLab folders beside it.
+Run DiceReader.exe with its models and sample folder beside it.
 
 The camera starts automatically. Press C to stop it or retry. To switch
 cameras, stop the current one, choose another and press C. For a demo,
@@ -54,6 +54,17 @@ M switches to the scoring mark.
 After the last die, press Enter again to save and return. The camera
 resumes automatically. Space lets you review the same roll again.
 Do not roll while editing. The camera cannot see motion during review.
+
+Press F9 in the live view to start or stop a silent MP4 of the full camera
+view, including areas outside the selected tray. Recording targets 30 fps
+or the camera rate if lower. The red timer shows recording time. Check the
+title bar for the measured rate and skipped frames. Click Recordings for
+your clips. The label editor pauses recording. F8 flags the current time.
+
+Press F8 in the live view to flag a problem in the local log. It saves no
+image. Use Space too if you want to save and correct the photo. Logs stay
+in local-data\diagnostics or %LOCALAPPDATA%\DiceReader\diagnostics for
+a portable copy. The app keeps up to 32 recent files.
 
 The project build saves photos, predictions and labels to local-data\incoming
 in the checkout. Run Review Dice.cmd in the project to review them.

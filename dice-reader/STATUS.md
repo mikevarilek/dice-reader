@@ -1,5 +1,38 @@
 # Reader status · 2026-12-31
 
+## Recording and replay
+
+[Capture records silent MP4 clips](README.md#record-a-test-video) with Windows Media Foundation. The app and Capture checker exclude Roll Lab. The frozen Studio archive still contains its original simulator. On Windows 11 x64 with a Ryzen 7 5800, `python -B dice-reader/release/build_capture.py` passed 299 checks, including 15 and 60 fps camera inputs. The previous 10 fps build also passed 294 checks from a fresh export. The extracted package passed its startup and model tests. The original Studio archive passed `python -B dice-reader/release/verify_release.py`.
+
+The simulated camera recorded the bundled six-die image, an empty tray and the same six dice again. The [30 fps test clip](out/evaluations/recording-30/run1/roll.mp4) retained 111 of 111 frames at 1200 × 800 and an F8 marker at 1.167 seconds. Replay gave 40, empty, 40 for all 111 frames and again for just the 37 frames sampled by the live reader.
+
+Two six-second tests supplied 180 full 3840 × 2160 frames at 30 fps with recognition running on a separate 100 ms cycle. Both wrote 180 frames with zero encoder skips. The first used scaled demo images. The second used the first 180 decoded frames from the development camera recording, paced at 30 fps for the test. The local commands were `python -B dice-reader/out/evaluations/recording-30/probe.py` and `python -B dice-reader/out/evaluations/recording-30/moving.py`. These probes bypassed the physical driver and live display. Sustained 4K webcam performance remains unmeasured.
+
+To repeat the simulated camera check from the repository root, use new output names.
+
+~~~powershell
+Push-Location dice-reader
+./out/evaluations/capture/CaptureChecks.exe capture (Resolve-Path out/capture/DiceReader).Path out/evaluations/recording-30/run1
+Pop-Location
+python -B dice-reader/evaluation/replay_video.py dice-reader/out/evaluations/recording-30/run1 dice-reader/out/evaluations/recording-30/full.jsonl --diagnostics
+python -B dice-reader/evaluation/replay_video.py dice-reader/out/evaluations/recording-30/run1 dice-reader/out/evaluations/recording-30/sampled.jsonl --reader-samples
+~~~
+
+## Local diagnostics
+
+[Press F8 to flag a problem](README.md#investigate-a-bad-reading) in the live reader. The Windows 11 x64 build on a Ryzen 7 5800 passed 281 Capture checks with `python -B dice-reader/release/build_capture.py`. The tests exercised rotation, a blocked log directory, flags, correction events and links from quick saves to the original predictions. A simulated camera test recorded one missing frame in three polls, a 450 ms polling gap and a maximum acquisition time of 12 ms.
+
+On the [4K development recording](#camera-checks), automatic replay logged 30 inference passes and ten decisions across 276 samples, with no reported drops. The three scored totals appeared 819, 538 and 531 ms after the annotated stops. Five other reviewed intervals had no false totals. Peak replay lag was 16.6 ms. The log showed two edge warnings and one unclear numeral. This replay skips the physical webcam driver and cannot measure its delivery rate or establish independent accuracy.
+
+Run from the repository root with a fresh output path. The reviewed intervals and recording are local.
+
+~~~powershell
+$clip = "$HOME/Pictures/Camera Roll/WIN_20261230_21_00_36_Pro.mp4"
+$out = "dice-reader/out/evaluations/diagnostic-checks/camera-v1.jsonl"
+python -B dice-reader/evaluation/replay_video.py $clip $out --diagnostics --events .local/epoch-events.json
+python -B dice-reader/evaluation/reader_diagnostics.py --folder "$out.diagnostics"
+~~~
+
 ## Capture training loop
 
 The [epoch trial](../docs/guides/capture-trials.md) assigns groups persistently and requires blind verification of first photos. It adapts the detector, shape, guard and token models when their inputs qualify. With Windows 11 x64, Ryzen 7 5800, NumPy and Windows ML, `python -B dice-reader/evaluation/smoke_capture_trial.py --epochs` exercised 4,173 detector targets, 5,402 shape and guard examples each and 5,401 token examples in one epoch. Camera records were temporary fixtures. The installed and candidate readers each got the bundled mixed roll right (1/1) and displayed no total on the empty control (0/1 false totals). The preview passed 266 Capture checks and extraction checks. Its four checkpoints loaded as the next trial's starting point. The same test also exercised restoring the previous build in isolation.

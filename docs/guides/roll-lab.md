@@ -1,6 +1,6 @@
 # Try a synthetic roll
 
-Open **Roll lab** in the Windows reader to try one die of each type. The lab supplies the empty tray and expected count. To check automatic detection on mixed rolls, use [Capture’s full-tray replay](train-reader.md#check-the-detector). You can use the lab offline without a webcam, a Python environment or a Blender installation.
+Open **Roll lab** in the frozen Studio reader to try one die of each type. The lab supplies the empty tray and expected count. To check automatic detection on mixed rolls, use [Capture’s full-tray replay](train-reader.md#check-the-detector). You can use the lab offline without a webcam, a Python environment or a Blender installation.
 
 - Use **+** and **−** to select up to 12 dice, including repeats. **One each** and **Clear** change the selection. Press **Roll** to use it. **Random mix** chooses at least two different types and rolls immediately.
 - Choose **Mixed colors** or a specific finish. **Retry values** keeps the numbers and changes the positions and angles. Change the finish first to try the same results in a different color.

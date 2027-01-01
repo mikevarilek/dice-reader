@@ -13,12 +13,12 @@ namespace Dice {
             Application.EnableVisualStyles();
             try {
                 if(args.Length==4 && args[0]=="--d4-dev")ReplayCapture.ScoreTips(args[1],args[2],args[3]);
-                else if(args.Length>0 && args[0]=="--video-replay")VideoReplay.Run(args);
+                else if(args.Length>0 && (args[0]=="--video-replay" || args[0]=="--video-replay-log"))VideoReplay.Run(args);
                 else if(args.Length>0 && args[0]=="--locator")LocatorReplay.Run(args);
                 else if(args.Length>0 && args[0]=="--locator-parity")LocatorReplay.Parity(args);
                 else if(args.Length>0 && args[0]=="--replay")ReplayCapture.Run(args);
                 else if(args.Length>1 && args[0]=="--check-models")Check.TrialParity(args.Skip(1).ToArray());
-                else Check.CaptureSuite(args.Length>1?args[1]:"out/capture/DiceReader");
+                else Check.CaptureSuite(args.Length>1?args[1]:"out/capture/DiceReader",args.Length>2?args[2]:null);
                 return 0;
             }
             catch(Exception ex) {Console.Error.WriteLine(ex);return 1;}
@@ -38,8 +38,11 @@ namespace Dice {
                 }
             }
         }
-        internal static void CaptureSuite(string app) {
+        internal static void CaptureSuite(string app,string videoExample=null) {
             RunIsolated(()=>{
+                DiagnosticChecks(fixtureRoot);
+                RecordingRateChecks(fixtureRoot);
+                Expect(typeof(ReaderForm).Assembly.GetType("Dice.RollLab")==null,"Capture excludes the Studio compositor");
                 LiveChecks();
                 CameraScenes();
                 CollectionChecks();
@@ -110,7 +113,8 @@ namespace Dice {
                 Feed(moved,4);
                 Expect(reader.RollId!=untouched,"small change inside manually added box clears corrections");
 
-                using(var form=new ReaderForm(root+"marks.onnx",fixtureRoot)) {
+                using(var form=new ReaderForm(root+"marks.onnx",fixtureRoot))
+                using(var log=form.StartDiagnostics(10)) {
                     Expect(form.CaptureRoot==Path.Combine(Path.GetFullPath(fixtureRoot),"captures"),
                         "isolated snapshots stay outside the review queue");
                     Expect(form.DisplayedRoll==null,"no demo inference during construction");
@@ -260,9 +264,56 @@ namespace Dice {
                     Stream(foreground,12);
                     Console.WriteLine("Cold-start sample with installed models: "+form.DisplayedRoll?.Status+" "+string.Join(", ",form.DisplayedRoll.Dice.Select(d=>d.Text)));
                     Expect(form.DisplayedRoll.Dice.Count==6 && form.DisplayedTotal==40,"live startup with dice already present");
-                    Stream(clear,12);
+                    form.PressWithCamera(Mode(1920,1080,30),when,()=>form.SimulatePollGap(foreground));
+                    Key(Keys.F9);
+                    Expect(form.ActiveRecording==null,"recording requires a camera");
+                    form.PressWithCamera(Mode(1200,800,30),when,()=>Key(Keys.F9));
+                    var clip=form.ActiveRecording;
+                    Expect(clip!=null,"F9 starts recording with a fresh camera");
+                    int tick=0;
+                    void RecordScene(Frame input,int count=12) {
+                        for(int i=0;i<count;i++) {
+                            for(int j=0;j<3;j++) {
+                                form.DeliverVideo(input,tick++*1000.0/30);
+                                System.Threading.Thread.Sleep(30);
+                            }
+                            form.ReceiveFrame(form.TakeVideo(),when+=100);
+                        }
+                    }
+                    RecordScene(foreground);
+                    Screen("recording");
+                    Key(Keys.F8);
+                    Expect(form.Editor==null && form.DisplayedTotal==40,"diagnostic flag keeps held result");
+                    RecordScene(clear);
                     Expect(form.DisplayedRoll.Dice.Count==0,"available clear frame becomes a reference");
-                    Stream(foreground,12);
+                    RecordScene(foreground);
+                    form.PressWithCamera(Mode(1200,800,30),when,()=>Key(Keys.Space));
+                    string captured=Path.GetFileName(form.Editor.Session.Folder);
+                    form.DeliverVideo(clear,5000);
+                    Expect(form.TakeVideo()==null,"editing pauses the independent camera feed");
+                    Key(Keys.Escape);
+                    tick+=90;
+                    RecordScene(foreground,1);
+                    Key(Keys.F9);
+                    clip.Completion.GetAwaiter().GetResult();
+                    form.CheckRecordingFinished();
+                    Expect(form.ActiveRecording==null && clip.Written+clip.Dropped==111 &&
+                        File.Exists(clip.Video) && new FileInfo(clip.Video).Length>1024,"F9 finalizes the video");
+                    var eventsFile=Path.Combine(Path.GetDirectoryName(clip.Video),"events.jsonl");
+                    var timeline=File.ReadAllLines(eventsFile);
+                    Expect(timeline.First().Contains("\"nominal_fps\":30") && clip.Elapsed==3667 &&
+                        Math.Abs(clip.Rate-30)<.1 && timeline.Count(line=>line.Contains("\"kind\":\"sample\""))==37,
+                        "30 real exposures per second with 10 reader samples per second");
+                    Expect(timeline.Any(line=>line.Contains("\"flag\"")) &&
+                        timeline.Count(line=>line.Contains("\"kind\":\"frame\""))==clip.Written &&
+                        timeline.Last().Contains("\"kind\":\"end\""),"F8 joins the clip timeline");
+                    Expect(timeline.Any(line=>line.Contains("\"snapshot\"") && line.Contains(captured)
+                        && !line.Contains("\"image_ms\":null")),"snapshot time links to its selected video exposure");
+                    if(videoExample!=null) {
+                        Directory.CreateDirectory(videoExample);
+                        File.Copy(clip.Video,Path.Combine(videoExample,"roll.mp4"));
+                        File.Copy(eventsFile,Path.Combine(videoExample,"events.jsonl"));
+                    }
                     Expect(form.DisplayedTotal==40,"automatically counted real model replay");
                     form.WaitForPhoto(when);
                     Stream(foreground,13);
@@ -427,8 +478,17 @@ namespace Dice {
                     var advancedId=form.CaptureRollId;
                     form.ResetCaptureRoll();
                     Expect(form.CaptureRollId!=advancedId,"camera setting change invalidates advanced labels");
+                    more.PerformClick();
+                    Stream(foreground,12);
+                    form.PressWithCamera(Mode(1200,800,30),when,()=>Key(Keys.F9));
+                    var lastClip=form.ActiveRecording;
+                    tick=0;
+                    RecordScene(foreground,2);
                     form.Close();
+                    Expect(lastClip!=null && lastClip.Ended && File.Exists(lastClip.Video),
+                        "closing the form finishes an active clip");
                 }
+                VerifyDiagnostics(fixtureRoot);
             });
             Console.WriteLine(tests+" capture checks passed");
         }

@@ -9,7 +9,7 @@ import subprocess
 from tempfile import TemporaryDirectory
 from zipfile import ZipFile
 
-from verify_release import ASSETS, OUT, PROJECT, check, pack
+from verify_release import CAPTURE_ASSETS, OUT, PROJECT, check, pack
 
 APP = OUT / "capture" / "DiceReader"
 REPORT = OUT / "evaluations" / "capture"
@@ -42,9 +42,10 @@ def compile_app(target, tests=False, detector_hash=LOCATOR_HASH):
           ("Runtime.WindowsRuntime", "Runtime.InteropServices.WindowsRuntime", "Drawing", "Windows.Forms", "Web.Extensions",
            "Numerics", "Numerics.Vectors"))
     ]
-    sources = [*PROJECT.glob("desktop/*.cs"), *PROJECT.glob("capture/*.cs")]
+    sources = [p for p in PROJECT.glob("desktop/*.cs") if not p.name.startswith("RollLab")]
+    sources.extend(PROJECT.glob("capture/*.cs"))
     if tests:
-        sources.extend(PROJECT.glob("checks/*.cs"))
+        sources.extend(p for p in PROJECT.glob("checks/*.cs") if p.name not in {"RollLabTests.cs", "LabImages.cs"})
         sources.extend(PROJECT.glob("checks/capture/*.cs"))
     target.parent.mkdir(parents=True, exist_ok=True)
     # Adapt build-only copies. Fail loudly if a frozen integration point changes.
@@ -60,6 +61,11 @@ def compile_app(target, tests=False, detector_hash=LOCATOR_HASH):
             adapted.write_text(code, encoding="utf-8-sig")
             sources[sources.index(source)] = adapted
 
+        if tests:
+            adapt("Check.cs", {
+                'if(args.Length==1 && args[0]=="labimages") {LabImages();return 0;}': "",
+                'if(args.Length==1 && args[0]=="rolllab") {RunIsolated(()=>RollLabChecks());return 0;}': "",
+            }, "checks")
         adapt("DieLocator.cs", {'ExpectedHash=""': f'ExpectedHash="{detector_hash}"'}, "capture")
         adapt("Vision.cs", {"sealed class Frame {": "sealed class Frame { internal AngleGuide CaptureLens;"})
         adapt("TrayArea.cs", {
@@ -67,6 +73,17 @@ def compile_app(target, tests=False, detector_hash=LOCATOR_HASH):
                 "var view=TrayArea.Extract(raw,trayArea);view.CaptureLens=raw.CaptureLens;return view;",
         })
         adapt("ReaderForm.cs", {
+            'var labBtn=ActionAt(this,"Roll lab",551,15,100,OpenRollLab,true);': "",
+            'new[]{labBtn,demoBtn,': 'new[]{demoBtn,',
+            'void ConfigureCamera() {': 'void ConfigureCamera() { StopRecording();',
+            'void Stop() {': 'void Stop() { StopRecording();',
+            'if(!locked && burst.Decision==null && shown==null)ClearResult("Action failed");':
+                'diagnostics?.Error("action",ex,rollId);if(!locked && burst.Decision==null && shown==null)ClearResult("Action failed");',
+            'if(found.Length==0) {NoCameras': 'diagnostics?.Event("cameras",data:new {count=found.Length});if(found.Length==0) {NoCameras',
+            'if(!IsDisposed)NoCameras(': 'diagnostics?.Error("enumerate",ex);if(!IsDisposed)NoCameras(',
+            'if(next!=camera) ReleaseCamera(next);': 'diagnostics?.Error("open_camera",ex);if(next!=camera) ReleaseCamera(next);',
+            'catch(Exception ex) {Disconnect("Camera stopped");':
+                'catch(Exception ex) {diagnostics?.Error("advanced_camera",ex,rollId);Disconnect("Camera stopped");',
             "net=new Network(modelPath);": "modelHashes=ModelHashes(Root);net=new Network(modelPath);",
             "string WriteSnapshot(out Frame saved,out string id) {":
                 "string WriteSnapshot(out Frame saved,out string id,out LensSnapshot optics) {",
@@ -114,7 +131,7 @@ def compile_app(target, tests=False, detector_hash=LOCATOR_HASH):
             "public List<CameraAdjustment> Adjustments() {":
                 "internal object Gain()=>ReaderForm.Gain(device.VideoDeviceController);"
                 "public List<CameraAdjustment> Adjustments() {",
-            ".OrderByDescending(m=>m.Key==saved)": ".OrderByDescending(m=>m.Key==saved).ThenByDescending(CameraSupport.Rank)",
+            ".OrderByDescending(m=>m.Key==saved)": ".OrderByDescending(m=>m.Key==saved).ThenByDescending(m=>CameraSupport.Rank(m)>0 && m.Fps>=29.9).ThenByDescending(CameraSupport.Rank)",
             "new[]{3840,1920,1280,640}": "new[]{3840,2560,1920,1280,640}",
         })
         adapt("CameraDialog.cs", {
@@ -153,8 +170,8 @@ def build(archive, package, locator=None, *, preview=None, candidate=None):
         work=Path(stage)
         app=work/"DiceReader"
         with ZipFile(archive) as studio:
-            for name in ASSETS:
-                if name == "DiceReader.exe":
+            for name in CAPTURE_ASSETS:
+                if name in ("DiceReader.exe", "locator.onnx"):
                     continue
                 path=app/name
                 path.parent.mkdir(parents=True, exist_ok=True)
@@ -165,7 +182,7 @@ def build(archive, package, locator=None, *, preview=None, candidate=None):
         (app/"locator.onnx").write_bytes(detector)
         if preview:
             for path in candidate.glob("*.onnx"):
-                if path.name not in ASSETS and path.name!="locator.onnx":
+                if path.name not in CAPTURE_ASSETS:
                     raise ValueError("Unexpected model")
                 shutil.copyfile(path,app/path.name)
         print("Capture detector", detector_hash)

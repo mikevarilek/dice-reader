@@ -14,6 +14,8 @@ namespace Dice {
         // Retain the original machine output separately from any corrections
         // when reopening the same held photograph.
         internal Roll Prediction;
+        internal ReaderLog Log;
+        internal void LogCancelled() => Log?.Event("unlabelled",rollId,new {frame_id=id});
         internal bool Confirmed;
         readonly string session,rollId,id;
         readonly bool synthetic;
@@ -228,6 +230,9 @@ namespace Dice {
                 File.WriteAllText(temp,json);
                 File.Move(temp,Path.Combine(Folder,"annotation.json"));
             } finally {if(File.Exists(temp))File.Delete(temp);}
+            Log?.Event("labels",rollId,new {frame_id=id,quick,complete=Complete,empty=Empty,
+                skipped=SkippedBoxes.Count(),no_die=NoDieBoxes.Count(),
+                dice=Items.Select(d=>new {sides=d.dice_type,d.value,d.readable,box=d.die_xywh}).ToArray()});
         }
     }
 }

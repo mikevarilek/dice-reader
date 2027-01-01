@@ -16,6 +16,7 @@ ASSETS=("DiceReader.exe","QUICKSTART.txt","marks.onnx","guard.onnx","shape.onnx"
         "sample/mixed.png","sample/mixed-empty.png","sample/review.png",
         "RollLab/rolllab.json","RollLab/tray.png","RollLab/set0.png","RollLab/set1.png",
         "RollLab/set2.png","RollLab/set3.png")
+CAPTURE_ASSETS=tuple(name for name in ASSETS if not name.startswith("RollLab/"))+("locator.onnx",)
 
 
 def require(ok,message):
@@ -57,7 +58,7 @@ def record(path,output):
 
 
 def pack(path,app=APP,*,capture=False):
-    assets=ASSETS+(("locator.onnx",) if capture else ())
+    assets=CAPTURE_ASSETS if capture else ASSETS
     missing=[name for name in assets if not (app/name).is_file()]
     if missing:
         raise ValueError(f"Build first. Missing {missing}")
@@ -70,7 +71,7 @@ def pack(path,app=APP,*,capture=False):
 
 
 def check(path,app=APP,*,capture=False):
-    assets=ASSETS+(("locator.onnx",) if capture else ())
+    assets=CAPTURE_ASSETS if capture else ASSETS
     with TemporaryDirectory(dir=OUT,prefix="verify with spaces ") as work:
         tmp=Path(work)
         with ZipFile(path) as z:

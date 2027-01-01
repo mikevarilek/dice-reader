@@ -149,7 +149,7 @@ namespace Dice {
             try {
                 data.Set=set.Text;data.Lighting=lighting.Text;
                 data.Save();
-            } catch(Exception ex) {message.Text=ex.Message;return;}
+            } catch(Exception ex) {data.Log?.Error("labels",ex);message.Text=ex.Message;return;}
             complete(true);
         }
         void RefreshLabels() {

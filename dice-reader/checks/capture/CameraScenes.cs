@@ -60,6 +60,9 @@ namespace Dice {
             Expect(modes.Take(3).SequenceEqual(new[]{preferred,recommended,minimum}),"supported modes first, 4K preferred");
             Expect(VideoMode.Order(modes,hd.Key)[0]==hd && VideoMode.Startup(modes).Contains(hd),
                    "saved 720p choice and low resolution fallback remain usable");
+            var slow=Mode(3840,2160,15);
+            Expect(VideoMode.Order(new[]{slow,recommended},null)[0]==recommended &&
+                   VideoMode.Order(new[]{slow,recommended},slow.Key)[0]==slow,"prefer 30 fps unless the saved camera mode overrides it");
             var full=new Size(1920,1080);
             Expect(CameraSupport.FormatNotice(full,15)=="" && CameraSupport.FormatNotice(new Size(1080,1920),29.97)=="",
                    "minimum rate and portrait orientation");

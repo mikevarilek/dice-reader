@@ -13,6 +13,10 @@ Keep all 13 models and the support folders beside [DiceReader.exe](dice-reader/o
 
 The reader supports numbered dice, including d4s read at the tip and d10s where 0 scores 10. Pips and percentile dice are outside the training set. [See the test results and limits](dice-reader/STATUS.md).
 
+Press **F9** in the live view to [record a silent video at up to 30 fps for replay](dice-reader/README.md#record-a-test-video). Press it again to stop. **Recordings** opens the local folder.
+
+If a result disappears, stalls or looks wrong, **press F8** to [mark the moment in the local log](dice-reader/README.md#investigate-a-bad-reading). Press **Space** as well if you want to save and correct the photo.
+
 ## Improve the reader with your rolls
 
 1. Check the dice on screen. **Shift+Space** saves the held photo and confirms the entire displayed roll. **Space** opens that photo for corrections. **Ctrl+Space** takes a fresh photo for editing.
@@ -50,7 +54,7 @@ Back up original photos, annotations, projects and releases separately. **Avoid 
 
 | Local files | How to get them |
 |---|---|
-| Windows ZIPs, executables, 13 Capture models, five samples and Roll Lab assets | Build Capture above or [restore Studio's 23 inputs](DEVELOPMENT.md#build-the-windows-app). Restore the original comparison ZIPs and Tabletop Trials from backup for exact replays. |
+| Windows ZIPs, executables, 13 Capture models, five samples and Studio-only Roll Lab assets | Build Capture above or [restore Studio's 23 inputs](DEVELOPMENT.md#build-the-windows-app). Restore the original comparison ZIPs and Tabletop Trials from backup for exact replays. |
 | `local-data/` | The checkout saves camera snapshots, review decisions and per-die references here. Git ignores the folder. Back up the entire folder. |
 | `%LOCALAPPDATA%\DiceReader\` | Camera settings, calibration and captures from Studio, earlier builds or portable copies. Use the [import command](docs/guides/review-loop.md) to copy captures into the checkout. |
 | `dice-image-set/real-images/` | Restore the original files with the names in [the inventory](dice-reader/checks/d6_boxes.csv). The CSV cannot recover pixels. Use [photo tools](dice-image-set/README.md) for a new study. |

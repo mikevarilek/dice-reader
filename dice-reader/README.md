@@ -23,6 +23,37 @@ Capture uses a local model to find numbered d4, d6, d8, d10, d12 and d20 dice. K
 
 Capture can also learn a background from a steady, clear tray. It checks for small objects and waits for movement before using that view as a reference.
 
+## Record a test video
+
+**Recording includes the entire camera frame, even outside a selected tray.** Check what is visible first. Recording is off until you start it.
+
+1. Wait for live video. Press **F9** or click **Record**. The red **Stop** button shows elapsed video time. Recording targets 30 fps at the delivered resolution. The title bar shows the measured rate and the number of frames skipped by the encoder. The reader still checks the latest image about ten times per second. It leaves out audio, controls, guides and boxes.
+2. Include a few seconds of an empty tray, then roll, let the dice settle and pick them up. Press **F8** to flag a problem. **Space** still saves the original photo for correction. Video pauses while you label.
+3. Press **F9** again. Wait for the save message, then click **Recordings**. Switching to More tools, opening camera settings, disconnecting or closing the app also ends the clip.
+
+Capture prefers a supported mode at 30 fps or higher, then favors higher resolution. A saved camera setting takes priority. If your camera delivers fewer than 30 frames per second, the clip keeps that slower timing. Faster cameras supply up to 30 distinct frames per second.
+
+Each run has its own folder under `local-data/recordings/` or `%LOCALAPPDATA%\DiceReader\recordings` for a portable copy. Keep `roll.mp4` and `events.jsonl` together. The timeline records the session, camera settings, tray, frame times, flags and reader predictions. Snapshot entries link to the original photo by frame ID. A missing `image_ms` means the selected exposure wasn't recorded.
+
+Clips stay on disk until you remove them. Recording uses Windows H.264 compression, so keep the original photos for training. A slow encoder can skip frames to keep live reading responsive. Check the dropped count before using the clip for timing. A file named `roll.partial.mp4` is unfinished. The reader does not add clips to training or use predictions as verified labels.
+
+## Investigate a bad reading
+
+**Press F8 in the live view when something goes wrong.** The reader marks that moment in the local log and keeps watching the roll. F8 saves no photo. If the boxes or values are wrong, also press **Space** and correct them while the roll is still visible. This gives us the original pixels to replay. For a long wait or a disappearing total, flag it even if you can't save a photo.
+
+The app automatically writes local diagnostics to `local-data/diagnostics/` in this checkout. A standalone copy uses `%LOCALAPPDATA%\DiceReader\diagnostics`. The log contains times, session and roll IDs, model and app hashes, camera format and available controls, detector proposals, per-die guesses, scores, votes, releases, save outcomes, corrections and errors. The app sends nothing out. Logs contain no images, video, audio or free-form notes. Video recording is a separate action.
+
+The reader keeps up to 32 recent log files, starting a new file at about 2 MiB or when you restart. Copy the logs elsewhere before a long investigation. The title bar warns if logging fails. To turn it off for a launch, set `$env:DICE_READER_DIAGNOSTICS = "0"` in PowerShell before starting the EXE from that shell.
+
+### Inspect the log
+
+From the repository root, run `python dice-reader/evaluation/reader_diagnostics.py` for the latest session. Use `--list` for older sessions, `--session ID` to select one and `--roll ID` for a timeline. Look in `flags` for F8 markers. Follow `frame_id` from a snapshot to the corresponding `prediction.json` and `annotation.json` even after review moves the folder.
+
+- Check for dropped events, missing parts, partial lines or a missing close event before drawing conclusions. The current session stays open until exit.
+- Camera polls count what the automatic reader sampled. A missing poll means no fresh frame was available. Gaps can include dialogs or UI delays. These counts do not measure the webcam's frame rate.
+- `decision.scene_ms` starts at the first frame after a reset. `decision.vote_ms` starts at the first queued attempt. Each attempt separates queue, detection and value reading time. Motion can trigger several resets during one throw. Use `held_releases` for decisions and corrections that were actually released.
+- Compare corrections with the prediction for the same saved frame. `pairs_changed` counts edited type and value combinations, including equal totals. Quick confirmations and incomplete edits are separate. These are selected examples, so the counts cannot establish model accuracy.
+
 ## Collect camera photos
 
 Check the count and all displayed values. **Shift+Space** saves the exact held camera frame and confirms the whole roll without opening the editor. Wait for “Saved as shown”. A repeated press on the same roll does nothing. Use **Space** if the app is unsure, the numbers are wrong or you need to fix a saved result.
@@ -76,7 +107,7 @@ Open **Capture plan** in the review page for missing faces and conditions. You c
 
 Aim straight down and focus on the print. Try to keep the shorter side of every detected die box at least **100 pixels**. A warning below that target leaves the reading intact. Move the camera closer or narrow its field of view. Selecting a tray area alone adds no detail. A missed die has no box to measure.
 
-Capture checks the full delivered image size and the frame rate reported by the selected mode. It flags unknown rates separately. The live preview can update more slowly. Capture respects your saved format, even when it falls below the minimum. Otherwise it prefers a qualifying 4K mode, then 1440p, then 1080p.
+Capture checks the full delivered image size and the frame rate reported by the selected mode. It flags unknown rates separately. The live preview can update more slowly. Capture respects your saved format, even when it falls below the minimum. Otherwise it looks for supported formats that can deliver about 30 fps first. Within that group it prefers 4K, then 1440p, then 1080p.
 
 Press **C** to stop the camera, choose another from the list and press **C** again to start it. Open **Camera settings** while the camera is running. Select a format and check **Receiving** for the actual resolution. Clear **Auto** next to **Exposure** if available. If the preview lags at 4K, try 1440p or 1080p. Check for blur after changing exposure.
 
@@ -106,11 +137,13 @@ For a saved image use **O**. **More tools** offers manual reference and count co
 
 ## Replay a camera recording
 
-After building Capture, run this from the repository root with a local progressive BT.709 recording. Choose a new output filename on each run.
+Pass a recording folder to replay every encoded frame with the original tray selection. Add `--reader-samples` to compare only the frames used by the live reader. This option requires the sample timeline and stops if a sampled exposure is missing. Replay checks the timestamps against the timeline and lists F8 flags. Confirm the expected dice and totals yourself before scoring a clip. The empty reference from a previous session is not embedded.
+
+Run this from the repository root. Choose a new output filename on each run.
 
 ```powershell
-$video = Read-Host "Path to a local camera video"
+$video = Read-Host "Path to a recording folder or a video file"
 python dice-reader/evaluation/replay_video.py $video dice-reader/out/evaluations/capture/replay.jsonl
 ```
 
-The [Windows replay tool](evaluation/replay_video.py) uses Media Foundation and the Capture checker. It samples about ten frames per second, temporarily using about 119 MiB per second of 4K footage. It removes the temporary frames after replay. The log records input and selected frame times, decisions, processing delays and completed predictions. Check peak lag before interpreting a timing result. Use `--offset-ms 50` for another sampling phase. Use `--reference` only if the first sampled frame is a clear tray. The video and logs stay local.
+The [Windows replay tool](evaluation/replay_video.py) uses Media Foundation and the Capture checker. For a standalone progressive BT.709 file, it samples the whole frame about ten times per second. Allow about 119 MiB of temporary space per second of 4K footage at ten frames per second or 356 MiB at 30 fps. It removes the temporary frames after replay. The log records input and selected frame times, decisions, processing delays and completed predictions. Check peak lag before interpreting a timing result. Use `--offset-ms 50` for another sampling phase. Use `--reference` only if the first sampled frame is a clear tray. The video and logs stay local. Add `--diagnostics` to record automatic reader events alongside the replay. For the example above, pass `--folder dice-reader/out/evaluations/capture/replay.jsonl.diagnostics` to the summary tool.

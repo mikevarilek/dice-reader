@@ -328,7 +328,7 @@ footer {border-top:1px solid var(--line); padding:21px 0 42px}
         <p>Compare candidate weights on the same development cases. Test selected versions on reserved rolls. Count wrong answers, withheld totals, missing dice and extra objects. Replay the actual package to catch differences from training.</p>
         <dl><dt>In</dt><dd>Windows source, Studio ZIP and the selected detector</dd><dt>Out</dt><dd><code>dice-reader/out/capture/DiceReader/</code></dd></dl>
         <p>The build verifies two inputs. Studio’s archive provides twelve reading models and examples. The detector comes from a separate <code>locator.onnx</code> file. Capture checks its hash at startup. Use the replay tools to try new weights without replacing the app.</p>
-        <p>Keep the executable, model files, samples, Roll Lab and quick start together. Private captures and personal profiles stay outside the package.</p>
+        <p>Keep the executable, model files, samples and quick start together. Private captures and personal profiles stay outside the package. Press <strong>F9</strong> to <a href="../../dice-reader/README.md#record-a-test-video">record full camera frames for replay</a> at up to 30 fps. The live reader still samples about ten frames per second. The separate timeline keeps flags and predictions out of the pixels.</p>
         <div class="links"><a href="../../dice-reader/release/build_capture.py">Build Capture</a><a href="../../dice-reader/release/verify_release.py">Verify a release</a><a href="../../dice-reader/evaluation/replay_releases.py">Replay packages</a><a href="../../DEVELOPMENT.md">Checkout guide</a></div>
       </article>
       <div class="controls" hidden><a href="#camera" id="previous">← Previous</a><a class="back" href="#map">Map</a><a href="#detect" id="next">Next →</a></div>
@@ -1070,8 +1070,8 @@ footer {border-top:1px solid var(--line); padding:21px 0 42px}
       <p>The <a href="../../dice-image-set/README.md">single-die tools</a> organize 240 physical d6 crops. The <a href="../../dice-reader/INVESTIGATION.md">original investigation</a> showed how easily a fixed center misses the print. The deployed readers saw those photos during development. To compare models, use the runs that excluded each tested appearance group from training.</p>
       <p><a href="../reports/reviewed-d6-boxes.md">Appearance groups</a> · <a href="../../dice-reader/evaluation/evaluate_d6_photos.py">Photo evaluation</a></p>
     </details>
-    <details><summary>When to use Roll Lab, Blender or a camera</summary>
-      <p><a href="../guides/roll-lab.md">Roll Lab</a> combines existing die images to exercise the interface and reader. Keep those images and their derivatives out of training and independent tests. <a href="../../blender-dice/CUSTOM_ROLLS.md">Custom Blender rolls</a> can reproduce a difficult layout under controlled conditions. For physical accuracy, reserve new dice sets and sessions before tuning the system.</p>
+    <details><summary>When to use Studio’s Roll Lab, Blender or a camera</summary>
+      <p>The frozen Studio build’s <a href="../guides/roll-lab.md">Roll Lab</a> combines existing die images to exercise the interface and reader. Keep those images and their derivatives out of training and independent tests. <a href="../../blender-dice/CUSTOM_ROLLS.md">Custom Blender rolls</a> can reproduce a difficult layout under controlled conditions. For physical accuracy, reserve new dice sets and sessions before tuning the system.</p>
       <p><a href="../guides/render-training-data.md">Generate new scenes</a> · <a href="../guides/physical-rolls.md">Collect physical trials</a></p>
     </details>
   </section>

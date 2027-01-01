@@ -54,14 +54,35 @@ namespace Dice {
         [STAThread]
         static int Main(string[] args) {
             if(args.Length>0 && args[0]=="--read")return Program.Main(args);
+            var startup=System.Diagnostics.Stopwatch.StartNew();
+            ReaderLog log=null;
+            bool preview=args.Length==2 && args[0]=="--preview";
+            bool interactive=!preview && !(args.Length>0 && args[0]=="--auto-read");
+            bool enabled=interactive && Environment.GetEnvironmentVariable("DICE_READER_DIAGNOSTICS")!="0";
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
             try {
                 if(args.Length>0 && args[0]=="--auto-read")return ReadAutomatic(args);
                 using(var form=new ReaderForm(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"marks.onnx"))) {
                     form.ConfigureStorage();
-                    bool preview=args.Length==2 && args[0]=="--preview";
+                    if(enabled) {
+                        log=form.StartDiagnostics(startup.ElapsedMilliseconds);
+                        AppDomain.CurrentDomain.UnhandledException+=(s,e)=>{
+                            if(e.ExceptionObject is Exception failure)log.Error("unhandled",failure);
+                            log.Dispose();
+                        };
+                    }
                     form.EnableCapture(preview);
+                    if(log!=null) {
+                        var health=new Timer {Interval=5000};
+                        health.Tick+=(s,e)=>{
+                            if(!log.Failed)return;
+                            form.Text="Dice Reader | Local diagnostics unavailable";
+                            health.Stop();
+                        };
+                        form.Disposed+=(s,e)=>health.Dispose();
+                        health.Start();
+                    }
                     if(preview) {
                         form.ShowInTaskbar=false;
                         form.StartPosition=FormStartPosition.Manual;
@@ -71,15 +92,28 @@ namespace Dice {
                             form.DrawToBitmap(bmp,new Rectangle(Point.Empty,bmp.Size));
                             bmp.Save(args[1],System.Drawing.Imaging.ImageFormat.Png);
                         }
-                    } else Application.Run(form);
+                    } else {
+                        log?.Event("ready",data:new {startup_ms=startup.ElapsedMilliseconds});
+                        Application.Run(form);
+                        log?.Event("closed");
+                    }
                 }
                 return 0;
             } catch(Exception ex) {
                 if(args.Length>0 && args[0]=="--auto-read")return 1;
                 if(args.Length==2 && args[0]=="--preview")File.WriteAllText(args[1]+".log",ex.ToString());
-                else MessageBox.Show(ex.Message,"Dice Reader");
+                else {
+                    if(enabled && log==null) {
+                        var incoming=ReaderForm.CheckoutCaptures(AppDomain.CurrentDomain.BaseDirectory);
+                        var root=incoming==null ? Path.Combine(Environment.GetFolderPath(
+                            Environment.SpecialFolder.LocalApplicationData),"DiceReader") : Path.GetDirectoryName(incoming);
+                        log=new ReaderLog(Path.Combine(root,"diagnostics"),Guid.NewGuid().ToString("N"),null);
+                    }
+                    log?.Error("application",ex);
+                    MessageBox.Show(ex.Message,"Dice Reader");
+                }
                 return 1;
-            }
+            } finally {log?.Dispose();}
         }
     }
 

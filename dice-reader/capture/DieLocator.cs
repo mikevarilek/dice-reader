@@ -250,7 +250,10 @@ namespace Dice {
             return found.ToArray();
         }
 
+        internal object LastScan {get;private set;}
+        internal bool Measure;
         internal Rectangle[] Locate(Frame image,Frame reference,out string issue) {
+            bool tiled=false;
             var views=Views(image);
             Last=Decode(image,views,Run(Pixels(image,views)));
             // The network proposes the dice. Where their boundaries also
@@ -261,6 +264,7 @@ namespace Dice {
             var edges=Contours(image,aligned?reference:null,out string warning);
             if(image.W>=1600 && edges.Any(b=>Math.Max(b.Width,b.Height)<image.W*.067 &&
                     !Last.Any(p=>p.Logit>=4 && Overlap(p.Box,b)>=.5))) {
+                tiled=true;
                 foreach(var p in Detail(image).OrderByDescending(p=>p.Logit))
                     if(edges.Any(b=>Overlap(b,p.Box)>=.5))Last.Insert(0,p);
             }
@@ -286,6 +290,7 @@ namespace Dice {
             // A matching empty exposure can recover camouflaged dice when
             // all learned proposals for a region were weak. Do not promote
             // an object the locator has positively rejected as a lookalike.
+            int beforeReference=boxes.Count;
             if(aligned) {
                 foreach(var edge in edges) {
                     if(boxes.Any(b=>Duplicate(b,edge)))continue;
@@ -303,6 +308,10 @@ namespace Dice {
                 b.Width<image.W*.45 && b.Height<image.H*.5 &&
                 (b.Left<3 || b.Top<3 || b.Right>image.W-3 || b.Bottom>image.H-3)))
                 issue=warning;
+            if(Measure)LastScan=new {reference=reference!=null,aligned,tiled,contours=edges.Length,
+                proposals=Last.Count,from_reference=boxes.Count-beforeReference,
+                candidates=Last.Take(16).Select(p=>new {box=ReaderLog.Box(p.Box),votes=p.Votes,
+                    logit=Math.Round(p.Logit,3),die=Math.Round(p.Die,3),obstruction=Math.Round(p.Obstruction,3)}).ToArray()};
             if(boxes.Count>12) {
                 issue="Check the tray area";
                 return Array.Empty<Rectangle>();

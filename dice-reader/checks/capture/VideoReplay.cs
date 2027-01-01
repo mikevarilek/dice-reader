@@ -32,6 +32,12 @@ namespace Dice {
         }
 
         internal static void Run(string[] args) {
+            var tray=Rectangle.Empty;
+            if(args.Length>=10 && args[args.Length-5]=="--tray") {
+                int[] rect=args.Skip(args.Length-4).Select(int.Parse).ToArray();
+                tray=new Rectangle(rect[0],rect[1],rect[2],rect[3]);
+                args=args.Take(args.Length-5).ToArray();
+            }
             if((args.Length!=5 && args.Length!=6) || (args[4]!="auto" && args[4]!="reference"))
                 throw new ArgumentException("--video-replay MODELS INPUT OUTPUT auto|reference [LOCATOR]");
             var codec=new JavaScriptSerializer();
@@ -39,10 +45,17 @@ namespace Dice {
             var timestamps=new System.Runtime.CompilerServices.ConditionalWeakTable<Frame,Stamp>();
             var clock=new Stopwatch();
             using(var detector=args.Length==6?new DieLocator(args[5]):DieLocator.Bundled(args[1]))
+            using(var log=args[0]=="--video-replay-log" ? new ReaderLog(args[3]+".diagnostics",
+                Guid.NewGuid().ToString("N"),new {replay=true,reader_sha256=ReaderForm.HashFile(
+                    Path.Combine(args[1],"DiceReader.exe")),model_sha256=Directory.GetFiles(args[1],"*.onnx")
+                    .ToDictionary(f=>Path.GetFileName(f),f=>ReaderForm.HashFile(
+                        args.Length==6 && Path.GetFileName(f)=="locator.onnx"?args[5]:f))}) : null)
             using(var model=new LazyModel(args[1]))
             using(var input=new BinaryReader(File.OpenRead(args[2])))
             using(var output=new StreamWriter(new FileStream(args[3],FileMode.CreateNew,FileAccess.Write))) {
-                var reader=new AutomaticReader(detector.Locate);
+                detector.Measure=log!=null;
+                var reader=new AutomaticReader(detector.Locate){Log=log};
+                log?.Event("start");
                 int first=-1,index=0;
                 string prior="";
                 try {
@@ -53,7 +66,7 @@ namespace Dice {
                         int length=checked(w*h*3/2);
                         var raw=input.ReadBytes(length);
                         if(raw.Length!=length)throw new EndOfStreamException();
-                        var image=Decode(w,h,raw);
+                        var image=TrayArea.Extract(Decode(w,h,raw),tray);
                         timestamps.Add(image,new Stamp{Time=ms});
                         if(first<0) {
                             first=ms;
@@ -89,6 +102,7 @@ namespace Dice {
                     if(first<0)throw new InvalidDataException("No frames.");
                 } finally {
                     reader.Stop();
+                    log?.Event("closed");
                 }
             }
         }

@@ -10,6 +10,12 @@ namespace Dice {
     }
 
     sealed partial class ReaderForm {
+        internal VideoRecording ActiveRecording => recording;
+        internal void DeliverVideo(Frame frame,double ms) => feed.Push(ms,frame.W,frame.H,
+            target=>Buffer.BlockCopy(frame.Data,0,target.Data,0,frame.Data.Length));
+        internal Frame TakeVideo() => feed.Take();
+        internal void CheckRecordingFinished() => UpdateRecording();
+
         // Route Space through the live camera branch without opening a real webcam.
         internal void PressWithCamera(VideoMode mode,long now,Action press) {
             var previousPause=pausedDuration;
@@ -26,6 +32,23 @@ namespace Dice {
     }
 
     static partial class Check {
+        static void RecordingRateChecks(string folder) {
+            foreach(int cameraRate in new[]{15,60}) {
+                var clip=new VideoRecording(folder,320,240,cameraRate,null);
+                using(var source=new RecordingFeed(clip)) {
+                    for(int i=0;i<cameraRate/2;i++) {
+                        source.Push(i*1000.0/cameraRate,320,240,f=>f.Data[0]=(byte)i);
+                        System.Threading.Thread.Sleep(1000/cameraRate);
+                    }
+                }
+                clip.Stop();
+                clip.Completion.GetAwaiter().GetResult();
+                int expected=Math.Min(cameraRate,30);
+                Expect(clip.Fps==expected && clip.Written==expected/2 && clip.Dropped==0 &&
+                       Math.Abs(clip.Rate-expected)<.1,"camera cadence "+cameraRate+" fps without duplicated frames");
+            }
+        }
+
         sealed class MetadataCamera : ICameraSettings {
             public VideoMode[] Modes=>Array.Empty<VideoMode>();
             public VideoMode Active=>null;

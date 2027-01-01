@@ -26,6 +26,7 @@ TESTS = (
     "dice-reader/learning/test_die_identity.py",
     "dice-reader/learning/test_capture_plan.py",
     "dice-reader/evaluation/test_compare_capture.py",
+    "dice-reader/evaluation/test_reader_diagnostics.py",
     "dice-reader/evaluation/test_trial_changes.py",
     "dice-reader/learning/test_trial_inputs.py",
     "dice-reader/learning/test_epoch_loop.py",
@@ -43,7 +44,8 @@ def check_git():
     # Include untracked files so a dry run is useful before the first git add.
     files = set(git("ls-files", "--cached", "--others", "--exclude-standard", "-z").split("\0")) - {""}
     existing = {name for name in files if (ROOT / name).is_file()}
-    samples = {"local-data/index.html", "local-data/review/job/draft.json", ".env", ".local/backup.txt", "dice-reader/out/DiceReader/DiceReader.exe",
+    samples = {"local-data/recordings/clip/roll.mp4", "local-data/recordings/clip/events.jsonl",
+               "local-data/diagnostics/reader-abc-000000.jsonl", "local-data/index.html", "local-data/review/job/draft.json", ".env", ".local/backup.txt", "dice-reader/out/DiceReader/DiceReader.exe",
                "dice-reader/out/cache/studio/a/index.json", "dice-reader/captures/roll/prediction.json",
                "dice-image-set/real-images/d6/photo.png", "render-review/run/settings.json",
                "render-review/studio-results.html", "blender-dice/dice-creator.blend1",
