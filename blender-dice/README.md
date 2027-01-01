@@ -11,7 +11,7 @@ Choose the output you need. Run the commands from the repository root. Use Blend
 | Inspect geometry or edit a die by hand | [Face numbering, axes and Blender panel](GEOMETRY.md) |
 | Train or test the ML detector | [Render six patterned backgrounds](#detector-scenes) |
 | Generate labeled training images | [Render and split batches](../docs/guides/render-training-data.md) |
-| Check a batch | [Compare Blender meshes, visible paint and image labels](../docs/guides/mesh-audit.md) |
+| Check a batch | [Compare Blender meshes, visible paint and image labels](../docs/guides/mesh-audit.md) · [When to repeat a check](../docs/guides/mesh-audit.md#when-to-repeat-a-check) |
 
 ## Match a decorated cube
 

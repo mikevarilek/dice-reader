@@ -32,7 +32,7 @@ def score(counts):
     return (counts["exact"]-2*unsafe,-unsafe,-counts["missed"]-counts["extra"],counts["right"])
 
 
-def starting_points(root,records):
+def starting_points(root, records, revisions):
     catalog=read_json(PROJECT/"learning/studio_weights.json")
     starts={k:(OUT/"checkpoints/studio"/v).with_suffix(".npz") for k,v in catalog.items()}
     starts["locator"]=OUT/"checkpoints/locator/prints/step-4800.npz"
@@ -43,7 +43,7 @@ def starting_points(root,records):
         require(prior["candidate"]==model_hashes(INSTALLED),"Installed models differ from receipt")
         ancestors=prior["ancestors"]+[{k:prior[k] for k in ("approvals","matched","backgrounds","candidate")}]
         for record in ancestors:
-            check_sources(root,record,records)
+            check_sources(root, record, records, revisions)
         for name,stamp in prior["checkpoints"].items():
             path=INSTALLED/"checkpoints"/name
             require(digest(path)==stamp,"Damaged installed checkpoint")
@@ -73,14 +73,15 @@ def run_epochs(root,destination,name,epochs=5,patience=2,focus=True,seed_offset=
     records=current_training(root,skip_corrupt)
     frames=approved_frames(records)
     require(frames,"No approved training rolls")
-    starts,ancestors=starting_points(root,records)
+    revisions = approval_revisions(frames)
+    starts,ancestors=starting_points(root, records, revisions)
     installed=model_hashes(INSTALLED)
     benchmark=benchmarks.seal(root,"comparison",RUNNER,skip_corrupt=skip_corrupt)
-    batches=matched_batches(root,records,matched)
+    batches=matched_batches(root, records, matched, revisions=revisions)
     scenes=[]
     if backgrounds:
         from trial_inputs import background_batches
-        scenes=background_batches(root,records,backgrounds)
+        scenes=background_batches(root, records, backgrounds, revisions)
     export_training_examples(root,cache,records=records,allow_trays=True)
     manifest=cache/"assisted.json"
     benchmarks.load(root,benchmark,"comparison",RUNNER,manifest)
@@ -89,7 +90,7 @@ def run_epochs(root,destination,name,epochs=5,patience=2,focus=True,seed_offset=
         old,prior_manifest=prior_inputs(root,models,manifest,previous)
         benchmarks.load(root,benchmark,"comparison",RUNNER,prior_manifest)
     save_json(cache/"validation.json",dict(path=str(benchmark)))
-    rec=dict(name=name,installed=installed,ancestors=ancestors,approvals=approval_revisions(records),skip_corrupt=skip_corrupt,
+    rec=dict(name=name,installed=installed,ancestors=ancestors,approvals=revisions,skip_corrupt=skip_corrupt,
              epochs=epochs,patience=patience,focus_errors=focus,detail=detail,webcam=dict(mix=MIX,seed=SEED),
              training_manifest_sha256=digest(manifest),splits_sha256=replay.split_digest(root,manifest),
              benchmark=benchmark.stem,matched=batches,backgrounds=scenes,history=[])

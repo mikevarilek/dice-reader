@@ -26,6 +26,13 @@ def move(folder, root, stage):
     return target
 
 
+def group_views(links):
+    groups = defaultdict(list)
+    for folder, (prediction, _, _, digest) in links.items():
+        groups[roll_key(prediction)].append((folder, digest.hex()))
+    return groups
+
+
 def claim_images(groups, roles, owners):
     """Give previously assigned rolls first claim on identical pixels."""
     duplicates = set()
@@ -86,9 +93,7 @@ def organize(root, records, links, skip_corrupt=False):
     prepare(root)
     state = registry(root)
     roles = state.setdefault("rolls", {})
-    groups = defaultdict(list)
-    for folder, (prediction, _, _, digest) in links.items():
-        groups[roll_key(prediction)].append((folder, digest.hex()))
+    groups = group_views(links)
     duplicates = claim_images(groups, roles, state.setdefault("owners", {}))
 
     pending = []
@@ -133,5 +138,5 @@ def selected(root, records, role):
 def process(root, skip_corrupt=False):
     prepare(root)
     links = {}
-    records, _ = load_reviews(root, skip_corrupt, links=links)
+    records, _ = load_reviews(root, skip_corrupt, links=links, prepare_jobs=True)
     return organize(root, records, links, skip_corrupt)

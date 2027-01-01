@@ -1,5 +1,7 @@
 """Exercise one-session review, role persistence and validation on disposable captures."""
 import unittest
+from unittest.mock import patch
+import trial_lineage
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from PIL import Image
@@ -45,6 +47,56 @@ class Pool(unittest.TestCase):
             for stage in ["draft","check"]:
                 self.answer(c,"3" if c["labels"]["dice"] else None,stage)
         return process(self.root)
+
+    def test_verification_reads_one_inventory_and_leaves_pending_photos_alone(self):
+        self.take(1)
+        self.take(2)
+        records = selected(self.root, self.accept(), "training")
+        frames = trial_lineage.approved_frames(records)
+        self.assertEqual(len(frames), 1)
+        approvals = trial_lineage.approval_revisions(frames)
+        source = dict(approvals=approvals, matched=[], backgrounds=[])
+        trial = dict(source, ancestors=[source] * 4, candidate={}, checkpoints={},
+                     training_manifest_sha256=trial_lineage.digest(self.runner), skip_corrupt=False)
+        models = self.root.parent / "models"
+        models.mkdir()
+        save_json(models / "trial.json", trial)
+
+        self.take(3)
+        pending = next(card for card in refresh(self.root) if card["frame"] == "3")
+        for stage in ("draft", "check"):
+            self.answer(pending, stage=stage)
+        self.take(4)  # Has no review task yet.
+
+        def inventory():
+            return {p.relative_to(self.root): (p.stat().st_mtime_ns, p.read_bytes() if p.is_file() else None)
+                    for p in self.root.rglob("*")}
+
+        before = inventory()
+        with patch.object(trial_lineage, "model_hashes", return_value={}), \
+                patch.object(trial_lineage, "approved_frames", wraps=trial_lineage.approved_frames) as scan:
+            self.assertEqual(trial_lineage.verify_trial(self.root, models, self.runner), trial)
+            self.assertEqual(scan.call_count, 1)
+            from capture_loop import main
+            with patch("capture_loop.DATA", self.root), patch("sys.argv", ["capture_loop.py", "verify"]):
+                main()
+            self.assertEqual(inventory(), before)
+            trial["ancestors"][-1] = dict(source, approvals={frames[0]["job"]: "withdrawn"})
+            save_json(models / "trial.json", trial)
+            with self.assertRaisesRegex(ValueError, "changed or been withdrawn"):
+                trial_lineage.verify_trial(self.root, models, self.runner)
+            self.assertEqual(scan.call_count, 2)
+            self.assertEqual(inventory(), before)
+
+        self.assertTrue(process(self.root)[pending["id"]].decision["automatic"])
+
+    def test_snapshot_never_initializes_missing_policy(self):
+        from cohorts import training_snapshot
+        self.take(1)
+        with self.assertRaisesRegex(ValueError, "splits.json"):
+            training_snapshot(self.root)
+        self.assertFalse((self.root / "splits.json").exists())
+        self.assertFalse((self.root / "review").exists())
 
     def test_sharing_session_set_and_artwork(self):
         for i in range(20):

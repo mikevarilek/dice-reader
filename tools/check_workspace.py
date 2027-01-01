@@ -16,6 +16,7 @@ TESTS = (
     "blender-dice/validation/audit_geometry.py",
     "blender-dice/validation/test_polyhedra.py",
     "blender-dice/validation/test_mark_masks.py",
+    "blender-dice/validation/test_batch_receipt.py",
     "blender-dice/validation/test_custom_rolls.py",
     "blender-dice/validation/test_photo_style.py",
     "dice-reader/evaluation/test_roll_gallery.py",
@@ -147,7 +148,8 @@ def check_imports():
     """Include imports inside functions so delaying an import cannot hide a cycle."""
     blender = ROOT / "blender-dice"
     folders = (READER / "learning", READER / "evaluation", READER / "release",
-               blender / "renderer", blender / "galleries")
+               blender / "renderer", blender / "galleries", blender / "validation",
+               ROOT / "dice-image-set", ROOT / "tools")
     modules = {}
     for folder in folders:
         for path in folder.glob("*.py"):

@@ -1,7 +1,8 @@
 """Persistent roles for complete sessions, known physical sets and identical frames."""
 from hashlib import sha256
 
-from capture_policy import BAD_DATA, damaged, fingerprint, read, registry, identifiers, SAFE
+from capture_policy import BAD_DATA, damaged, fingerprint, read, registry, identifiers, pool_mode, SAFE
+from roll_pool import claim_images, group_views, selected
 from review_jobs import save_json
 from review_decisions import load_reviews
 from review_captures import require
@@ -28,7 +29,7 @@ def assignments(root):
     return rules
 
 
-def commit(root, records, links, *, export_only=False,skip_corrupt=False):
+def planned_roles(root, records, links, *, export_only=False, skip_corrupt=False):
     """Assign groups once. Never release prior reservations when more photos arrive."""
     rules=assignments(root)
     state=registry(root)
@@ -114,25 +115,42 @@ def commit(root, records, links, *, export_only=False,skip_corrupt=False):
                 claim("artwork",a["artwork"],role)
     require(not any(state["sessions"].get(s) in ("comparison","reserved") for s in holds),
             "Resolve holds before assigning these sessions to evaluation")
-    save_json(root/"roles.json",state)
-    (root/"review").mkdir(exist_ok=True)
-    (root/"review"/"roles-required").touch()
-    return {k:v for k,v in records.items() if state["sessions"].get(v[1]["session"].casefold())=="training"}
+    return state
+
+
+def training_sessions(records, state):
+    return {key: record for key, record in records.items()
+            if state["sessions"].get(record.prediction["session"].casefold()) == "training"}
+
+
+def training_snapshot(root, skip_corrupt=False):
+    """Check existing assignments without creating tasks, assigning rolls or moving photos."""
+    links = {}
+    records, _ = load_reviews(root, skip_corrupt, links=links)
+    state = registry(root)
+    if pool_mode(root):
+        require("rolls" in state, "Process captures before using the training set.")
+        claim_images(group_views(links), state["rolls"], state["owners"].copy())
+        return selected(root, records, "training")
+    # Check legacy session conflicts in memory. Only persisted assignments count.
+    planned_roles(root, records, links, skip_corrupt=skip_corrupt)
+    return training_sessions(records, state)
 
 
 def current_training(root, skip_corrupt=False, *, export_only=False):
-    links={}
-    records,_=load_reviews(root,skip_corrupt,links=links)
-    from capture_policy import pool_mode
     if pool_mode(root):
-        from roll_pool import organize,selected
-        records=organize(root,records,links,skip_corrupt)
-        return selected(root,records,"training")
-    return commit(root,records,links,export_only=export_only,skip_corrupt=skip_corrupt)
+        return training_snapshot(root, skip_corrupt)
+    links = {}
+    records, _ = load_reviews(root, skip_corrupt, links=links, prepare_jobs=True)
+    state = planned_roles(root, records, links, export_only=export_only, skip_corrupt=skip_corrupt)
+    save_json(root / "roles.json", state)
+    (root / "review").mkdir(exist_ok=True)
+    (root / "review/roles-required").touch()
+    return training_sessions(records, state)
 
 
 if __name__=="__main__":
     from capture_policy import DATA
-    selected=current_training(DATA)
-    print(sum(bool(v[4]) for v in selected.values()),"training approvals")
+    training=current_training(DATA)
+    print(sum(bool(v.decision) for v in training.values()),"training approvals")
     print(DATA/"roles.json")

@@ -243,21 +243,26 @@ def validate_sources(style,root=DATA,skip_corrupt=False):
         raise ValueError("Photo style uses a reserved, superseded or missing camera approval. Refit the style.")
 
 
-def validate_surface(profile,root=DATA):
-    """Check the exact observation before rendering and again before training."""
-    key=profile["job"]
-    revision=profile["revision"]
-    state=registry(root)
-    for _,job,decision,stamp in active_references(root):
-        if key!=job or revision!=stamp:
-            continue
-        a=decision["annotation"]
-        note=root/"review"/key/("background-"+stamp+".json")
-        item=read(note)
-        if ((state.get("rolls",{}).get(roll_key(a))=="training" if pool_mode(root) else state["sessions"].get(a["session"].casefold())=="training") and
-                item["status"] in ("new","covered") and item["job"]==job and item["revision"]==stamp and
-                profile["surface"]==a.get("surface")==item["surface"] and
-                profile.get("artwork","")==a.get("artwork","") and
-                profile["note_sha256"]==sha256(note.read_bytes()).hexdigest()):
-            return
+def validate_surface(profile, root=DATA):
+    """Check the camera source before rendering a new surface."""
+    for _, job, decision, stamp in active_references(root):
+        if profile["job"] == job and profile["revision"] == stamp:
+            return validate_surface_note(profile, root, decision["annotation"])
+    raise ValueError("Surface recipe needs a current training approval and matching background note")
+
+
+def validate_surface_note(profile, root, annotation):
+    """Check a background note against an already verified approval."""
+    job, stamp = profile["job"], profile["revision"]
+    state = registry(root)
+    role = (state.get("rolls", {}).get(roll_key(annotation)) if pool_mode(root)
+            else state["sessions"].get(annotation["session"].casefold()))
+    note = root / "review" / job / ("background-" + stamp + ".json")
+    item = read(note)
+    if (role == "training" and item["status"] in ("new", "covered") and
+            item["job"] == job and item["revision"] == stamp and
+            profile["surface"] == annotation.get("surface") == item["surface"] and
+            profile.get("artwork", "") == annotation.get("artwork", "") and
+            profile["note_sha256"] == sha256(note.read_bytes()).hexdigest()):
+        return
     raise ValueError("Surface recipe needs a current training approval and matching background note")

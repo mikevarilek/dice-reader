@@ -113,6 +113,17 @@ class Loop(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,"changed"):
             benchmarks.load(self.root,target,"reserved",self.runner,self.cache)
 
+    def test_legacy_snapshot_checks_assignments_without_committing_changes(self):
+        self.capture()
+        benchmarks.prepare(self.root, "comparison")
+        self.capture("south", "other", "yellow")
+        before = {p: p.stat().st_mtime_ns for p in self.root.rglob("*")}
+        self.assertIn(self.card["id"], cohorts.training_snapshot(self.root))
+        self.assertEqual({p: p.stat().st_mtime_ns for p in self.root.rglob("*")}, before)
+        self.capture("bridge", "jade", "orange")
+        with self.assertRaisesRegex(ValueError, "Mixed roles"):
+            cohorts.training_snapshot(self.root)
+
     def test_surface_note_and_withdrawal(self):
         from capture_policy import validate_surface
         card,=refresh(self.root)

@@ -1,5 +1,9 @@
 # Renderer checks and photo matching
 
+## Training batch checks
+
+The [receipt tests](validation/test_batch_receipt.py) cover imported helpers, line endings, unrelated scripts and modified images. A fresh mesh and pixel audit of a [copy of the d6 fixture](../dice-reader/out/evaluations/audit-fixes-5511c4a/batch/validated.json) passed on six crops and two tray views. This checks the existing labels on one design. See [when to repeat a check](../docs/guides/mesh-audit.md#when-to-repeat-a-check).
+
 ## Synthetic library
 
 On this checkout, `python -B blender-dice/galleries/build_library.py` indexed 107 finish entries with 530 die previews and 51 background entries from completed local batches. All 581 embedded previews decoded in Edge. The [library](../render-review/library.html) includes development and test renders alongside training examples. It provides visual references only.

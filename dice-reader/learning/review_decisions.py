@@ -34,13 +34,14 @@ def approved_annotation(prediction, original, labels):
     return result
 
 
-def load_reviews(root, skip_corrupt=False, *, links=None):
+def load_reviews(root, skip_corrupt=False, *, links=None, prepare_jobs=False):
     """Only active, non-reserved snapshots may receive a decision or be exported."""
-    inputs, counts = inventory(root,skip_corrupt,links=links if links is not None else {})
+    inputs, counts = inventory(root, skip_corrupt, links=links if links is not None else {},
+                               prepare_jobs=prepare_jobs)
     records = {}
     for _, folder, prediction, original in inputs:
         try:
-            job = packet(root, folder, prediction, original)
+            job = packet(root, folder, prediction, original, create=prepare_jobs)
             approved = job/"approved.json"
             decision = read_json(approved) if approved.exists() else None
             if decision is not None:
@@ -117,7 +118,7 @@ def automatic_labels(record):
 def approve(root, decisions, skip_corrupt=False, *, automatic=False):
     """Validate every decision against current pixels and split before writing any of them."""
     require(isinstance(decisions, list) and decisions, "Select at least one roll")
-    records, _ = load_reviews(root,skip_corrupt)
+    records, _ = load_reviews(root, skip_corrupt, prepare_jobs=True)
     _, held = policy(root)
     pending = {}
     revisions = {}

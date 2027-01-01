@@ -82,10 +82,13 @@ def import_legacy(root, source,skip_corrupt=False):
     return counts
 
 
-def inventory(root,skip_corrupt=False, *, links=None):
+def inventory(root, skip_corrupt=False, *, links=None, prepare_jobs=False):
     """Prefer the latest labeled view after excluding every protected roll."""
     selected = {}
-    rows,counts = eligible(root,*policy(root),skip_corrupt=skip_corrupt,validate=validate_input,links=links)
+    if not prepare_jobs:
+        require((root / "splits.json").is_file(), "Missing splits.json. Process captures or restore the saved policy.")
+    excluded = policy(root) if prepare_jobs else rules(root)
+    rows, counts = eligible(root, *excluded, skip_corrupt=skip_corrupt, validate=validate_input, links=links)
     for folder,p,a in rows:
         stamp = (a is not None,int(p["time"][6:-2]),p["frame_id"])
         key = (p["session"],p["roll_id"])
@@ -97,11 +100,10 @@ def inventory(root,skip_corrupt=False, *, links=None):
     return list(selected.values()), counts
 
 
-def packet(root, folder, p, a):
+def packet(root, folder, p, a, *, create=False):
     """Show pixels and candidate locations. Hide the model and user's readings."""
     digest = fingerprint(folder)
     job = root/"review"/digest[:20]
-    job.mkdir(parents=True, exist_ok=True)
     task = job/"task.json"
     if task.is_file():
         require(read_json(task)["digest"] == digest, "Task fingerprint collision")
@@ -110,6 +112,10 @@ def packet(root, folder, p, a):
             if response.is_file():
                 read_json(response)
         return job
+    if not create:
+        require(not (job / "approved.json").exists(), f"Missing review task for {job.name}. Restore task.json.")
+        return job
+    job.mkdir(parents=True, exist_ok=True)
     from capture_policy import pool_mode
     source=folder/"frame.png"
     if pool_mode(root):

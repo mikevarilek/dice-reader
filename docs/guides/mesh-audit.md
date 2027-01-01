@@ -4,6 +4,12 @@ Run [the geometry and mesh commands](#reproduce-the-generator-audit) to check al
 
 A correct face normal can still leave an unreadable mark. Inspect the RGB image and overlay after the mesh test. Check the d4 apex from oblique angles and look for glare on the print.
 
+## When to repeat a check
+
+The [batch checks](../../blender-dice/validation/batch_receipt.py) track the renderer and the local Python files it imports. Changing line endings or editing an unrelated viewer leaves a check valid. Images, masks, settings and labels must match byte for byte.
+
+Older checks covered the entire renderer folder. Before reusing one of those batches, repeat the mesh and pixel audits on a fresh copy of the batch. For a matched background, regenerate the preview and review it again. Keep the original evidence with the old batch.
+
 ## Reading conventions
 
 A d4 result is the number repeated around the upward vertex. Edge-reading tetrahedra need a different parser. The numbered d6 uses the 1/2/3 corner at +Z, −Y, +X. The d10 prints 0 for a result of 10, with opposing printed digits summing to 9. Percentile d10s and pip dice are outside this check. Opposite values on d6, d8, d12 and d20 sum to the side count plus one. Standalone 6 and 9 on d10, d12 and d20 use an underline or dot.

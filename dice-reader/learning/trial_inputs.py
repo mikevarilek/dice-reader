@@ -36,13 +36,15 @@ def approved_frames(records):
     return rows
 
 
-def matched_batches(root, records, pairs):
+def matched_batches(root, records, pairs, *, revisions=None):
     """Check actual approvals, independent proof, profile and rendered inventory before packing."""
     if not pairs:
         return []
     groups = read_json(root/"dice/index.json")
     history = proof_history(root,groups,False)
-    revisions = {key:digest(job/"approved.json") for key,(_,_,_,job,a) in records.items() if a}
+    if revisions is None:
+        revisions = {key: digest(job / "approved.json")
+                     for key, (_, _, _, job, decision) in records.items() if decision}
     result, seeds = [], set()
     for profile,folder in pairs:
         profile,folder = profile.resolve(),folder.resolve()
@@ -102,8 +104,8 @@ def matched_batches(root, records, pairs):
     return result
 
 
-def background_batches(root,records,folders):
-    from capture_policy import validate_surface
+def background_batches(root, records, folders, revisions):
+    from capture_policy import validate_surface_note
     output=[]
     for path in folders:
         folder=path.resolve()
@@ -112,7 +114,9 @@ def background_batches(root,records,folders):
         profile=info["surface_profile"]
         require(info["split"]=="train" and info["group"]=="locator" and profile["job"] in records and
                 records[profile["job"]][4],"Unapproved or held-out surface")
-        validate_surface(profile,root)
+        job = profile["job"]
+        require(job in revisions and revisions[job] == profile["revision"], "Changed surface approval")
+        validate_surface_note(profile, root, records[job].decision["annotation"])
         stamp=read_json(folder/"surface-review.json")
         require(stamp["inputs"]==batch_receipt.inputs(folder,True) and stamp["sheet"]==digest(folder/"surface.jpg")
                 and stamp["reviewer"] and stamp["notes"],

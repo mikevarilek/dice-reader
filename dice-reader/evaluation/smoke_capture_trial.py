@@ -112,7 +112,9 @@ def exercise(t, output=None, pairs=False, webcam_profiles=False,video=None,event
         import epoch_training
         from cohorts import current_training
         with patch.object(epoch_training,"INSTALLED",dest/"DiceReader"):
-            starts,ancestors=epoch_training.starting_points(t.data,current_training(t.data))
+            records = current_training(t.data)
+            revisions = epoch_training.approval_revisions(epoch_training.approved_frames(records))
+            starts,ancestors=epoch_training.starting_points(t.data, records, revisions)
             assert ancestors and all(starts[k].read_bytes()==(models/(k+".npz")).read_bytes()
                                      for k in ("locator","shape","token","guard"))
         print("Packaged candidate and next training start verified")

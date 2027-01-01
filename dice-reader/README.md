@@ -58,7 +58,7 @@ From the repository root, run `python dice-reader/evaluation/reader_diagnostics.
 
 Check the count and all displayed values. **Shift+Space** saves the exact held camera frame and confirms the whole roll without opening the editor. Wait for “Saved as shown”. A repeated press on the same roll does nothing. Use **Space** if the app is unsure, the numbers are wrong or you need to fix a saved result.
 
-Ask Codex to [process the captures](../skills/process-captures/SKILL.md). Independent visual review fills in scoring boxes. Rolls with matching readings pass automatically. Resolve exceptions in [Review Dice.cmd](../Review%20Dice.cmd). The [trial tools](../docs/guides/capture-trials.md) assign about 15% of accepted rolls to validation. You never need to choose a session or a split.
+Ask Codex to [process the captures](../skills/process-captures/SKILL.md). Independent visual review fills in scoring boxes. Rolls with matching readings pass automatically. Resolve exceptions in [Review Dice.cmd](../Review%20Dice.cmd). Processing assigns about 15% of accepted rolls to validation. [Check the training count](../docs/guides/review-loop.md#process-new-captures) without moving photos, or [start a trial](../docs/guides/capture-trials.md).
 
 **Ctrl+D** adds optional IDs for matching Blender dice. Record surfaces separately during review. See the [synthetic library](../render-review/library.html) to inspect the results.
 

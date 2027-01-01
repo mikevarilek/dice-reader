@@ -39,7 +39,7 @@ The views share one label, roll ID, split and sampling weight. Each export store
 
 Use the [developer setup](../../DEVELOPMENT.md), installed Capture checker, matching Studio checkpoints, packed `out/cache/poly/train` and full detector scenes, including the four locator training batches. Run from the repository root.
 
-Ask Codex to process the captures first. The intake report shows which rolls are ready. Resolve any decisions you want included, then start a trial. The tool seals the validation labels automatically. There is no separate drawing pass for accepted development photos.
+Ask Codex to process your captures first. Check the intake report and resolve any decisions you want included. Training uses rolls already assigned to the dataset. It seals the validation labels automatically. Checking a candidate reads existing decisions and assignments without creating review tasks, approving rolls or moving photos.
 
 ~~~powershell
 & ".\Review Dice.cmd" --trial first-pass

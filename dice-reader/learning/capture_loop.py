@@ -149,7 +149,7 @@ def review_stats(records):
 def refresh(root,skip_corrupt=False):
     root.mkdir(exist_ok=True, parents=True)
     links = {}
-    records, counts = load_reviews(root,skip_corrupt,links=links)
+    records, counts = load_reviews(root, skip_corrupt, links=links, prepare_jobs=True)
     cards = [review_card(root, r) for r in records.values()]
     prior=defaultdict(list)
     for folder,(p,_,_,_) in links.items():
@@ -189,12 +189,19 @@ def refresh(root,skip_corrupt=False):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=["refresh", "import", "approve", "export","process"], nargs="?", default="refresh")
+    parser.add_argument("action", choices=["refresh", "import", "approve", "export", "process", "verify"], nargs="?", default="refresh")
     parser.add_argument("input", nargs="?", type=Path, help="Decision JSON, legacy capture folder or fresh export name")
     parser.add_argument("--open", action="store_true", help="Open the offline review page")
     parser.add_argument("--skip-corrupt",action="store_true",help="Warn and omit damaged records without changing originals")
     args = parser.parse_args()
-    from roll_pool import prepare,process
+    if args.action == "verify":
+        from cohorts import training_snapshot
+        require(args.input is None and not args.open, "Use verify without an input or --open.")
+        records = training_snapshot(DATA, args.skip_corrupt)
+        print("Approved training rolls", sum(bool(record.decision) for record in records.values()))
+        return
+
+    from roll_pool import prepare, process
     prepare(DATA)
     if args.action == "import":
         source = args.input or Path(os.environ["LOCALAPPDATA"])/"DiceReader/captures"

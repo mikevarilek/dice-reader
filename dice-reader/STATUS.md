@@ -1,4 +1,4 @@
-# Reader status · 2026-12-31
+# Reader status · 2027-01-01
 
 ## Recording and replay
 
@@ -34,6 +34,8 @@ python -B dice-reader/evaluation/reader_diagnostics.py --folder "$out.diagnostic
 ~~~
 
 ## Capture training loop
+
+[Verification](learning/trial_lineage.py) reads the saved assignments. The [roll tests](learning/test_roll_pool.py) check that a trial with four ancestors reads one approval inventory, leaves pending reviews and files untouched, and rejects a stale ancestor. The [session tests](learning/test_epoch_loop.py) also check older collections for conflicting assignments without saving changes.
 
 The [epoch trial](../docs/guides/capture-trials.md) assigns groups persistently and requires blind verification of first photos. It adapts the detector, shape, guard and token models when their inputs qualify. With Windows 11 x64, Ryzen 7 5800, NumPy and Windows ML, `python -B dice-reader/evaluation/smoke_capture_trial.py --epochs` exercised 4,173 detector targets, 5,402 shape and guard examples each and 5,401 token examples in one epoch. Camera records were temporary fixtures. The installed and candidate readers each got the bundled mixed roll right (1/1) and displayed no total on the empty control (0/1 false totals). The preview passed 266 Capture checks and extraction checks. Its four checkpoints loaded as the next trial's starting point. The same test also exercised restoring the previous build in isolation.
 

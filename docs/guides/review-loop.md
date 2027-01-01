@@ -6,6 +6,8 @@ Choose **Capture plan** to see missing faces and errors. The [trial guide](captu
 
 ## Process new captures
 
+To check the saved assignments and count approved training rolls without processing new photos, run `& ".\Review Dice.cmd" --verify` in PowerShell. Use `--process` to apply completed reviews and move rolls into their assigned folders.
+
 Ask Codex to **process my new dice captures**. The [process-captures skill](../../skills/process-captures/SKILL.md) coordinates independent readings and looks for useful Blender references. A complete reading that agrees with the confirmed photo can pass automatically. Difficult cases and a sample of routine rolls need a second independent reading. Two complete independent readings can add a separate missed die when they agree on all boxes and values and preserve your labels. An explicit empty tray or rejected box takes priority. Other disagreements and missing evidence go to review. Open [Review Dice.cmd](../../Review%20Dice.cmd) to resolve exceptions or inspect a sample. Opening the page never starts an agent.
 
 | Tab | What to check |
