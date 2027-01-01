@@ -111,13 +111,14 @@ details p{margin-top:7px;font-size:.91rem}
 <header>
   <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M16 2 29 9V23L16 30 3 23V9ZM3 9 16 16 29 9M16 16V30"/><g fill="currentColor" stroke="none"><circle cx="16" cy="9" r="1.9"/><circle cx="8" cy="16" r="1.6"/><circle cx="12" cy="22" r="1.6"/><circle cx="23" cy="19" r="1.6"/></g></svg>
   <h1>Review rolls</h1><span>Dice Reader &nbsp; / &nbsp; Local photos</span>
+  <a href="../render-review/library.html" target="_blank" rel="noopener" style="color:inherit">Synthetic library</a>
   <a href="intake.html" target="_blank" rel="noopener" style="color:inherit">Capture intake</a>
   <a href="plan.html" target="_blank" rel="noopener" style="color:inherit">Capture plan</a>
   <a href="dice/index.html" target="_blank" rel="noopener" style="color:inherit">Die library</a>
   <button id="download" disabled>Download decisions</button>
 </header>
 <p id="notice" role="status" hidden></p>
-<section class="panel" id="empty" hidden><h2>No rolls to review</h2><p>Press Space in Dice Reader to capture a steady photo. Run the review tool again to see it here.</p></section>
+<section class="panel" id="empty" hidden><h2>No rolls to review</h2><p>Press Shift+Space to save a correct roll or Space to fix it. Run the review tool again to see it here.</p></section>
 <main>
   <nav class="panel" id="queuePanel" aria-label="Roll queue">
     <div class="section-head"><h2>Queue</h2><small id="progress"></small></div>
@@ -151,7 +152,7 @@ details p{margin-top:7px;font-size:.91rem}
     <h2>Review the whole photo</h2>
     <a href="#details" id="alerts" style="display:block;color:#874508;margin-top:8px"></a>
     <button id="revise" hidden>Revise approval</button>
-    <label>Default set or tray ID<input id="set" maxlength="48" placeholder="e.g. jade" autocomplete="off"></label>
+    <label>Set ID (optional)<input id="set" maxlength="48" placeholder="e.g. jade" autocomplete="off"></label>
     <div class="row">
       <label>Lighting<input id="lighting" maxlength="128" list="lights" placeholder="Optional"></label>
       <datalist id="lights"><option value="diffuse"><option value="side"><option value="dim"></datalist>
@@ -212,7 +213,8 @@ function queue(){
     const item=jobs[i], status=staged.has(item)?'staged':held.has(item)?'held':item.status;
     ticket.setAttribute('aria-current',String(i===index));
     ticket.querySelector('small').className=status;
-    ticket.querySelector('small').textContent=({staged:'To export',held:'On hold',...names})[status];
+    ticket.querySelector('small').textContent=status==='approved'&&['training','validation'].includes(item.destination)?
+      (item.automatic?'Auto · ':'Reviewed · ')+item.destination:({staged:'To export',held:'On hold',...names})[status];
   }
   $('progress').textContent=jobs.length+' roll'+(jobs.length===1?'':'s');
   $('download').disabled=!(staged.size+held.size);
@@ -433,7 +435,7 @@ function validate(){
   if(drawing)return 'Finish drawing the box or press Esc to cancel.';
   for(const key of ['surface','artwork'])if(job.labels[key]&&!idPattern.test(job.labels[key]))return 'Use a short lowercase '+key+' ID.';
   if(verify&&!job.labels.surface)return 'Enter a surface ID.';
-  if(!idPattern.test(job.labels.set))return 'Enter a physical set ID, such as jade. Avoid reserved Windows names or all.';
+  if(job.labels.set&&!idPattern.test(job.labels.set))return 'Enter a physical set ID, such as jade. Avoid reserved Windows names or all.';
   const ids=new Set();
   for(const [i,item] of entries.entries()){
     const prefix='Box '+(i+1)+' · ';
@@ -448,7 +450,7 @@ function validate(){
     if(!['d4','d6','d8','d10','d12','d20'].includes(item.type))return prefix+'Choose the die type.';
     if(item.die_id&&(!idPattern.test(item.die_id)||item.die_id==='unknown'))return prefix+'Enter a physical die ID, such as jade-d20.';
     const group=item.set||job.labels.set;
-    if(!idPattern.test(group))return prefix+'Enter a valid physical set.';
+    if(group&&!idPattern.test(group))return prefix+'Enter a valid physical set.';
     const identity=group+'/'+item.die_id;
     if(item.die_id&&ids.has(identity))return prefix+'Give each physical die a distinct ID.';
     ids.add(identity);

@@ -194,6 +194,16 @@ namespace Dice {
             Next();
         }
         static int[] BoxArray(Rectangle box) => box.IsEmpty?null:new[]{box.X,box.Y,box.Width,box.Height};
+        bool quick;
+        internal void ConfirmShown() {
+            if(Prediction==null || (Prediction.Dice.Count>0 && !Prediction.Total.HasValue))
+                throw new InvalidOperationException("Review uncertain results with Space.");
+            while(!Body.IsEmpty)Add();
+            if(Items.Count!=Prediction.Dice.Count)throw new InvalidOperationException("Check the boxes with Space.");
+            quick=true;
+            Save();
+        }
+
         internal void Save() {
             if (!Body.IsEmpty) throw new ArgumentException("Confirm with Enter, mark No die with N or skip with Delete.");
             Empty = Complete && Items.Count == 0;
@@ -208,7 +218,7 @@ namespace Dice {
             }).ToArray();
             var json=new JavaScriptSerializer().Serialize(new {session,roll_id=rollId,frame_id=id,
                 set=Set.Trim(),lighting=Lighting.Trim(),synthetic,actual="",empty=Empty,dice,schema=2,
-                complete=Complete,skipped_boxes=SkippedBoxes.Select(BoxArray).ToArray(),
+                confirmed_as_shown=quick,complete=Complete,skipped_boxes=SkippedBoxes.Select(BoxArray).ToArray(),
                 proposal_boxes=accepted.Select(c=>BoxArray(c.Origin)).ToArray(),
                 no_die_boxes=reviewed.Where(c=>c.NoDie).Select(c=>new {
                     box_xywh=BoxArray(c.Box), suggested=!c.Origin.IsEmpty, proposal_xywh=BoxArray(c.Origin)

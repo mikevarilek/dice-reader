@@ -27,7 +27,13 @@ def d6_rows(folder):
 
 
 def trays(folder):
-    style=json.loads((folder/"settings.json").read_text(encoding="utf8")).get("photo_style",{})
+    settings=json.loads((folder/"settings.json").read_text(encoding="utf8"))
+    style=settings.get("photo_style",{})
+    if settings.get("surface_profile"):
+        raise ValueError("Use the full-scene detector workflow for background matches")
+    if style:
+        from trial_inputs import batch_receipt
+        batch_receipt.verify(folder)
     validate_sources(style)
     with (folder/"scenes.jsonl").open(encoding="utf8") as stream:
         for line in stream:

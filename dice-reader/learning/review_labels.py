@@ -26,13 +26,13 @@ def annotation(p, labels, *, approved=False):
             isinstance(labels["dice"], list) and isinstance(labels["no_die"], list), "Invalid labels")
     dice, ids = [], set()
     if approved:
-        require(valid_name(labels["set"]), "Assign a physical set or tray ID")
+        require(not labels["set"] or valid_name(labels["set"]), "Invalid optional set ID")
     for d in labels["dice"]:
         typ, text, identifier = d["type"], d["text"], d["die_id"]
         require(typ in TYPES and isinstance(identifier, str), "Invalid die type or ID")
         if approved:
             group = d.get("set",labels["set"])
-            require(valid_name(group) and (not identifier or (valid_name(identifier) and identifier!="unknown" and (group,identifier) not in ids)),
+            require((not group or valid_name(group)) and (not identifier or (valid_name(identifier) and identifier!="unknown" and (group,identifier) not in ids)),
                     "Use a unique set and physical ID for each die")
             ids.add((group,identifier))
         zero = typ == "d10" and text == "0"
@@ -105,7 +105,7 @@ def assess(job, p, human):
     draft = agent_result(job, "draft", p, reasons)
     second = agent_result(job, "check", p, reasons)
     resolution = agent_result(job, "resolution", p, reasons)
-    if draft and second and draft.get("run_id",draft["agent"])==second.get("run_id",second["agent"]):
+    if draft and second and str(draft.get("run_id",draft["agent"])).strip()==str(second.get("run_id",second["agent"])).strip():
         reasons.append("Second reviewer must use a distinct run")
         second=None
     notes = "\n".join(r["agent"]+" \u2014 "+r["notes"] for r in (draft, second, resolution) if r)

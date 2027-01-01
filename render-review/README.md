@@ -1,5 +1,7 @@
 # Inspect the rendered dice
 
+Open [the synthetic library](library.html) to browse finishes by die shape and inspect backgrounds. The previews work offline. Open a full render to see the original pixels. Refresh after a completed batch with `python -B blender-dice/galleries/build_library.py` from the repository root.
+
 Open [the Capture gallery](../dice-reader/out/evaluations/locator/index.html) to compare automatic detection with and without an empty photo. Toggle **Show labels** to see which dice the reader missed. The 30 scenes in `locator-check` include 24 rolls and six empty trays. Keep that folder and `locator-dev` out of training. See the [render commands](../blender-dice/README.md#detector-scenes) and [Capture results](../dice-reader/STATUS.md#ml-detection).
 
 The [photo-match gallery](photo-round/index.html) shows a six-die tray based on one photographed d6. Open [the Blender project](photo-round/matched-dice.blend) to inspect the artwork or [read the comparison](../blender-dice/STATUS.md) to see what the renderer missed.

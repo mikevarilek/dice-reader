@@ -122,7 +122,7 @@ def suggest_identities(root, cards):
     if not types:
         return
     for card in cards:
-        if card["status"] != "approved":
+        if card["status"] != "approved" or card.get("destination")=="validation":
             continue
         labels = card["labels"]
         usable = [d for d in labels["dice"] if d.get("die_id") and d["type"] in types and d["mark"]]

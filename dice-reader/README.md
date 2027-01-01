@@ -25,15 +25,15 @@ Capture can also learn a background from a steady, clear tray. It checks for sma
 
 ## Collect camera photos
 
-Press **Space** to start labeling. Each launch gets a session ID automatically. Repeated views of one roll keep their roll ID. All camera photos join one local pool. Capture leaves training and comparison decisions to the [trial tools](../docs/guides/capture-trials.md#decide-which-dice-to-set-aside).
+Check the count and all displayed values. **Shift+Space** saves the exact held camera frame and confirms the whole roll without opening the editor. Wait for “Saved as shown”. A repeated press on the same roll does nothing. Use **Space** if the app is unsure, the numbers are wrong or you need to fix a saved result.
 
-After review, check **Capture intake** → **Backgrounds** for unfamiliar surfaces. Ask Codex to [train on approved rolls](../skills/train-captures/SKILL.md) to include matched Blender dice and reviewed surfaces in a separate trial. Run `Review Dice.cmd --verify` for blind first-photo checks. Each training epoch covers the eligible detector and reader examples. See the [trial guide](../docs/guides/capture-trials.md) for model selection, preview builds and rollback.
+Ask Codex to [process the captures](../skills/process-captures/SKILL.md). Independent visual review fills in scoring boxes. Rolls with matching readings pass automatically. Resolve exceptions in [Review Dice.cmd](../Review%20Dice.cmd). The [trial tools](../docs/guides/capture-trials.md) assign about 15% of accepted rolls to validation. You never need to choose a session or a split.
 
-Set and die IDs are optional here. Use **Ctrl+D** or add them later in Review Dice. Reuse a name such as `jade` for the same physical set across sessions. If you want to compare different sets, restart the reader between them so they can be separated.
+**Ctrl+D** adds optional IDs for matching Blender dice. Record surfaces separately during review. See the [synthetic library](../render-review/library.html) to inspect the results.
 
 ## Label a snapshot
 
-1. In automatic mode press **Space** to label the exact photo behind the result. If a read is still in progress, Capture waits for the decision. Use **Shift+Space** for a fresh photo. This ignores the first 0.8 seconds after the keypress and waits for at least four frames spanning half a second without significant motion. **Esc** cancels either wait. Both time out after eight seconds.
+1. **Space** opens the photo behind the result. Capture waits if a reading is still in progress. **Ctrl+Space** takes a fresh photo after the scene settles. **Esc** cancels either wait. Both time out after eight seconds.
 2. A held photo keeps its suggestions. A fresh photo gets its own reading and may differ from the live result. Check the amber box. **Enter** confirms a suggestion. To correct it, use **Tab** or **Shift+Tab** to change the die type, then enter the printed number. Read a d4 at the raised tip. A d10 printed 0 scores 10.
 3. Review every die, including any the reader missed. When all boxes are done, press **Enter** again to save. Choose **Save no dice** only when the photo contains no dice.
 4. Wait for the live view before rolling again. The camera pauses while you edit. **Space** reopens your latest corrections for an unchanged roll. Motion or a stale camera feed clears them.
@@ -51,7 +51,7 @@ Set and die IDs are optional here. Use **Ctrl+D** or add them later in Review Di
 
 **Save draft** appears if you skip any boxes. Capture withholds the total and keeps this frame out of empty tray detection. Use **Space** to finish the same roll, or finish a training draft in Review Dice. For comparison rolls, use **Ctrl+Z** to resolve skips before saving. A later snapshot cannot replace the first one for scoring.
 
-The app saves the original photo before review. This checkout writes to `local-data/captures/<session>/<frame>/` at the project root. A copy outside the project uses `%LOCALAPPDATA%\DiceReader\captures\`. Keep the entire folder. The photo is `frame.png`. Capture stores its reading and any separate live decision in `prediction.json`. Your confirmed labels go in `annotation.json`.
+The app saves the original photo before review. This checkout writes to `local-data/incoming/<session>/<frame>/` at the project root. A copy outside the project uses `%LOCALAPPDATA%\DiceReader\captures\`. Keep the entire folder. The photo is `frame.png`. Capture stores its reading and any separate live decision in `prediction.json`. Your confirmed labels go in `annotation.json`.
 
 The prediction includes the reader version, SHA-256 hashes of the executable and all thirteen models, the camera mode and the settings the driver reports at save time. Controls such as focus, exposure, gain and white balance vary by camera. Automatic settings may change between the exposure and the save, especially on a paused frame.
 
@@ -61,7 +61,7 @@ Each prediction and confirmed die has a `view_angle_deg` measured from the lens 
 
 To label an extra distracting object, press **A**, draw its box and press **N**. The app saves those regions in `no_die_boxes`. Saving labels does not retrain the reader. See [an example](out/evaluations/capture/no-die.png).
 
-For everyday use, confirm or correct the values you can see. Ask Codex to [process new captures](../docs/guides/review-loop.md#process-new-captures) for independent readings, likely die matches and recommendations for Blender. You can fill in missing boxes and IDs later through [Review Dice.cmd](../Review%20Dice.cmd). The [review guide](../docs/guides/review-loop.md) covers agent drafts, approval history, grouped references and recovery from damaged files. For independent boxes, enter the set ID and drag a new rectangle directly over the current suggestion. Use **M** to mark the readable numeral. Moving or resizing a suggestion still counts as assisted. **A** adds a die and keeps the current suggestion for later review. [Collect physical rolls](../docs/guides/physical-rolls.md) explains how to separate tests from training.
+For everyday use, confirm or correct the values you can see. Ask Codex to [process new captures](../docs/guides/review-loop.md#process-new-captures) for independent readings, likely die matches and recommendations for Blender. You can fill in missing boxes and IDs later through [Review Dice.cmd](../Review%20Dice.cmd). The [review guide](../docs/guides/review-loop.md) covers agent drafts, approval history, grouped references and recovery from damaged files. For independent boxes, drag a new rectangle directly over the current suggestion. Use **M** to mark the readable numeral. Moving or resizing a suggestion still counts as assisted. **A** adds a die and keeps the current suggestion for later review. [Collect physical rolls](../docs/guides/physical-rolls.md) explains how to separate tests from training.
 
 Open **Capture plan** in the review page for missing faces and conditions. You can [train and compare a candidate](../docs/guides/capture-trials.md) on separate development rolls without replacing the installed reader.
 

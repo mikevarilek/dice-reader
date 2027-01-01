@@ -1,5 +1,9 @@
 # Renderer checks and photo matching
 
+## Synthetic library
+
+On this checkout, `python -B blender-dice/galleries/build_library.py` indexed 107 finish entries with 530 die previews and 51 background entries from completed local batches. All 581 embedded previews decoded in Edge. The [library](../render-review/library.html) includes development and test renders alongside training examples. It provides visual references only.
+
 ## Procedural surface check
 
 On Windows x64, Blender 5.0 CPU rendered six 960 × 640 development frames for a generated grain profile, including two clear controls, two single dice and two mixed rolls. The mixed desk scene shows all six shapes with a notepad, pencil and dark keys. This checks the renderer only. No real observation was matched. The test used `blender -b --factory-startup -t 4 --python-exit-code 1 --python blender-dice/renderer/render_locator_scenes.py -- --out render-review/epoch-surface-dev-2 --split dev --seed 887833 --trays 2 --samples 1 --cpu --surface-profile .local/grain.json` with oak, grain, scale 1.2 and palette 462415 and c08956.

@@ -29,6 +29,7 @@ TESTS = (
     "dice-reader/evaluation/test_trial_changes.py",
     "dice-reader/learning/test_trial_inputs.py",
     "dice-reader/learning/test_epoch_loop.py",
+    "dice-reader/learning/test_roll_pool.py",
     "dice-reader/evaluation/test_evaluate_locator.py",
     "dice-reader/learning/test_locator.py",
     "dice-reader/release/test_build_capture.py",

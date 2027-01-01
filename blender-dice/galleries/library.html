@@ -1,0 +1,60 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Synthetic dice and backgrounds</title>
+<style>
+*{box-sizing:border-box}body{font:16px/1.5 system-ui;margin:0;background:#10191f;color:#f4f7f9}header,main,nav{padding:20px 5vw}header{padding-top:38px;background:linear-gradient(110deg,#123c42,#17242c)}
+h1{font-size:clamp(30px,4vw,52px);letter-spacing:-.04em;margin:6px 0}p{margin:4px 0;color:#b8cbd2}b,a{color:#74e2c7}header b{font-size:13px;letter-spacing:.15em}
+nav{position:sticky;top:0;background:#10191ff7;display:flex;gap:10px;flex-wrap:wrap;z-index:2;border-bottom:1px solid #34444d}
+button,input,select{font:inherit;border-radius:8px;border:1px solid #445960;background:#1d2b33;color:inherit;padding:8px 12px}button,select{cursor:pointer}button:hover,button[aria-pressed=true]{background:#80e0c7;color:#11252b}input{min-width:130px;flex:1}
+#cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,355px),1fr));gap:20px;margin:16px 0}article{background:#1b2830;border:1px solid #32444d;padding:16px;border-radius:15px;overflow-wrap:anywhere}
+h2{font-size:21px;margin:0}article p,small{font-size:14px;color:#b8cbd2}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin:16px 0 10px}.grid button{padding:0;border:0;overflow:hidden;font-size:13px}.wide{grid-column:1/-1}
+img{display:block;width:100%;aspect-ratio:1;object-fit:cover}.wide img{aspect-ratio:1.75;object-fit:contain;background:#10191f}
+dialog{background:#1d2b33;color:white;padding:20px;border:1px solid #607f88;border-radius:12px;width:min(630px,94vw)}dialog::backdrop{background:#081013dc}dialog img{object-fit:contain;max-height:55vh;margin:14px auto}dialog button{float:right}summary{cursor:pointer;color:#92d6ca;font-size:14px}details{margin-top:8px}
+</style>
+<header><b>BLENDER &nbsp; / &nbsp; LOCAL LIBRARY</b><h1>Dice and backgrounds</h1>
+<p id="intro"></p><p>Choose a preview to inspect its render. The latest batches appear first.</p></header>
+<nav><button id="Dice">Dice</button><button id="Background">Backgrounds</button><input type="search" id="find" placeholder="Search by name, font or batch" aria-label="Search library">
+<select id="type" aria-label="Die type"><option value="">All types</option><option>d4</option><option>d6</option><option>d8</option><option>d10</option><option>d12</option><option>d20</option></select>
+<select id="sort" aria-label="Sort"><option>Newest render</option><option>Name</option></select></nav>
+<main><p id="count" aria-live="polite"></p><div id="cards"></div></main>
+<dialog id="detail"><button id="close">Close</button><h2 id="name"></h2><img id="large" alt=""><p id="batch"></p><a id="original" target="_blank" rel="noopener">Open full render</a></dialog>
+<script>
+const data=/*CATALOG*/[], el=id=>document.getElementById(id);
+let kind="Dice";
+function add(parent,tag,text){
+  const n=document.createElement(tag); if(text)n.textContent=text; parent.append(n);return n;
+}
+const dice=data.filter(g=>g.kind==="Dice").length;
+el("intro").textContent=dice+" finishes and "+(data.length-dice)+" backgrounds. Each preview represents a rendered design and shape. Random variations share a card.";
+function refresh(){
+  const query=el("find").value.toLowerCase().trim(),type=kind==="Dice"?el("type").value:"";
+  el("type").hidden=kind!=="Dice";
+  for(const k of ["Dice","Background"])el(k).setAttribute("aria-pressed",k===kind);
+  const rows=data.filter(g=>g.kind===kind&&[g.name,g.info,...g.batches].join(" ").toLowerCase().includes(query)&&(!type||g.views.some(v=>v.slot===type)));
+  rows.sort((a,b)=>(el("sort").selectedIndex?0:b.latest-a.latest)||a.name.localeCompare(b.name));
+  el("count").textContent=rows.length?rows.length+" designs":"No matching designs. Try a different filter.";
+  el("cards").replaceChildren();
+  for(const g of rows){
+    const card=add(el("cards"),"article");
+    add(card,"h2",g.name);add(card,"p",g.info);
+    const grid=add(card,"div");grid.className="grid";
+    for(const v of g.views){
+      if(type&&v.slot!==type)continue;
+      const button=add(grid,"button");
+      if(type||kind!=="Dice")button.className="wide";
+      const image=add(button,"img");image.loading="lazy";image.alt=g.name+" "+v.slot;image.src="data:image/jpeg;base64,"+v.src;
+      add(button,"span",v.slot);
+      button.onclick=()=>{
+        el("large").src=image.src;el("large").alt=image.alt;el("name").textContent=image.alt;
+        el("batch").textContent=v.batch;el("original").href=v.original;el("detail").showModal();
+      };
+    }
+    const d=add(card,"details");
+    add(d,"summary",g.batches.length+" render batch"+(g.batches.length===1?"":"es")+" · "+new Date(g.latest*1000).toLocaleDateString());
+    for(const b of g.batches)add(d,"p",b);
+  }
+}
+for(const k of ["Dice","Background"])el(k).onclick=()=>{kind=k;el("find").value="";refresh()};
+el("close").onclick=()=>el("detail").close();
+for(const k of ["find","type","sort"])el(k).oninput=refresh;
+refresh();
+</script></html>

@@ -16,12 +16,18 @@ namespace Dice {
             for(; root!=null; root=root.Parent) {
                 if(File.Exists(Path.Combine(root.FullName,"dice-reader","learning","capture_loop.py")) &&
                    File.Exists(Path.Combine(root.FullName,"dice-reader","release","build_capture.py")))
-                    return Path.Combine(root.FullName,"local-data","captures");
+                    return Path.Combine(root.FullName,"local-data","incoming");
             }
             return null;
         }
 
-        static void PublishPrediction(string path,string json) {
+        // A reviewer can run while the editor is open. Pin the folder until Save or Cancel.
+        bool editingSnapshot;
+        FileStream editLease;
+        void PublishPrediction(string path,string json) {
+            if(editingSnapshot)
+                editLease=new FileStream(Path.Combine(Path.GetDirectoryName(path),"editing"),
+                    FileMode.CreateNew,FileAccess.Write,FileShare.None,1,FileOptions.DeleteOnClose);
             string tmp=path+".tmp";
             File.WriteAllText(tmp,json);
             File.Move(tmp,path);

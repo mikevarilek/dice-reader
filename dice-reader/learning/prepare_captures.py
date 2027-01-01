@@ -1,7 +1,7 @@
 """Build optional real training patches from explicitly named, human-labeled camera sessions.
 
 This tool never updates reader weights. Without --out it only audits eligibility.
-Use different physical sets AND sessions for evaluation.
+For the current roll pool use capture_loop.py export instead.
 """
 import argparse
 from collections import Counter
@@ -36,6 +36,8 @@ def collect(root,sessions,held_sets,*,no_die=False,skip_corrupt=False):
     permitted=None
     skipped=Counter()
     approved={}
+    if root.is_relative_to(DATA) and root!=DATA/"captures":
+        raise ValueError("Use capture_loop.py export for the reviewed roll dataset")
     if root==DATA/"captures":
         from cohorts import current_training
         approved={folder:(decision["annotation"],dict(job=key,revision=sha256((job/"approved.json").read_bytes()).hexdigest()))

@@ -4,7 +4,9 @@ Save the first decision for every throw, including missed dice, empty trays and 
 
 ## Capture with the keyboard
 
-1. [Choose separate sets and sessions](capture-trials.md#decide-which-dice-to-set-aside) for training, comparison and final testing. Record the camera, lighting, build and number of throws before you start. Launch [Capture](../../dice-reader/README.md) for a fresh session. Reserve the new session and set IDs before opening Review Dice.
+For everyday collection, follow the [review loop](review-loop.md). The instructions below describe a separate first-exposure audit.
+
+1. Use [automatic roll assignments](capture-trials.md#decide-which-dice-to-set-aside) for development. For a separate physical audit record the camera, lighting, build and number of throws before starting. Keep independent test recordings outside the development pool.
 2. Decide whether to provide an empty photo. The detector can start with dice in view. For a printed mat, clear the tray and click **Set empty tray**. Capture can also reuse a clear view after movement. Record which rolls used a reference.
 3. When the roll settles, press **Space** to label the photo behind the held decision. Check the entire tray. For independent boxes, **drag a new rectangle on the photo** around each suggested die. Moving or resizing the suggestion still counts as assistance. Use **A** for a missed die. Press **M** to mark the scoring ink.
 4. Use **Ctrl+D** for set ID, physical die ID and lighting. Confirm each visible die with **Enter**. Use **U** for an unreadable value and **N** for a box containing no die. A photo can contain both dice and rejected objects. Choose **Save no dice** only when you see no dice anywhere in the tray.
@@ -35,7 +37,7 @@ Run this developer check from the repository root with Python and Pillow.
 python dice-reader/learning/review_captures.py --by-type
 ```
 
-The default root is `local-data/captures`. For Studio or a portable build, pass `$env:LOCALAPPDATA\DiceReader\captures` explicitly or [import the sessions](review-loop.md). Supply a different root as the first argument for a separate local collection. Use `--session` with a session folder name to restrict the comparison. Repeat the option to include another session. Each frame folder beneath a session contains `frame.png`, `prediction.json`, an optional `empty.png` and, after labeling, `annotation.json`. Keep these local. A raw camera frame can include people and private objects.
+The legacy audit defaults to `local-data/captures`. Pass the current `local-data/incoming` folder for new raw photos before processing. Use the trial report for reviewed validation rolls. For Studio or a portable build, pass `$env:LOCALAPPDATA\DiceReader\captures` explicitly or [import the sessions](review-loop.md). Supply a different root as the first argument for a separate local collection. Use `--session` with a session folder name to restrict the comparison. Repeat the option to include another session. Each frame folder beneath a session contains `frame.png`, `prediction.json`, an optional `empty.png` and, after labeling, `annotation.json`. Keep these local. A raw camera frame can include people and private objects.
 
 Corrupt records stop the command by default. Use [the explicit bypass](review-loop.md#damaged-records) only for a partial audit.
 

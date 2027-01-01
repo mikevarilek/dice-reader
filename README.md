@@ -15,10 +15,10 @@ The reader supports numbered dice, including d4s read at the tip and d10s where 
 
 ## Improve the reader with your rolls
 
-1. Press **Space** to review the exact photo behind the held result. **Shift+Space** takes a fresh photo. [Correct the labels](dice-reader/README.md#label-a-snapshot), then press **Enter** after the last die to save.
-2. Capture groups photos automatically. Add optional set and die IDs with **Ctrl+D** or identify them later in review.
-3. Open [Review Dice.cmd](Review%20Dice.cmd) to compare photos with corrections. For a guided pass, ask Codex to [process the new dice captures](skills/process-captures/SKILL.md). Open **Capture intake** for pending decisions, possible matches and errors by viewing angle. Check the differences, approve the rolls you trust and drag the downloaded decisions file onto the launcher.
-4. Use **Capture plan** to find missing faces and **Backgrounds** in Capture intake to inspect unfamiliar surfaces. Once you have approved examples from separate sets and sessions, ask Codex to [train on the reviewed captures](skills/train-captures/SKILL.md). Verify the first comparison photos with `Review Dice.cmd --verify`. Training covers all eligible examples each epoch and uses those verified rolls to choose a candidate. Final tests and installation stay separate. The [trial guide](docs/guides/capture-trials.md) covers the automatic split and reserved tests.
+1. Check the dice on screen. **Shift+Space** saves the held photo and confirms the entire displayed roll. **Space** opens that photo for corrections. **Ctrl+Space** takes a fresh photo for editing.
+2. Ask Codex to [process new captures](skills/process-captures/SKILL.md). Matching independent readings can pass automatically. Open [Review Dice.cmd](Review%20Dice.cmd) for exceptions or spot checks. Your originals stay under `local-data/`.
+3. Ask Codex to [train a candidate](skills/train-captures/SKILL.md). About 85% of accepted rolls train the models. The other 15% measure performance on new throws. You can use one set, one mat and one camera session. Installing a candidate remains your decision.
+4. Open the [synthetic library](render-review/library.html) to browse the rendered dice and backgrounds offline. Optional die, set and surface IDs help match new Blender designs. The [trial guide](docs/guides/capture-trials.md) explains how reviews and model selection work.
 
 The [review guide](docs/guides/review-loop.md) covers damaged records, training exports and grouping photos of one die for Blender. The [interactive architecture guide](docs/architecture/index.html) shows how a roll becomes a reading and how the models learn.
 

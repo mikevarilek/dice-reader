@@ -63,3 +63,7 @@ Inspect the same printed value in the photo and render, other digits, orientatio
 For approved camera references, [prepare a separate visual review](../../docs/guides/review-reproduction.md) from the completed development proof and its exact profile. Have a reviewer who did not fit the profile inspect each matching face without earlier comments. Compare gradients, streaks, corner details, borders, glyphs, 6/9 cues and bevels. Validate the saved feedback against the comparison sheets. Resolve visible mismatches in a fresh proof and report uncertain details. If independent review is unavailable, identify the proof as awaiting review.
 
 For requested training data omit `--proof-angle` and use a new seed, `--split train` and a fresh `render-review/datasets/` folder. Keep derivatives of a reference in its assigned split. Vary finishes across values so a decorative stripe or unique patch of color cannot become a shortcut for recognition. Use `dice-reader/learning/poly_data.py` to pack compatible crops. The independent Studio production recipe does not automatically include new batches.
+
+## Refresh the synthetic library
+
+After finishing new synthetic batches, run `python -B blender-dice/galleries/build_library.py` from the repository root. Link [the offline library](../../render-review/library.html) in the handoff and name the new finishes or backgrounds. Only synthetic renders belong in this page.

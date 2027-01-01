@@ -30,8 +30,9 @@ Press Ctrl+R to start a new roll and clear earlier corrections in either view.
 Check the count and the values before using a total.
 
 Space saves the exact photo behind the held reading. If still reading,
-Capture waits for a decision. Shift+Space takes a fresh photo and reads
-it separately. Esc cancels the wait. Review each suggested value.
+Capture waits for a decision. When the count and values are right, press
+Shift+Space to save the held result without opening the editor.
+Ctrl+Space takes a fresh photo for editing. Esc cancels the wait.
 
 There is no setup before labeling. Capture groups photos automatically
 each time you open the app. Trials divide the dataset later.
@@ -54,6 +55,6 @@ After the last die, press Enter again to save and return. The camera
 resumes automatically. Space lets you review the same roll again.
 Do not roll while editing. The camera cannot see motion during review.
 
-The project build saves photos, predictions and labels to local-data\captures
+The project build saves photos, predictions and labels to local-data\incoming
 in the checkout. Run Review Dice.cmd in the project to review them.
 A portable copy outside the project uses %LOCALAPPDATA%\DiceReader\captures.

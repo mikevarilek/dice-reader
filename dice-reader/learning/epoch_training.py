@@ -101,7 +101,7 @@ def run_epochs(root,destination,name,epochs=5,patience=2,focus=True,seed_offset=
     require(frames,"No approved training rolls")
     starts,ancestors=starting_points(root,records)
     installed=replay.model_hashes(replay.INSTALLED)
-    benchmark=benchmarks.seal(root,"comparison",replay.RUNNER)
+    benchmark=benchmarks.seal(root,"comparison",replay.RUNNER,skip_corrupt=skip_corrupt)
     batches=matched_batches(root,records,matched)
     scenes=[]
     if backgrounds:

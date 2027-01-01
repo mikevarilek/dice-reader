@@ -4,28 +4,15 @@ Open [Review Dice.cmd](../../Review%20Dice.cmd) and choose **Capture plan**. The
 
 ## Decide which dice to set aside
 
-Press **Space** to label a roll. Capture creates a session ID on launch and saves camera photos in one pool. You can add physical set and die IDs with **Ctrl+D** or during [review](review-loop.md). Use a consistent ID for each set. For trials, collect different sets in separate launches.
+Use any dice together. Keep one session open and mix different sets freely. After [review](review-loop.md), the [roll organizer](../../dice-reader/learning/roll_pool.py) assigns about 85% of accepted rolls to training and 15% to validation. Every accepted batch is ordered by a stable hash of the roll and session IDs. The first roll trains, the second supplies validation, then the ratio converges as you add more rolls.
 
-When you [run a trial](#run-a-local-comparison), the [splitter](../../dice-reader/learning/trial_split.py) groups photos that share a session, a known physical set or an identical camera image. A mixed roll can link several sets. The trial holds out about one in five eligible groups, with at least one for comparison and approved examples left for training. It stops if there is no safe division.
+Validation measures new throws, including familiar dice. It helps choose the best epoch and compare the installed reader with a candidate. It cannot tell you how well either reader handles completely unfamiliar dice. Physical IDs and surface notes are optional clues for Blender references. Only training photos can supply synthetic examples.
 
-The first trial preparation records roles in `local-data/roles.json`. Each new session inherits the role of any connected set or image. An unrelated new approved session joins training once comparison groups exist. A generic export also pins its training groups, even if only one group exists. Collect a second independent group for validation. Restore the registry from backup if it disappears. A new link between different roles stops the run.
-
-Keep physical set, surface and artwork IDs separate. Use the same set ID across appearances of a physical set. Use a surface ID like `oak` for material, and an artwork ID for a particular print or illustration. Reserve distinct artwork IDs before matching or training when measuring transfer to new designs.
+The organizer keeps retries, crops and simulated resolutions together. It selects the latest labeled view for a roll and sets aside duplicate images under other roll IDs. Back up the entire ignored `local-data` folder. Keep `roles.json` and the review evidence with the originals. The tool preserves old explicit reservations.
 
 ### Independent tests and existing assignments
 
-Keep fresh physical sets and sessions aside for a [final accuracy test](physical-rolls.md) before reviewing, training or matching dice. A random subset of previously reviewed rolls cannot establish independence. For that separate protocol, record the session folder names from `local-data/captures/` and physical set IDs in `local-data/splits.json`. Preserve existing assignments. An explicit comparison takes precedence over the automatic split.
-
-~~~json
-{
-  "comparison_sessions": ["session-b"],
-  "comparison_sets": ["blue", "blue-tray"],
-  "reserved_sessions": ["session-c"],
-  "reserved_sets": ["copper"]
-}
-~~~
-
-Reopen the launcher. A match on **either** a session or a set removes the roll from the active review queue, die library and assisted training export. Use both session and set lists for each explicit assignment. Add `reserved_artwork` for designs you want to withhold. Back up the whole ignored local-data folder with the checkpoints and caches. Git cannot restore these decisions.
+Leave `dataset/test` empty during development. An independent evaluation needs fresh data collected after freezing the candidate. The [reserved replay](#score-a-frozen-candidate) below is for separate legacy inventories. Never repurpose development photos for independent accuracy claims.
 
 ## Collect examples that help
 
@@ -52,11 +39,7 @@ The views share one label, roll ID, split and sampling weight. Each export store
 
 Use the [developer setup](../../DEVELOPMENT.md), installed Capture checker, matching Studio checkpoints, packed `out/cache/poly/train` and full detector scenes, including the four locator training batches. Run from the repository root.
 
-~~~powershell
-& ".\Review Dice.cmd" --verify
-~~~
-
-**Verify the first photo of every comparison roll.** The browser hides predictions and prior boxes. Draw each body and scoring region from scratch. Name the set and surface. A cancelled first label still needs verification. A retry cannot supply the answer. Download decisions and drag the JSON onto **Review Dice.cmd**. When two readings disagree, inspect the evidence and confirm the correct answer on the disputed photo. Retain the original and independent labels. The verifier lists unresolved cases and exclusions and blocks scoring until all first exposures have decisions.
+Ask Codex to process the captures first. The intake report shows which rolls are ready. Resolve any decisions you want included, then start a trial. The tool seals the validation labels automatically. There is no separate drawing pass for accepted development photos.
 
 ~~~powershell
 & ".\Review Dice.cmd" --trial first-pass
@@ -81,6 +64,8 @@ python -B dice-reader/learning/capture_trial.py $name --epochs 5 --patience 2 --
 ~~~
 
 ### Score a frozen candidate
+
+This procedure applies to a separate legacy inventory under `local-data/captures`. The current collection workflow leaves final testing for a future independent study. Skip this section for normal training.
 
 Before collection, lock the total with `python -B dice-reader/learning/benchmarks.py reserved --declare $rollCount`. For an extension, declare the new cumulative total after verifying the old inventory and before adding rolls. Reserve fresh sessions, sets and any distinct artwork in splits.json before training. Include every first attempt. Keep deliberately staged challenges separate. After freezing the candidate, verify the reserved first photos without predictions. Repeat the verification command after importing the decisions. It prints the sealed inventory path. Assign that path to `$sealed` and choose an unused `$final` folder.
 
@@ -127,6 +112,8 @@ Both readers see the same reduced image. Any empty reference gets matching camer
 Open the [local synthetic example](../../dice-reader/out/evaluations/trials/demo-synthetic/index.html) to see the comparison page. To exercise the pipeline without personal data, run `python -B dice-reader/evaluation/smoke_capture_trial.py --epochs`. It exercises a full epoch, diagnostics, preview packaging and checkpoint reuse in temporary folders.
 
 ### Compare two physical webcams
+
+This older protocol uses a separate paired inventory. It does not change the automatic split in the development pool.
 
 1. Use **Comparison** sessions with the same set IDs on both cameras. Fix both above the tray with similar framing and keep lighting steady. Select 1920 × 1080 at 15 fps on one camera and 3840 × 2160 at 15 fps or higher on the other. Capture an empty tray for each camera. Include all six types, mixed rolls, small dice and empty trials.
 2. Photograph each throw on both cameras before moving the dice. Label each first snapshot with consistent physical IDs. Mark unreadable results honestly. Keep failures. Record each pair before looking at the replay.

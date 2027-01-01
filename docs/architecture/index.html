@@ -268,8 +268,8 @@ footer {border-top:1px solid var(--line); padding:21px 0 42px}
       </article>
       <article id="save">
         <h3>Preserve the evidence</h3>
-        <p>Capture creates a session ID on launch and puts camera photos in a shared pool. Press <kbd>Space</kbd> to label the selected exposure as soon as the reader decides. <kbd>Shift+Space</kbd> waits for a fresh, steady exposure. If the camera stays unsteady for eight seconds, the request expires without saving a photo.</p>
-        <dl><dt>In</dt><dd>The selected exposure and the machine decision</dd><dt>Out</dt><dd><code>local-data/captures/&lt;session&gt;/&lt;frame&gt;/</code> in this checkout</dd></dl>
+        <p>Press <kbd>Shift+Space</kbd> to save a correct held reading. Use <kbd>Space</kbd> for corrections and <kbd>Ctrl+Space</kbd> for a new exposure.</p>
+        <dl><dt>In</dt><dd>The selected exposure and the machine decision</dd><dt>Out</dt><dd><code>local-data/incoming/&lt;session&gt;/&lt;frame&gt;/</code> in this checkout</dd></dl>
         <p><code>frame.png</code> keeps pixels without overlays. In automatic mode, <code>prediction.json</code> stores the reading from those pixels. When a fresh photo has a separate live vote for the same roll, <code>live_decision</code> keeps it separately. <code>empty.png</code> records the background when available.</p>
         <p>Even with the guides hidden, <code>camera_lens</code> stores available calibration and its source. Each prediction and corrected box gets a <code>view_angle_deg</code> relative to the lens axis. The calculation adds the tray offset before locating the center of the box. Missing calibration leaves the angles unknown.</p>
         <p>Canceling the editor keeps these files. Each snapshot gets a new folder. Outside the checkout, Capture saves under <code>%LOCALAPPDATA%&#92;DiceReader&#92;captures</code>. Back up private data separately from Git.</p>
@@ -288,14 +288,14 @@ footer {border-top:1px solid var(--line); padding:21px 0 42px}
         <p>The review tool selects the latest labeled photo of each eligible camera roll, or the latest photo if none have labels. It skips reserved sessions and sets. Its review tasks show the pixels and box locations while hiding previous answers.</p>
         <dl><dt>In</dt><dd>Original snapshots and their review history</dd><dt>Out</dt><dd>Review records under <code>local-data/review/</code></dd></dl>
         <p>The <a href="../../skills/process-captures/SKILL.md">process-captures skill</a> assigns batches of up to four rolls. A blind reviewer can propose labels in <code>draft.json</code>. Uncertain readings, disagreements, tricky marks and a sample of ordinary cases go to a second check.</p>
-        <p>You decide what to approve in the generated <code>local-data/index.html</code>. Importing your decisions records approvals separately. The installed models stay unchanged.</p>
+        <p>Matching complete readings pass automatically. Resolve exceptions in <code>local-data/index.html</code>. The organizer moves whole rolls into training or validation and keeps the original photos and review history.</p>
         <div class="links"><a href="#review-process">Review files</a><a href="../../dice-reader/learning/review_jobs.py">review_jobs.py</a><a href="../../dice-reader/learning/review_labels.py">review_labels.py</a><a href="../../dice-reader/learning/capture_loop.py">capture_loop.py</a></div>
       </article>
       <article id="group">
         <h3>Keep one die’s views together</h3>
         <p>Open <b>Capture intake</b> to compare possible shared finishes, inspect distinct approved prints and check results by viewing angle. Group clear crops by physical die. Two blue d6s may have different fonts or wear. Check those details across angles before combining their images. Use several values and include a 6 or 9 where possible.</p>
         <dl><dt>In</dt><dd>A set ID, die type, physical die ID and reviewed boxes</dd><dt>Out</dt><dd>Per-die references under <code>local-data/dice/approved/</code></dd></dl>
-        <p>Choose test sets and sessions <b>before</b> fitting a synthetic die. Use only the current approved development entries in <code>local-data/dice/index.json</code>. A pending crop belongs to one review job until you confirm the physical identity.</p>
+        <p>Physical IDs help match Blender references. Use only training rolls to create a synthetic die or background. Browse the <a href="../../render-review/library.html">offline synthetic library</a> after rendering.</p>
         <p>In a photo adaptation trial, the trainer samples a simulated 1080p view 45% of the time, 1440p 25% and native detail 30%. These <a href="../guides/capture-trials.md#train-for-other-webcams">camera views</a> share a label and stay in one split. Blender can add angles, lighting and combinations of dice.</p>
         <div class="links"><a href="../../skills/match-dice/SKILL.md">Match a die</a><a href="../../blender-dice/renderer/fit_photo.py">fit_photo.py</a><a href="#pack">Prepare data</a></div>
       </article>
@@ -309,7 +309,7 @@ footer {border-top:1px solid var(--line); padding:21px 0 42px}
       </article>
       <article id="pack">
         <h3>Keep test rolls out of training</h3>
-        <p>Separate physical sets and sessions first. Keep neighboring frames and altered copies of each roll together. Wait for Blender’s <code>settings.json</code> before packing a render batch. Verify the assigned groups and check for exact copies.</p>
+        <p>About 85% of accepted rolls train the models. The other 15% measure performance on new throws. A set or mat can appear on both sides. Keep all frames, crops and variations of the same roll together.</p>
         <dl><dt>In</dt><dd>Eligible photos or completed synthetic training batches</dd><dt>Out</dt><dd>Pixels, labels and source records in <code>dice-reader/out/cache/</code></dd></dl>
         <p>Keep assisted labels separate from independently drawn boxes. The shape classifier can learn from <b>No die</b> examples. A skipped box leaves the roll incomplete. The detector uses complete tray labels.</p>
         <p>Training can vary angle, exposure and noise within each group. Mirroring would reverse the printed numbers.</p>
@@ -1040,9 +1040,9 @@ footer {border-top:1px solid var(--line); padding:21px 0 42px}
       <p><a href="../../dice-reader/learning/review_captures.py">review_captures.py</a> scores the first saved decision for each roll by default. It counts the extra box even after you correct the result. If an otherwise empty tray got a total, the report also records that mistake. A successful retry cannot replace the first attempt.</p>
     </details>
     <details><summary>Prepare a training example</summary>
-      <p>The <a href="../../dice-reader/learning/trial_split.py">trial splitter</a> keeps sessions, known physical sets and copies of a photo together. The first assignment persists in <code>roles.json</code>. Verify each first exposure in a separate page without predictions. Resolve disputes before running a trial. For independent testing, reserve fresh sets and sessions in <code>local-data/splits.json</code>. The <code>refresh</code> action in <a href="../../dice-reader/learning/capture_loop.py">capture_loop.py</a> builds a queue and a private review page. The optional <code>import</code> action copies older captures from the Windows profile.</p>
-      <p>Check the whole photo for missed dice. A readable die needs a box around the scoring print. For a d4, include the three inscriptions around the tip. Name the set. Leave the physical die ID blank until you recognize the object. Keep unreadable marks unresolved.</p>
-      <p>Download the decisions and use <code>approve</code> to validate and record them. The separate <code>export</code> action writes approved examples into a fresh folder under <code>dice-reader/out/cache/</code>. Readable dice go in <code>photos/</code>. The keycap goes in <code>no-die/</code>. The source record in <code>assisted.json</code> lets you trace each crop back to its review.</p>
+      <p>The <a href="../../dice-reader/learning/roll_pool.py">roll organizer</a> keeps repeated views and copies of one throw together. The trainer uses validation photos to select the best epoch. Only training photos can contribute new Blender references. Final testing is separate and optional.</p>
+      <p>Check the whole photo for missed dice. A readable die needs a box around the scoring print. For a d4, include the three inscriptions around the tip. Add optional set and physical die IDs to help with Blender matching. Keep unreadable marks unresolved.</p>
+      <p>For manual corrections, download the decisions and use <code>approve</code> to record them. The separate <code>export</code> action writes approved examples into a fresh folder under <code>dice-reader/out/cache/</code>. Readable dice go in <code>photos/</code>. The keycap goes in <code>no-die/</code>. The source record in <code>assisted.json</code> lets you trace each crop back to its review.</p>
     </details>
     <details><summary>Teach the detector about an entire tray</summary>
       <p>The installed detector learned from synthetic scenes. A <a href="../guides/capture-trials.md#train-with-matched-dice-and-whole-trays">matched trial</a> can update a copy with approved full frames, empty trays and new Blender scenes. Review Dice shows unfamiliar patterns under Backgrounds. Both training paths require current approvals. A reviewed surface recipe can add new Blender scenes without copying private pixels.</p>

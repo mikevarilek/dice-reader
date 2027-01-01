@@ -143,7 +143,7 @@ def plan(root, records, groups=None):
                   mixed=0, close_mixed=0, warnings=list(inspect_marks(root, groups or {})))
     def timestamp(record):
         return int(record[1]["time"][6:-2])
-    for _, p, original, _, decision in sorted(records.values(),key=timestamp):
+    for folder, p, original, _, decision in sorted(records.values(),key=timestamp):
         if not decision:
             unreviewed += 1
             for d in (original or {}).get("dice", []):
@@ -171,6 +171,8 @@ def plan(root, records, groups=None):
             if d["readable"]:
                 pair = d["dice_type"], d["value"]
                 recorded[pair] += 1
+                if folder and folder.parent.parent==root/"dataset/validation":
+                    continue
                 if d["dice_type"]=="d10" and d["text"]=="10":
                     continue
                 seen[pair] += 1

@@ -113,6 +113,10 @@ def revision(path):
 
 
 def prepare(root,role,expected=None,*,skip_corrupt=False):
+    from capture_policy import pool_mode
+    if role=="comparison" and pool_mode(root):
+        current_training(root,skip_corrupt)
+        return None
     require(role!="reserved" or not skip_corrupt,"Resolve damaged records before final evaluation")
     current_training(root,skip_corrupt)
     views,excluded=first_views(root,role)
@@ -208,7 +212,11 @@ def accept(root,payload):
         save_json(target,value)
 
 
-def inventory(root,role,runner):
+def inventory(root,role,runner,skip_corrupt=False):
+    from capture_policy import pool_mode
+    if role=="comparison" and pool_mode(root):
+        from roll_pool import validation
+        return validation(root,runner,skip_corrupt)
     views,excluded=first_views(root,role)
     if role=="reserved":
         require(read_json(root/"verification/reserved/expected.json")["count"]==len(views),"Final roll count changed")
@@ -240,8 +248,8 @@ def inventory(root,role,runner):
                        HERE/"webcam_profiles.py",HERE.parent/"evaluation/compare_capture.py")})
 
 
-def seal(root,role,runner):
-    batch=inventory(root,role,runner)
+def seal(root,role,runner,*,skip_corrupt=False):
+    batch=inventory(root,role,runner,skip_corrupt)
     payload=json.dumps(batch,sort_keys=True,ensure_ascii=True,allow_nan=False).encode()
     target=root/"benchmarks"/role/(sha256(payload).hexdigest()+".json")
     target.parent.mkdir(parents=True,exist_ok=True)
@@ -254,9 +262,16 @@ def seal(root,role,runner):
 
 def load(root,path,role,runner,manifest):
     batch=read_json(path)
-    require(path.stem==digest(path) and batch==json.loads(json.dumps(inventory(root,role,runner))),"Benchmark changed. Verify a new version.")
+    require(path.stem==digest(path) and batch==json.loads(json.dumps(inventory(root,role,runner,batch.get("skip_corrupt",False)))),"Benchmark changed. Verify a new version.")
     training=json.loads(manifest.read_text(encoding="utf8"))
     require(training,"Empty training manifest")
+    if batch.get("unit")=="roll":
+        from capture_policy import roll_key
+        train={roll_key(t) for t in training}
+        images={t["image_sha256"] for t in training}
+        for row in batch["frames"]:
+            require(roll_key(row) not in train and not images.intersection(row["hashes"].values()),"Training overlap")
+        return batch
     sessions={t["session"].casefold() for t in training}
     sets=set().union(*(identifiers(t) for t in training))
     images={t["image_sha256"] for t in training}
@@ -286,6 +301,6 @@ if __name__=="__main__":
         reopen(DATA,args.role,args.recheck)
     page=prepare(DATA,args.role,args.expected,skip_corrupt=args.skip_corrupt)
     if not page:
-        print(seal(DATA,args.role,HERE.parent/"out/evaluations/capture/CaptureChecks.exe"))
+        print(seal(DATA,args.role,HERE.parent/"out/evaluations/capture/CaptureChecks.exe",skip_corrupt=args.skip_corrupt))
     elif args.open:
         webbrowser.open(page.as_uri())

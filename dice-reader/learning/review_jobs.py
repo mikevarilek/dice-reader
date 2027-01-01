@@ -53,7 +53,11 @@ def import_legacy(root, source,skip_corrupt=False):
     counts = Counter()
     for path in sorted(source.glob("*/*/prediction.json")):
         frame = path.parent
-        target = root/"captures"/frame.parent.name/frame.name
+        from roll_pool import STAGES
+        targets=[root/stage/frame.parent.name/frame.name for stage in ("captures",*STAGES)]
+        existing=[target for target in targets if target.exists()]
+        require(len(existing)<=1, f"Duplicate snapshot folders for {frame}")
+        target=existing[0] if existing else targets[0]
         if target.exists() and fingerprint(frame)!=fingerprint(target):
             raise ValueError(f"Different snapshot already exists at {target}")
         try:
@@ -109,7 +113,20 @@ def packet(root, folder, p, a):
             if response.is_file():
                 read_json(response)
         return job
-    with Image.open(folder/"frame.png") as im:
+    from capture_policy import pool_mode
+    source=folder/"frame.png"
+    if pool_mode(root):
+        # Keep task paths stable as original folders advance through the queue.
+        link=job/"source.png"
+        if not link.exists():
+            try:
+                os.link(source,link)
+            except OSError:
+                shutil.copyfile(source,link)
+        if not link.samefile(source) and link.read_bytes()!=source.read_bytes():
+            raise ValueError("Damaged review image")
+        source=link
+    with Image.open(source) as im:
         require(im.format == "PNG" and im.size == (p["width"], p["height"]), f"Invalid image {folder}")
         if a is not None:
             check(p, a, *im.size, allow_unscored=True)
@@ -138,6 +155,6 @@ def packet(root, folder, p, a):
                 im.crop(area).save(job/name)
                 entry.update(file=name, offset=list(area[:2]))
             regions.append(entry)
-        save_json(task, dict(id=job.name, digest=digest, image=os.path.relpath(folder/"frame.png", job),
+        save_json(task, dict(id=job.name, digest=digest, image=os.path.relpath(source, job),
                              size=list(im.size), overview_size=list(preview.size), regions=regions, unprompted=blind))
     return job

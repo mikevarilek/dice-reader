@@ -34,8 +34,13 @@ def approved_source(path,number=None,text=None,body=None,mark=None,root=DATA):
         elif view["job"]!=job or view.get("revision")!=revision:
             continue
         labels=record["labels"]
-        if not 1<=number<=len(labels["dice"]) or not record["annotation"]["human_approved"]:
+        if not 1<=number<=len(labels["dice"]):
             raise ValueError("Choose an approved die by its one-based position")
+        if not record["annotation"]["human_approved"]:
+            die=labels["dice"][number-1]
+            if not (record.get("automatic") and record.get("evidence",{}).get("draft") and
+                    die.get("die_id") and (die.get("set") or labels.get("set"))):
+                raise ValueError("Identify this training die before matching its finish")
         d=labels["dice"][number-1]
         if not d["mark"] or d["text"] is None:
             raise ValueError("Choose a readable mark")

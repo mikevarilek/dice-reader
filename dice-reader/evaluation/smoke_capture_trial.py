@@ -172,6 +172,44 @@ def exercise(t, output=None, pairs=False, webcam_profiles=False,video=None,event
         print(output/"index.html")
 
 
+def smoke_pool(t):
+    """Two throws, same camera session, no set IDs. Keep the second for validation."""
+    from capture_loop import refresh
+    from epoch_training import run_epochs
+    from roll_pool import prepare,process
+    prepare(t.data)
+    for i in range(2):
+        name="roll"+str(i)
+        folder=t.data/"incoming/session-a"/name
+        folder.mkdir(parents=True)
+        p,a=sample(name,name,i)
+        if i:
+            shutil.copyfile(PROJECT/"out/capture/DiceReader/sample/mixed.png",folder/"frame.png")
+            boxes=[(126,122,186,212,8,3),(186,450,233,227,4,3),(477,113,214,186,10,4),
+                   (561,416,214,223,12,7),(831,122,207,203,6,3),(865,454,242,250,20,20)]
+            p,a=sample(name,name,i,truth=[die(n=n,score=v,die_xywh=[x,y,w,h]) for x,y,w,h,n,v in boxes],
+                       reads=[],total=None)
+            with Image.open(folder/"frame.png") as im:
+                p.update(width=im.width,height=im.height)
+        else:
+            Image.new("RGB",(160,80),"#185877").save(folder/"frame.png")
+        save_json(folder/"prediction.json",dict(p,collection="pool"))
+        save_json(folder/"annotation.json",dict(a,set=""))
+        process(t.data)
+        card=next(c for c in refresh(t.data) if c["frame"]==name)
+        labels=card["labels"]
+        for d in labels["dice"]:
+            x,y,w,h=d["box"]
+            d["mark"]=[x+w//2,y+h//2,10,10]
+        if not i:
+            labels["no_die"]=[[70,8,30,30]]
+        approve(t.data,[dict(id=card["id"],labels=labels)])
+        process(t.data)
+    report=run_epochs(t.data,t.root/"scratch","pool",epochs=1)
+    assert len(report["frames"])==1 and report["frames"][0]["roll_id"]=="roll1"
+    print("Single-session epoch verified",report["candidate"]["counts"])
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--report",type=Path,help="Keep a demo report in a new folder")
@@ -182,10 +220,14 @@ if __name__ == "__main__":
     parser.add_argument("--epochs",action="store_true",help="Exercise a full epoch (the default)")
     parser.add_argument("--detector",action="store_true",help=argparse.SUPPRESS)
     parser.add_argument("--webcam-profiles",action="store_true",help="Also test simulated 1080p and 1440p tray replays")
+    parser.add_argument("--roll-pool",action="store_true",help="Test training and validation in one session")
     args = parser.parse_args()
     fixture = Loop()
     fixture.setUp()
     try:
-        exercise(fixture,args.report,args.pairs,args.webcam_profiles,args.video,args.events,args.early_stop)
+        if args.roll_pool:
+            smoke_pool(fixture)
+        else:
+            exercise(fixture,args.report,args.pairs,args.webcam_profiles,args.video,args.events,args.early_stop)
     finally:
         fixture.doCleanups()

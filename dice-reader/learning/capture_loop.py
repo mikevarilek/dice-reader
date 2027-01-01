@@ -1,4 +1,4 @@
-"""Build a private review page, import explicit approvals and pack optional training inputs."""
+"""Route captured rolls, validate independent reviews and pack training examples."""
 import argparse
 from collections import Counter, defaultdict
 from hashlib import sha256
@@ -50,6 +50,8 @@ def resolve(root,skip_corrupt=False, *, links=None):
             if decision is not None:
                 require(decision["id"] == job.name, "Approval refers to a different capture")
                 expected = approved_annotation(p, a, decision["labels"])
+                if decision.get("automatic"):
+                    expected["human_approved"]=False
                 require(expected == decision["annotation"],
                         "Approved data changed. Inspect the original decision.")
                 verify_evidence(job,decision)
@@ -87,7 +89,11 @@ def review_card(root, record):
     revision = sha256((job/"approved.json").read_bytes()).hexdigest() if (job/"approved.json").exists() else None
     if status=="held":
         revision=sha256((job/"hold.json").read_bytes()).hexdigest()
-    return dict(id=job.name, revision=revision, session=p["session"], roll=p["roll_id"], frame=p["frame_id"],
+    auto=bool(decision and decision.get("automatic"))
+    if auto:
+        notes="Accepted automatically after independent review. Use Revise approval to change it."
+    return dict(id=job.name, automatic=auto, destination=folder.parent.parent.name,
+                revision=revision, session=p["session"], roll=p["roll_id"], frame=p["frame_id"],
                 image=(folder/"frame.png").relative_to(root).as_posix(),
                 preview=(job/"overview.jpg").relative_to(root).as_posix(),
                 width=p["width"], height=p["height"], status=status, reasons=reasons, stage=stage,
@@ -101,14 +107,15 @@ def group_dice(root, cards):
     for card in cards:
         labels = card["labels"]
         approved = card["status"] == "approved"
-        if not labels["dice"]:
+        if not labels["dice"] or card.get("destination")=="validation":
             continue
         with Image.open(root/card["image"]) as im:
             for i, d in enumerate(labels["dice"], 1):
                 # Unverified lookalikes cannot establish a physical identity across rolls.
-                if approved and not d["die_id"]:
+                identified=approved and d["die_id"] and d.get("set",labels["set"])
+                if approved and not identified and card.get("destination")!="training":
                     continue
-                parent = ("approved/"+d.get("set",labels["set"]) if approved else "pending/"+card["id"])
+                parent = ("approved/"+d.get("set",labels["set"]) if identified else "pending/"+card["id"])
                 identity = d["die_id"] if valid_name(d["die_id"]) else "unknown"
                 group = f'{parent}/{d["type"]}/{identity}'
                 directory = root/"dice"/group
@@ -155,7 +162,7 @@ def review_stats(records):
                     counts[key]+=reply[key]
                     counts[key+"_reported"]+=1
             counts["unprompted"]+=int(read_json(job/"task.json").get("unprompted",False))
-            if decision:
+            if decision and not decision.get("automatic"):
                 counts["approved_comparisons"] += 1
                 blind=read_json(job/"task.json").get("unprompted",False)
                 actual=decision["annotation"]["dice"]
@@ -220,7 +227,7 @@ def refresh(root,skip_corrupt=False):
     return cards
 
 
-def approve(root, decisions,skip_corrupt=False):
+def approve(root, decisions,skip_corrupt=False,*,automatic=False):
     """Validate every decision against current pixels and split before writing any of them."""
     require(isinstance(decisions, list) and decisions, "Select at least one roll")
     records, _ = resolve(root,skip_corrupt)
@@ -241,8 +248,12 @@ def approve(root, decisions,skip_corrupt=False):
             continue
         labels=item["labels"]
         result = approved_annotation(p, a, labels)
+        if automatic:
+            from roll_pool import automatic_labels
+            require(automatic_labels(records[key])==labels,"Automatic decision no longer matches")
+            result["human_approved"]=False
         require(not identifiers(labels) & held, "Reserved physical set")
-        if existing and existing["labels"] == labels:
+        if existing and existing["labels"] == labels and not existing.get("automatic"):
             continue
         current = None
         if held_path.exists() and (job/"approved.json").exists():
@@ -255,8 +266,8 @@ def approve(root, decisions,skip_corrupt=False):
                 for n in ("task","draft","check","resolution") if (job/(n+".json")).is_file()}
         replies=[read_json(job/(n+".json")) for n in ("draft","check") if n in hashes]
         runs=[r.get("run_id") for r in replies]
-        paired=len(runs)==2 and all(isinstance(s,str) and s.strip() for s in runs) and runs[0]!=runs[1]
-        pending[key] = dict(id=key, labels=labels, annotation=result, evidence=hashes,
+        paired=len(runs)==2 and all(r["complete"] for r in replies) and all(isinstance(s,str) and s.strip() for s in runs) and runs[0]!=runs[1]
+        pending[key] = dict(id=key, labels=labels, annotation=result, evidence=hashes,automatic=automatic,
                             review_route="paired" if paired else "manual with suggestions" if replies else "manual",
                             reviewer_runs=runs, unresolved=assess(job,p,original_labels(a))[1],
                             review_files=[n+".json" for n in hashes if n!="task"])
@@ -337,11 +348,13 @@ def export(root, out,skip_corrupt=False, *, records=None, allow_trays=False):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=["refresh", "import", "approve", "export"], nargs="?", default="refresh")
+    parser.add_argument("action", choices=["refresh", "import", "approve", "export","process"], nargs="?", default="refresh")
     parser.add_argument("input", nargs="?", type=Path, help="Decision JSON, legacy capture folder or fresh export name")
     parser.add_argument("--open", action="store_true", help="Open the offline review page")
     parser.add_argument("--skip-corrupt",action="store_true",help="Warn and omit damaged records without changing originals")
     args = parser.parse_args()
+    from roll_pool import prepare,process
+    prepare(DATA)
     if args.action == "import":
         source = args.input or Path(os.environ["LOCALAPPDATA"])/"DiceReader/captures"
         print("Legacy snapshots", dict(import_legacy(DATA, source,args.skip_corrupt)))
@@ -361,6 +374,8 @@ def main():
         export(DATA, REPO/"dice-reader/out/cache"/args.input,args.skip_corrupt)
     else:
         require(args.input is None, "Unexpected refresh argument")
+    if args.action in ("process","approve","import"):
+        process(DATA,args.skip_corrupt)
     refresh(DATA,args.skip_corrupt)
     if args.open:
         webbrowser.open((DATA/"index.html").as_uri())

@@ -88,13 +88,13 @@ namespace Dice {
             var simple=Add(sidebar,new Panel(),0,131,306,440);
             var snapshot=ActionAt(simple,"Label snapshot      Space",16,0,274,RequestCapture,true);
             snapshot.Height=46;
-            ActionAt(simple,"Fresh photo    Shift+Space",16,55,274,()=>RequestCapture(true));
+            ActionAt(simple,"Save as shown   Shift+Space",16,55,274,QuickSave);
             TextAt(simple,"Photos stay on this computer.",16,94,274,28,14,Teal,true);
             ActionAt(simple,"Set empty tray",16,132,132,()=>ReadCurrent(true));
             ActionAt(simple,"Read now    R",156,132,134,()=>ReadCurrent(false));
             TextAt(simple,"Start with dice in view. On printed mats, set an empty tray first. Check the count on each roll.",16,169,274,76,15,Gray);
             TextAt(simple,"Label a photo",16,245,274,30,18,Color.White,true);
-            TextAt(simple,"Space labels the held reading. Shift+Space takes a fresh photo. Check each die with Tab, numbers and Enter.",16,275,274,84,15,Gray);
+            TextAt(simple,"Check every die. Shift+Space saves this result. Space lets you correct it. Ctrl+Space takes a fresh photo.",16,275,274,84,15,Gray);
             ActionAt(simple,"Open photo",16,365,132,OpenCapturePhoto);
             ActionAt(simple,"Roll lab",156,365,134,OpenRollLab);
             ActionAt(simple,"New roll      Ctrl+R",16,404,274,NextCaptureRoll).Height=34;
@@ -233,7 +233,8 @@ namespace Dice {
             Action act=null;
             if(key==(Keys.Control|Keys.R))act=NextCaptureRoll;
             else if(key==Keys.Space)act=RequestCapture;
-            else if(key==(Keys.Shift|Keys.Space))act=()=>RequestCapture(true);
+            else if(key==(Keys.Shift|Keys.Space))act=QuickSave;
+            else if(key==(Keys.Control|Keys.Space))act=()=>RequestCapture(true);
             else if(compact && key==Keys.C)act=()=>start.PerformClick();
             else if(compact && key==Keys.R)act=()=>ReadCurrent(false);
             else if(compact && key==Keys.O)act=OpenCapturePhoto;
@@ -315,7 +316,32 @@ namespace Dice {
             (automatic.Selected!=null && ReferenceEquals(shown,automatic.Decision) ||
              human!=null && ReferenceEquals(shown,human) && lastLabels!=null && lastLabels.SameRoll(rollId));
 
-        internal void LabelHeld() {
+        string savedRoll;
+        void QuickSave() {
+            if(Editor!=null || waiting!=null)return;
+            if(!CanLabelHeld(CaptureTime) || !ReferenceEquals(shown,automatic.Decision) ||
+               !(shown.Total.HasValue || automatic.Clear)) {
+                caption.Text="Nothing saved. Wait for a steady result or press Space to label.";
+                return;
+            }
+            if(rollId==savedRoll) {
+                caption.Text="Already saved. Press Space to correct this roll.";
+                return;
+            }
+            WithHeldFrame(()=>{
+                try {
+                    editingSnapshot=true;
+                    WriteLabelSnapshot(out var record);
+                    record.ConfirmShown();
+                } finally {EndEditing();}
+                savedRoll=rollId;
+                caption.Text="Saved as shown. Roll again when ready.";
+            });
+        }
+
+        internal void LabelHeld() => WithHeldFrame(LabelSnapshot);
+
+        void WithHeldFrame(Action save) {
             // The best layout and the pixels that produced it travel together.
             // No new prediction or camera exposure may overwrite either one.
             var before=confirmed;
@@ -325,7 +351,7 @@ namespace Dice {
             current=reviewed?lastLabels.Image:automatic.Selected;
             if(reviewed)shown=lastLabels.Prediction;
             confirmed=(reviewed?lastLabels.Confirmed:!automatic.SingleFrame)?current:null;
-            try {LabelSnapshot();}
+            try {save();}
             finally {confirmed=before;current=preview;shown=visible;}
         }
 
@@ -403,7 +429,7 @@ namespace Dice {
             if(waiting==null || !waiting.Ready(frame,now))return;
             EndWait(null);
             if(compact) {
-                // Shift+Space records a fresh exposure. Score those exact pixels once,
+                // Ctrl+Space records a fresh exposure. Score those exact pixels once,
                 // leaving the live vote intact while the editor is open.
                 RestoreMachine();
                 shown=null;
@@ -447,6 +473,12 @@ namespace Dice {
             } finally {shown=visible;}
         }
 
+        void EndEditing() {
+            editingSnapshot=false;
+            editLease?.Dispose();
+            editLease=null;
+        }
+
         internal void LabelSnapshot() {
             if(current==null)throw new InvalidOperationException("Open a photo or start the camera first.");
             if(Editor!=null)return;
@@ -456,8 +488,10 @@ namespace Dice {
             try {
                 status.Text="Saving photo...";
                 status.Refresh();
+                editingSnapshot=true;
                 WriteLabelSnapshot(out record);
-            } finally {status.Text=message;}
+            } catch {EndEditing();throw;}
+            finally {status.Text=message;}
             var editor=new LabelEditor(record,ClientSize,FinishLabels) {Dock=DockStyle.Fill};
             captureTimer.Stop();timer.Stop();
             Editor=editor;
@@ -469,6 +503,7 @@ namespace Dice {
         }
 
         void FinishLabels(bool saved) {
+            EndEditing();
             var panel=Editor;
             var record=panel.Session;
             if(saved) {

@@ -54,7 +54,7 @@ namespace Dice {
                 for(int i=2000;i<2400;i+=100)Expect(!watch.Ready(moved,i),"fresh views required");
                 Expect(watch.Ready(moved,2400) && watch.Expired(8000) && !watch.Ready(moved,8100),"bounded wait");
                 string root=Path.GetFullPath(app)+Path.DirectorySeparatorChar;
-                Expect(ReaderForm.CheckoutCaptures(root)==Path.GetFullPath("../local-data/captures"),
+                Expect(ReaderForm.CheckoutCaptures(root)==Path.GetFullPath("../local-data/incoming"),
                     "checkout snapshots follow the executable");
                 Expect(ReaderForm.CheckoutCaptures(Path.GetPathRoot(Path.GetFullPath(root)))==null,
                     "portable copy uses Windows storage");
@@ -339,9 +339,21 @@ namespace Dice {
                     Expect(form.DisplayedTotal==3,"live decision before snapshot");
                     Send(five,1);
                     Expect(form.CanLabelHeld(when) && !form.CanLabelHeld(when+901),"pin only a fresh held reading");
+                    string[] Saved()=>Directory.GetFiles(form.CaptureRoot,"annotation.json",SearchOption.AllDirectories);
+                    var earlier=Saved();
+                    form.PressWithCamera(simulatedMode,when,()=>Key(Keys.Shift|Keys.Space));
+                    var quick=Saved().Except(earlier).Single();
+                    Expect(form.Editor==null && passes==lockedCalls && form.DisplayedTotal==3 &&
+                        File.ReadAllText(quick).Contains("\"confirmed_as_shown\":true") &&
+                        File.ReadAllText(quick).Contains("\"value\":3") &&
+                        Frame.Load(Path.Combine(Path.GetDirectoryName(quick),"frame.png")).Data[(380*five.W+480)*4]==200,
+                        "Shift+Space saves the displayed value and exact selected exposure without editing");
+                    form.PressWithCamera(simulatedMode,when,()=>Key(Keys.Shift|Keys.Space));
+                    Expect(Saved().Length==earlier.Length+1,"quick save ignores repeated keys on one roll");
                     form.PressWithCamera(simulatedMode,when,()=>Key(Keys.Space));
                     Expect(form.Editor!=null && Application.OpenForms.Count==windows,"first camera Space opens inline labels directly");
                     var pinned=form.Editor.Session;
+                    Expect(File.Exists(Path.Combine(pinned.Folder,"editing")),"processing waits for open editor");
                     var originalPixels=Frame.Load(Path.Combine(pinned.Folder,"frame.png"));
                     var pinnedData=new System.Web.Script.Serialization.JavaScriptSerializer()
                         .Deserialize<System.Collections.Generic.Dictionary<string,object>>(
@@ -356,6 +368,7 @@ namespace Dice {
                         (bool)pinnedData["confirmed_frame"] && pinnedData["live_decision"]==null,
                         "Space immediately saves the chosen exposure and its exact vote without re-reading");
                     Key(Keys.Escape);
+                    Expect(!File.Exists(Path.Combine(pinned.Folder,"editing")),"cancel releases the exact frame for processing");
                     form.WaitForPhoto(when);
                     Send(five,13);
                     var fresh=form.Editor.Session;

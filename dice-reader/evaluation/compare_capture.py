@@ -220,7 +220,7 @@ def replay(root, candidate, selected, profile=None):
         source, result = Path(scratch)/"input.jsonl", Path(scratch)/"output.jsonl"
         with source.open("x", encoding="utf8") as f:
             for i, row in enumerate(selected):
-                folder = root/"captures"/row["session"]/row["frame_id"]
+                folder = root/row.get("stage","captures")/row["session"]/row["frame_id"]
                 item = replay_input(folder,row,Path(scratch),i,profile)
                 print(json.dumps(item),file=f)
         subprocess.run([RUNNER, "--replay", INSTALLED, candidate, source, result], cwd=PROJECT,
@@ -274,7 +274,7 @@ def outcome(counts):
 
 
 def roll_detail(row, root, folder):
-    frame = root/"captures"/row["session"]/row["frame_id"]/"frame.png"
+    frame = root/row.get("stage","captures")/row["session"]/row["frame_id"]/"frame.png"
     photo = escape(Path(os.path.relpath(frame,folder)).as_posix())
     title = escape(row["set"]+" / "+row["roll_id"])
     results = [row[role] for role in ROLES]
@@ -388,15 +388,17 @@ def compare(root, candidate, manifest, output,skip_corrupt=False,profile=None, *
             and model_hashes(candidate) == provenance["candidate"]
             and model_hashes(INSTALLED) == provenance["installed"], "Comparison inputs changed during replay")
     for row in selected:
-        folder = root/"captures"/row["session"]/row["frame_id"]
+        folder = root/row.get("stage","captures")/row["session"]/row["frame_id"]
         require(all(digest(folder/key) == value for key,value in row["hashes"].items()),
                 "Comparison capture changed during replay")
     if benchmark:
         benchmarks.load(root,benchmark,role,RUNNER,manifest)
         provenance.update(benchmark=benchmark.stem,excluded=batch["excluded"])
     label = "Reserved test" if reserved else "Development comparison"
+    unit="One reviewed frame per roll" if batch.get("unit")=="roll" else "First camera frame per roll"
+    if batch.get("unit")=="roll":label="Roll validation"
     report = dict(cohort="reserved" if reserved else "development",
-                  protocol=f"{label}. First camera frame per roll. Automatic count, single frame, "
+                  protocol=f"{label}. {unit}. Automatic count, single frame, "
                   "saved empty reference when available. Excludes decode and model loading. Includes first use. "
                   "Alternating reader order. Training exclusions are relative to the supplied manifest.",
                   provenance=provenance, frames=selected, skipped=skipped, **summarize(selected,result))

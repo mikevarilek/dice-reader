@@ -123,6 +123,11 @@ def current_training(root, skip_corrupt=False, *, export_only=False):
     from capture_loop import resolve
     links={}
     records,_=resolve(root,skip_corrupt,links=links)
+    from capture_policy import pool_mode
+    if pool_mode(root):
+        from roll_pool import organize,selected
+        records=organize(root,records,links,skip_corrupt)
+        return selected(root,records,"training")
     return commit(root,records,links,export_only=export_only,skip_corrupt=skip_corrupt)
 
 

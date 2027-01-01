@@ -121,13 +121,15 @@ On Windows with a Ryzen 7 5800, `python dice-reader/evaluation/smoke_capture_tri
 
 Capture checks for persistent changes outside known boxes as well as within them. The 4K test with a 48-pixel square checks the edge and motion logic with a controlled predictor. It cannot establish whether the ML detector will find a real die that small. [Generated scenes](checks/capture/CameraScenes.cs) cover a second object, brief movement, glare, exposure drift, noise, corrected misses and stale frames. Very low contrast can still fool both checks. A potential empty reference stays out of its own roll and a correction can invalidate it.
 
-In the [snapshot check](checks/capture/CaptureChecks.cs), a controlled predictor read 3 live and 5 from a later exposure with a changed mark. Space kept the original 3 and its exact photo without another prediction. Shift+Space saved the newer 5 with the live vote recorded separately. The [capture plan](learning/test_capture_plan.py) requests another example after either mistake. Only the saved prediction influences sampling weights.
+The [snapshot check](checks/capture/CaptureChecks.cs) read 3 live and 5 on a later exposure. **Shift+Space** saved the original 3 and its exact pixels once without opening the editor. **Space** opened that same exposure. **Ctrl+Space** requests a fresh exposure. A separate check confirms that review processing cannot move an open editor’s folder.
 
 [Physical camera checks](../TODO.md#physical-webcam-check) remain open.
 
 ### Automatic capture and trial splits
 
-The [camera shortcut test](checks/capture/CaptureChecks.cs) routes Space through a simulated live camera and verifies that the editor opens without setup. It checks the session ID, saved photo and prediction. [Trial tests](evaluation/test_compare_capture.py) cover automatic selection, delayed set identification, shared sets, duplicate photos, retries, existing assignments and changed reservations. The [short training check](evaluation/smoke_capture_trial.py) now selects its generated comparison fixtures automatically. See the [trial guide](../docs/guides/capture-trials.md) for the split rules.
+On Windows 11 x64 with a Ryzen 7 5800 CPU, `python -B dice-reader/release/build_capture.py` passed 272 checks including simulated camera input and package startup. The [roll checks](learning/test_roll_pool.py) assigned 17 of 20 generated throws to training and three to validation in one session. Reusing the same set and artwork did not alter the split.
+
+`python -B dice-reader/evaluation/smoke_capture_trial.py --roll-pool` ran one epoch with the local synthetic corpus and one generated camera record, using a different roll in the same session for validation. The candidate read all six dice on that bundled validation frame. This verifies integration only. Live Shift+Space timing and independent reviewer accuracy still need real-world checks.
 
 ### Split and packaging checks
 
@@ -137,7 +139,7 @@ From `dice-reader/`, `python evaluation/audit_splits.py` found no exact nonempty
 
 ### Capture intake
 
-[Process new captures](../docs/guides/review-loop.md#process-new-captures) builds a private report from the current eligible rolls. On a generated mixed roll, two independent agents wrote a draft and check. The next refresh requested human review. No agent decision became an approval. [Intake checks](learning/test_capture_intake.py) use generated crops to exercise appearance suggestions, duplicate checks, skipped work, physical IDs, orientation cues and reserved sets. [Proof tests](../blender-dice/validation/test_reproduction.py) cover comparison tracking and revised approvals. The matching thresholds still need testing on real collections.
+[Capture intake](../docs/guides/review-loop.md#process-new-captures) distinguishes automated acceptance from human decisions. The [intake checks](learning/test_capture_intake.py) exercise appearance suggestions, duplicate checks, skipped work, orientation cues and legacy reservations. Only training views supply Blender references. See the [synthetic library](../render-review/library.html) for rendered examples.
 
 ### Review trial
 

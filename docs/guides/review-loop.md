@@ -1,12 +1,12 @@
 # Turn a saved roll into a training example
 
-Use **Space** in [Capture](../../dice-reader/README.md) to save a roll. For training, correct what you know and fill in detailed mark boxes later. For [comparison or final test rolls](physical-rolls.md#capture-with-the-keyboard), complete the first snapshot in Capture. You can review the photos yourself or ask Codex to prepare drafts. The Windows reader keeps working without Python, an agent or a network connection.
+Press **Shift+Space** in [Capture](../../dice-reader/README.md) when the held count, types and values are correct. Use **Space** to fix a miss, unreadable die or wrong value. You can leave scoring boxes for independent review. **Ctrl+Space** takes a new photo for editing.
 
-Choose **Capture plan** to see missing faces and errors. The [trial guide](capture-trials.md) explains how to reserve comparison rolls, check identity suggestions and test a candidate reader.
+Choose **Capture plan** to see missing faces and errors. The [trial guide](capture-trials.md) explains automatic validation and candidate testing.
 
 ## Process new captures
 
-Ask Codex in this checkout to **process my new dice captures**. The [process-captures skill](../../skills/process-captures/SKILL.md) coordinates blind reviews, refreshes the current jobs and looks for useful Blender references. Independent reviewers see only their assigned pictures and task details. You decide which labels and physical IDs to approve. For a local summary without agents, open [Review Dice.cmd](../../Review%20Dice.cmd) and choose **Capture intake**.
+Ask Codex to **process my new dice captures**. The [process-captures skill](../../skills/process-captures/SKILL.md) coordinates independent readings and looks for useful Blender references. A complete reading that agrees with the confirmed photo can pass automatically. Difficult cases and a sample of routine rolls need a second independent reading. Two complete independent readings can add a separate missed die when they agree on all boxes and values and preserve your labels. An explicit empty tray or rejected box takes priority. Other disagreements and missing evidence go to review. Open [Review Dice.cmd](../../Review%20Dice.cmd) to resolve exceptions or inspect a sample. Opening the page never starts an agent.
 
 | Tab | What to check |
 |---|---|
@@ -28,15 +28,15 @@ Full processing can prepare a development proof for a ready, approved die. To tr
 
 1. Open [Review Dice.cmd](../../Review%20Dice.cmd) from the project folder. It rebuilds the private page and opens it in your browser. If you want drafts, ask Codex **“Review my new dice captures with agents.”** Reopen the page when that review finishes. Opening the page runs local image checks only.
 2. Check the full photo, including places without a box. Select a crop to zoom. Check green die outlines, yellow scoring marks and red rejected regions. Use **Add a box** for a miss. Remove an uncertain background box or redraw it if it includes a real die. Mark a real die with an unreadable number as unreadable. Confirm an empty photo explicitly.
-3. Enter a default set or tray ID. For mixed sets, fill in **Set for this die** on each exception. Enter a unique physical die ID only when you recognize that die. Enter a stable surface ID and any distinct artwork ID separately. Reuse the same IDs for later views of the same object. For empty photos, enter a tray ID. Use lowercase letters, digits, hyphens or underscores. Left and right describe one photo only. When the page suggests a match to an approved die, verify it before using its ID. Record the light and viewing angle if known. If identical dice cannot be distinguished, leave the physical ID blank. The reader can learn from the roll, and matching can wait.
-4. Choose **Approve for development** for each complete roll. **Hold** leaves it out. Select **Download decisions** before closing. Drag the downloaded JSON file onto **Review Dice.cmd**. The refreshed page shows imported rolls as **Approved**. The download contains labels and identifiers. Keep it private.
+3. Leave all IDs blank unless you want to help reproduce a die or background in Blender. Use short lowercase IDs for a known set and die. Describe the mat separately under **Surface ID**. Empty photos need no set or tray ID.
+4. For a manual decision choose **Approve for development** after checking the complete roll. **Hold** leaves it out. Select **Download decisions** before closing. Drag the downloaded JSON file onto **Review Dice.cmd**. The refreshed page shows imported rolls as **Approved**. The download contains labels and identifiers. Keep it private.
 5. Open **Die library** on the page. Approved views are grouped by set, type and physical die ID. Different prints of the same die help the [match-dice skill](../../skills/match-dice/SKILL.md) fit lettering, bevels, colors and surface patterns.
 
 To correct an approved roll, choose **Revise approval**, make the change and approve it again. Import the new file as usual. A revision must match the previous approval. The old JSON stays beside the current approval under its content hash. Refresh the library and refit any affected styles. Download and import **Hold** or **Withdraw approval** to keep it across refreshes. To resume, inspect the held photo and approve a new decision. A newer review can supersede an approval. Check the alert before reusing older evidence. The page warns before closing, including after you download a different subset.
 
 **Drafts with skipped boxes** show the original locations on the photo. Check each one, finish any missing labels and confirm you reviewed the skips. If the tray is empty, confirm that too. Approving a completed draft creates a separate training record. The original draft stays out of scoring and raw training exports.
 
-Camera photos enter a shared pool automatically. Record physical IDs here if you skipped them in Capture. [Trials](capture-trials.md#decide-which-dice-to-set-aside) divide that pool when needed. For an independent final test, reserve fresh sessions and physical sets in `local-data/splits.json` before opening them in Review Dice. The queue, active references and assisted export omit reserved records. Existing assignments remain in force. Earlier exports, cached crops and models remain on disk.
+The organizer assigns accepted rolls to [training or validation](capture-trials.md#decide-which-dice-to-set-aside) automatically. You can still revise either through Review Dice. A new approved view supersedes the earlier hold and preserves its history.
 
 
 ## Damaged records
@@ -50,11 +50,20 @@ The default operation stops and identifies a damaged camera record. Preserve the
 
 Run the first command without `--refresh` to open the page too. The Python review, preparation, audit, comparison and trial commands also accept `--skip-corrupt`. Read the warnings and exclusions before using the results. If the original roll ID cannot be recovered, treat surviving views as development material. A bypass does not repair files. A broken split policy, training overlap or invalid model still stops the operation.
 
-The review queue and camera patch builders check the whole collection for protected sessions, set IDs on individual dice, earlier views and duplicate files. If one die belongs to a comparison or reserved set, the entire roll stays out of training. New camera profiles and camera-derived caches carry source information. Recreate older exports that lack it before relying on these checks. An independent file copied outside the camera library cannot be traced automatically.
+The organizer keeps retries together and tracks duplicate images. Older explicitly protected records remain outside the development pool. If you move files outside the library the organizer cannot trace them.
 
 ## What the reader keeps
 
-The project executable saves to `local-data/captures/<session>/<frame>/`. Settings and personal calibration stay under `%LOCALAPPDATA%\DiceReader`. Git ignores the entire [private data folder](../../local-data/). Back it up separately. The app saves an original frame and prediction before opening the editor. Canceling the editor keeps both. Confirming a review adds `annotation.json`. The review tool keeps its own files alongside the collection and never rewrites those originals.
+Capture saves `frame.png` and `prediction.json` under `local-data/incoming/<session>/<frame>/`. Confirming the roll adds `annotation.json`. Cancelling preserves the photo and prediction. The review tool waits until the editor closes. Processing moves each complete frame folder while keeping the originals intact. `review.json` records the current decision for the selected view. Back up all of `local-data` separately from Git.
+
+| Folder | Contents |
+|---|---|
+| `processing/` | Waiting for independent readings |
+| `needs-review/` | Unresolved labels, skipped boxes or holds |
+| `dataset/training/` | Accepted training rolls and their earlier views |
+| `dataset/validation/` | Accepted validation rolls and their earlier views |
+| `excluded/` | Duplicate frames under different roll IDs |
+| `review/` and `dice/` | Review tasks, revisions and synthetic references |
 
 The queue uses one view per session and roll ID, preferring the latest saved annotation, then the most recent frame. It excludes imported files and demos. Changing the source creates a new review ID. A prior approval cannot silently transfer to changed pixels or labels. For unbiased scoring, the [evaluation protocol](physical-rolls.md) separately selects the first saved decision.
 
@@ -62,11 +71,11 @@ The queue uses one view per session and roll ID, preferring the latest saved ann
 
 Agent review is a separate development task requested in Codex. The agents inspect the images they are assigned. The app and launcher do not transmit photos or start agents. Keep sensitive content out of the tray and reserve sessions you do not want reviewed.
 
-1. Run `& ".\Review Dice.cmd" --refresh` or `python dice-reader/learning/capture_loop.py refresh`. Read `local-data/review/queue.json` and select batches from `local-data/review/intake.json`. Use only the current unblocked IDs. Keep each agent batch small, around four rolls. Skip jobs with a valid response for the requested stage.
+1. Run `python -B dice-reader/learning/capture_loop.py process` at each review stage. Read `local-data/review/queue.json` and select batches from `local-data/review/intake.json`. Use only the current unblocked IDs. Keep each agent batch small, around four rolls. Skip jobs with a valid response for the requested stage.
 2. For IDs in `draft`, assign a low-cost visual agent, initially GPT-6 Luna on low effort if available. Give it fresh context, the visual instructions below and only its task folders. Each agent writes `draft.json` in its own job directories. Preserve existing evidence. If a response is malformed, move it to a unique history filename in the same directory before retrying.
 3. Refresh. For IDs in `check`, give a second visual agent fresh context and the same visual instructions. Use GPT-6.1 Terra on medium effort if available. It writes `check.json` without seeing the first response. The queue escalates missing human labels, differences from a saved label or accepted reading, missed proposals, uncertain marks, d4s, 6/9 cues and a deterministic sample of about one in ten ordinary rolls. These model choices are starting points. Actual cost and accuracy depend on the images and available models.
 4. Refresh and inspect conflicts in the original image. An optional `resolution.json` in the same response format can propose an adjudication. Record the visual evidence and keep conflicting responses. Do not manufacture missing certainty, physical IDs or a human approval. Refresh again. Leave the user the review page, counts, unresolved questions and any errors.
-5. After human decisions, inspect `local-data/review/agent-stats.json` for the number of comparisons, flags and label differences per model and stage. Counts are relative to assisted human approvals. The second stage sees harder cases, so its raw edit rate cannot rank the models fairly. Run both on the same random sample for a cost comparison.
+5. Use `spot_checks` in the intake report to sample automatic decisions. After human decisions, inspect `local-data/review/agent-stats.json` for the number of comparisons, flags and label differences per model and stage. Counts are relative to assisted human approvals. The second stage sees harder cases, so its raw edit rate cannot rank the models fairly. Run both on the same random sample for a cost comparison.
 
 ### Visual instructions for one reviewer
 
@@ -104,10 +113,8 @@ python dice-reader/learning/capture_loop.py approve "$HOME/Downloads/decisions.j
 python dice-reader/learning/capture_loop.py export dice-v1
 ~~~
 
-**Import** copies existing snapshots from `%LOCALAPPDATA%\DiceReader\captures` and verifies the copies. It skips exact repeats and stops on conflicting files. **Approve** validates the downloaded decisions against active snapshot IDs, geometry, score ranges and reservations. Only the explicit decision file creates approved records. The review page runs locally without a web server. Pending edits stay in the tab until downloaded.
+**Import** copies existing snapshots from `%LOCALAPPDATA%\DiceReader\captures` and verifies the copies. It skips exact repeats and stops on conflicting files. **Approve** validates the downloaded decisions against active snapshot IDs, geometry, score ranges and reservations. Only a downloaded decision counts as manual approval. Automatic decisions record the independent reviewer evidence separately. The review page runs locally without a web server. Pending edits stay in the tab until downloaded.
 
-**Export** writes `dice-reader/out/cache/dice-v1/`. Use `photos/` with `--photos` for shape and numeral training. Use `no-die/` with `--extra-negative` to train the shape or guard classifier. The [local trial](capture-trials.md#run-a-local-comparison) does both when background patches are available. Each directory exists only when there are eligible regions. The manifest `assisted.json` records the source rolls and decisions. Unreadable dice, literal d10 tens and empty frames without explicit regions supply no training patches. Numbered d10 zero scores 10. An exact duplicate image under different approved rolls blocks export.
+**Export** writes `dice-reader/out/cache/dice-v1/`. Use `photos/` with `--photos` for shape and numeral training. Use `no-die/` with `--extra-negative` to train the shape or guard classifier. The [local trial](capture-trials.md#run-a-local-comparison) does both when background patches are available. Each directory exists only when there are eligible regions. The manifest `assisted.json` records the source rolls and decisions. Unreadable dice, literal d10 tens and empty frames without explicit regions supply no training patches. Numbered d10 zero scores 10. Processing routes duplicate photos under different roll IDs to `excluded/`. Export also rejects any remaining duplicate.
 
-These exports train the reading models. [Full-tray detector training](train-reader.md#include-real-trays-in-a-separate-experiment) reads complete in-app annotations directly.
-
-Keep the physical sets in both exports and any matching renders out of test folds. The trainer applies a named holdout to both positive and negative camera patches. Reserve the complete physical sets and sessions before export. Use the [training guide](train-reader.md) for experiments. Keep a separate checkpoint, evaluate both versions on the same withheld rolls, and inspect false detections and missed dice before replacing weights. The launcher never installs a model.
+Full trials use the same accepted training decisions for detector scenes and eligible reading patches. Validation views and their synthetic derivatives stay out of training.

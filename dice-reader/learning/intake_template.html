@@ -87,6 +87,11 @@ function backgrounds(){
   });
 }
 function review(){
+  if(data.spot_checks?.length){
+    const audit=el(content,'details');
+    el(audit,'summary','Spot-check '+data.spot_checks.length+' automatic decisions');
+    for(const id of data.spot_checks)link(el(audit,'p'),'Check roll '+id.slice(0,8),'index.html#'+id);
+  }
   el(content,'h2','Rolls that need attention');
   if(!data.pending.length){
     el(content,'p',data.active?'All active rolls have decisions.':'Press Space in Dice Reader to collect a roll. Confirm your labels, then refresh Review Dice.','box');return;
@@ -97,7 +102,7 @@ function review(){
       if(value!=='All' && value!==stage(r))continue;
       const card=el(grid,'article');pill(card,stage(r),!!r.blocked);
       photo(card,r.image,'Roll '+r.id,'photo');
-      el(card,'p',r.blocked||r.reasons.join(' · ')||'Confirm the labels and physical IDs.');
+      el(card,'p',r.blocked||r.reasons.join(' · ')||'Check the dice and scoring marks.');
       link(card,'Inspect roll '+r.id.slice(0,8),'index.html#'+r.id);
     }
   });
@@ -167,7 +172,7 @@ function analysis(){
   }
   link(content,'Open the capture plan','plan.html');
 }
-$('status').textContent=count(data.active,'active roll')+' · '+data.approved+' approved · '+data.candidates.length+(data.candidates.length===1?' verified die':' verified dice');
+$('status').textContent=count(data.active,'active roll')+' · '+data.approved+' accepted ('+data.automatic+' automatic) · '+data.training_jobs.length+' training · '+data.validation_jobs.length+' validation · '+data.candidates.length+(data.candidates.length===1?' verified die':' verified dice');
 for(const [key,n] of Object.entries(data.excluded))if(n)pill($('counts'),n+' '+key,true);
 const pages={'Review':review,'Blender references':match,'Backgrounds':backgrounds,'Lookalikes':similar,'Results':analysis};
 for(const [title,render] of Object.entries(pages)){

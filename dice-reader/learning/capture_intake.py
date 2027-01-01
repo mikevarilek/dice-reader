@@ -193,6 +193,13 @@ def backgrounds(root, cards, records, blocked, training, skip_corrupt):
 
 
 def trial_advice(root,records,links,blocked,training):
+    from capture_policy import pool_mode
+    if pool_mode(root):
+        from roll_pool import selected
+        training.update(selected(root,records,"training"))
+        held=selected(root,records,"validation")
+        return f"{len(training)} training rolls and {len(held)} validation rolls. "+(
+            "Ready for a trial." if training and held else "Process at least two different rolls.")
     if blocked:
         return "Resolve duplicate photos or invalid replies before a trial."
     if not any(r[4] for r in records.values()):
@@ -237,7 +244,13 @@ def intake(root, cards, groups, records, links, counts, summary, skip_corrupt=Fa
                     blocked=blocked.get(c["id"])) for c in cards if c["status"]!="approved" or c["id"] in blocked]
     training = set()
     advice = trial_advice(root,records,links,blocked,training) if cards else "Capture a few rolls to begin."
+    audit=[c["id"] for c in cards if c.get("automatic") and int(c["id"],16)%10==0]
+    duplicate_count=sum(1 for _ in (root/"excluded").glob("*/*/frame.png"))
+    if duplicate_count:
+        counts["excluded frames"]=duplicate_count
     report = dict(active=len(cards), approved=summary["approved"], pending=pending, excluded=counts,
+                  spot_checks=audit,automatic=sum(c.get("automatic",False) for c in cards),
+                  validation_jobs=[c["id"] for c in cards if c.get("destination")=="validation" and c["status"]=="approved"],
                   batches=batches, blocked=blocked, breakdown=diagnostics(records),
                   next_photos=summary["requests"], live=summary["live_failures"], saved=summary["failures"],
                   trial=advice, training_jobs=sorted(training),

@@ -24,17 +24,52 @@ def identifiers(labels):
     return {v.strip().casefold() for v in values if v.strip()}
 
 
+def roll_key(p):
+    return p["session"].casefold()+"/"+p["roll_id"]
+
+
+def pool_mode(root):
+    return (root/"incoming").is_dir() or (root/"dataset").is_dir()
+
+
+def capture_folders(root):
+    if not pool_mode(root):
+        yield from sorted((root/"captures").glob("*/*"))
+        return
+    seen=set()
+    for stage in ("captures","incoming","processing","needs-review","dataset/training","dataset/validation"):
+        for folder in sorted((root/stage).glob("*/*")):
+            if not folder.is_dir():
+                continue
+            if folder.resolve()!=folder or folder.parts[-2:] in seen:
+                raise ValueError(f"Repeated or linked frame at {folder}")
+            seen.add(folder.parts[-2:])
+            if (folder/"editing").exists():
+                continue
+            yield folder
+
+
 def registry(root):
     file=root/"roles.json"
     keys=("sessions","sets","images","artwork")
     if not file.exists():
-        if (root/"review/roles-required").exists():
+        if (root/"review/roles-required").exists() or (root/"review/rolls-required").exists():
             raise ValueError("Restore missing roles.json before using captures")
         return {k:{} for k in keys}
     data=read(file)
-    if any(not isinstance(data.get(k),dict) or any(role not in ("training","comparison","reserved")
+    if any(not isinstance(data.get(k),dict) or any(role not in ("training","comparison","reserved","validation")
            for role in data[k].values()) for k in keys):
         raise ValueError("Invalid roles.json")
+    if (root/"review/rolls-required").exists() and "rolls" not in data:
+        raise ValueError("Restore missing roll assignments before continuing")
+    if "rolls" in data:
+        if not pool_mode(root) or not isinstance(data["rolls"],dict) or not isinstance(data.get("owners"),dict):
+            raise ValueError("Restore the roll folders and assignments")
+        if any(r not in ("training","validation") for r in data["rolls"].values()):
+            raise ValueError("Invalid roll assignment")
+        for image,role in data["images"].items():
+            if role in ("validation","training") and data["rolls"].get(data["owners"].get(image))!=role:
+                raise ValueError("Inconsistent image and roll assignments")
     return data
 
 
@@ -79,7 +114,8 @@ def eligible(root, sessions, sets, *, skip_corrupt=False, validate=None, links=N
                       for s in read(root/"splits.json").get(role+"_artwork",[])} if (root/"splits.json").exists() else set()
     roll_sets = defaultdict(set)
     by_image, by_roll = defaultdict(set), defaultdict(set)
-    for folder in sorted((root/"captures").glob("*/*")):
+    pooled=pool_mode(root)
+    for folder in capture_folders(root):
         if not folder.is_dir():
             continue
         key = (folder.parent.name,folder.name)
@@ -97,7 +133,7 @@ def eligible(root, sessions, sets, *, skip_corrupt=False, validate=None, links=N
                     or ids[2]!=folder.name or not re.fullmatch(r"/Date\((\d+)\)/",p["time"])):
                 raise ValueError("Invalid capture identity or time")
             key = tuple(ids[:2])
-            if digest and state["images"].get(digest.hex(),"training")!="training":
+            if digest and state["images"].get(digest.hex(),"training") in ("comparison","reserved"):
                 blocked.add(key)
             # A portable import or an old copy of splits.json can omit the
             # original reservation. Honor the group embedded at capture too.
@@ -117,7 +153,7 @@ def eligible(root, sessions, sets, *, skip_corrupt=False, validate=None, links=N
             a = read(folder/"annotation.json") if (folder/"annotation.json").exists() else None
             groups.update(identifiers(a or {}))
             decision = root/"review"/fingerprint(folder)[:20]/"approved.json"
-            if decision.with_name("hold.json").exists() and links is None:
+            if decision.with_name("hold.json").exists() and links is None and not pooled:
                 blocked.add(key)
             if decision.exists():
                 record = read(decision)
@@ -126,7 +162,7 @@ def eligible(root, sessions, sets, *, skip_corrupt=False, validate=None, links=N
                 groups.update(identifiers(record["labels"]))
                 groups.update(identifiers(record["annotation"]))
                 artwork=record["annotation"].get("artwork")
-                if artwork and (artwork in reserved_artwork or state["artwork"].get(artwork,"training")!="training"):
+                if not pooled and artwork and (artwork in reserved_artwork or state["artwork"].get(artwork,"training")!="training"):
                     blocked.add(key)
             roll_sets[key].update(groups)
             if collection in ("comparison", "reserved"):
@@ -172,12 +208,15 @@ def active_references(root=DATA,skip_corrupt=False):
     """Resolve current approved views without trusting a cached library index."""
     rows,_ = eligible(root,*rules(root),skip_corrupt=skip_corrupt)
     latest = {}
+    state=registry(root)
     for folder,p,a in rows:
         key = (p["session"],p["roll_id"])
         stamp = (a is not None,int(p["time"][6:-2]),p["frame_id"])
         if key not in latest or stamp>latest[key][0]:
-            latest[key] = stamp,folder
-    for _,folder in latest.values():
+            latest[key] = stamp,folder,p
+    for _,folder,p in latest.values():
+        if pool_mode(root) and (folder.parent.parent!=root/"dataset/training" or state.get("rolls",{}).get(roll_key(p))!="training"):
+            continue
         job = fingerprint(folder)[:20]
         path = root/"review"/job/"approved.json"
         if path.exists():
@@ -190,7 +229,7 @@ def active_references(root=DATA,skip_corrupt=False):
 def validate_sources(style,root=DATA,skip_corrupt=False):
     if "raw_sources" in style:
         rows,_=eligible(root,*rules(root),skip_corrupt=skip_corrupt)
-        active={fingerprint(f) for f,_,_ in rows}
+        active={fingerprint(f) for f,_,_ in rows if not pool_mode(root) or f.parent.parent==root/"dataset/training"}
         if not set(style["raw_sources"])<=active:
             raise ValueError("Camera training data is stale or reserved. Export the labels again.")
     if "capture_sources" not in style:
@@ -212,7 +251,7 @@ def validate_surface(profile,root=DATA):
         a=decision["annotation"]
         note=root/"review"/key/("background-"+stamp+".json")
         item=read(note)
-        if (state["sessions"].get(a["session"].casefold())=="training" and
+        if ((state.get("rolls",{}).get(roll_key(a))=="training" if pool_mode(root) else state["sessions"].get(a["session"].casefold())=="training") and
                 item["status"] in ("new","covered") and item["job"]==job and item["revision"]==stamp and
                 profile["surface"]==a.get("surface")==item["surface"] and
                 profile.get("artwork","")==a.get("artwork","") and

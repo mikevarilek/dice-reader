@@ -1,5 +1,7 @@
 # Render dice in Blender
 
+[Browse the synthetic dice and backgrounds](../render-review/library.html). Run `python -B blender-dice/galleries/build_library.py` from the checkout root to update the standalone page after rendering. It reads completed batches under `render-review` and groups random variations under their design.
+
 Choose the output you need. Run the commands from the repository root. Use Blender 5.0 and installed Windows fonts for rendering. Use Python 3.12 with the [analysis dependencies](../requirements.txt) for checks and galleries.
 
 | I want to… | Start here |
