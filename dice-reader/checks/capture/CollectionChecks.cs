@@ -75,17 +75,24 @@ namespace Dice {
             }
             var pixels=new Frame(100,80,new byte[100*80*4]);
             var guess=new Read {Box=new Rectangle(3,4,30,30),Sides=6,Guess=2,Accepted=true};
-            var session=new LabelSession(pixels,root,"s","r","f",false,new[]{guess},"jade","",6);
+            var session=new LabelSession(new PendingSnapshot(pixels,Path.Combine(root,"draft"),"f","{}"),"s","r",false,new[]{guess},"jade","",6);
             session.Skip();
             Expect(!session.Complete && !session.Empty,"skipping last box cannot confirm empty");
             session.Undo();
             Expect(session.Body==guess.Box && session.Complete,"undo skip reopens candidate");
             session.Skip();
             session.Save();
-            Expect(!session.Empty && File.ReadAllText(Path.Combine(root,"annotation.json")).Contains("\"skipped_boxes\":[[3,4,30,30]]"),
+            Expect(!session.Empty && File.ReadAllText(Path.Combine(session.Folder,"annotation.json")).Contains("\"skipped_boxes\":[[3,4,30,30]]"),
                 "all skipped saved as a draft");
-            var unnamed=new LabelSession(pixels,Directory.CreateDirectory(Path.Combine(root,"pool")).FullName,
-                "s","r","first",false,new[]{guess},"","",6);
+            var original=File.ReadAllText(Path.Combine(session.Folder,"annotation.json"));
+            bool collision=false;
+            try {session.Snapshot.Publish("replacement");}
+            catch(IOException) {collision=true;}
+            Expect(collision && File.ReadAllText(Path.Combine(session.Folder,"annotation.json"))==original &&
+                !Directory.EnumerateDirectories(fixtureRoot,".saving-*").Any(),
+                "a failed publish removes temporary files and preserves the existing capture");
+            var unnamed=new LabelSession(new PendingSnapshot(pixels,Path.Combine(root,"pool"),"first","{}"),
+                "s","r",false,new[]{guess},"","",6);
             unnamed.DieSet="bad name";
             Decline(()=>unnamed.Add(),"invalid optional set ID rejected");
             unnamed.DieSet="";
@@ -93,7 +100,7 @@ namespace Dice {
             unnamed.Save();
             Expect(File.Exists(Path.Combine(unnamed.Folder,"annotation.json")) &&
                 !File.Exists(Path.Combine(root,"splits.json")),"save without set, die ID or split policy");
-            var labels=new LabelSession(pixels,old,"s","r","f",false,
+            var labels=new LabelSession(new PendingSnapshot(pixels,old,"f","{}"),"s","r",false,
                 new[]{guess,new Read {Box=new Rectangle(50,4,30,30),Sides=6,Guess=3,Accepted=true}},"jade","",6);
             labels.DieId="a";labels.Add();
             labels.DieId="a";labels.Add();

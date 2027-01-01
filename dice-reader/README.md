@@ -28,7 +28,7 @@ Capture can also learn a background from a steady, clear tray. It checks for sma
 **Recording includes the entire camera frame, even outside a selected tray.** Check what is visible first. Recording is off until you start it.
 
 1. Wait for live video. Press **F9** or click **Record**. The red **Stop** button shows elapsed video time. Recording targets 30 fps at the delivered resolution. The title bar shows the measured rate and the number of frames skipped by the encoder. The reader still checks the latest image about ten times per second. It leaves out audio, controls, guides and boxes.
-2. Include a few seconds of an empty tray, then roll, let the dice settle and pick them up. Press **F8** to flag a problem. **Space** still saves the original photo for correction. Video pauses while you label.
+2. Include a few seconds of an empty tray, then roll, let the dice settle and pick them up. Press **F8** to flag a problem. Press **Space** to review the original photo and save corrections. Video pauses while you label.
 3. Press **F9** again. Wait for the save message, then click **Recordings**. Switching to More tools, opening camera settings, disconnecting or closing the app also ends the clip.
 
 Capture prefers a supported mode at 30 fps or higher, then favors higher resolution. A saved camera setting takes priority. If your camera delivers fewer than 30 frames per second, the clip keeps that slower timing. Faster cameras supply up to 30 distinct frames per second.
@@ -39,7 +39,7 @@ Clips stay on disk until you remove them. Recording uses Windows H.264 compressi
 
 ## Investigate a bad reading
 
-**Press F8 in the live view when something goes wrong.** The reader marks that moment in the local log and keeps watching the roll. F8 saves no photo. If the boxes or values are wrong, also press **Space** and correct them while the roll is still visible. This gives us the original pixels to replay. For a long wait or a disappearing total, flag it even if you can't save a photo.
+**Press F8 in the live view when something goes wrong.** The reader marks that moment in the local log and keeps watching the roll. F8 saves no photo. If the boxes or values are wrong, also press **Space** and save your corrections while the roll is still visible. This gives us the original pixels to replay. For a long wait or a disappearing total, flag it even if you can't save a photo.
 
 The app automatically writes local diagnostics to `local-data/diagnostics/` in this checkout. A standalone copy uses `%LOCALAPPDATA%\DiceReader\diagnostics`. The log contains times, session and roll IDs, model and app hashes, camera format and available controls, detector proposals, per-die guesses, scores, votes, releases, save outcomes, corrections and errors. The app sends nothing out. Logs contain no images, video, audio or free-form notes. Video recording is a separate action.
 
@@ -56,7 +56,9 @@ From the repository root, run `python dice-reader/evaluation/reader_diagnostics.
 
 ## Collect camera photos
 
-Check the count and all displayed values. **Shift+Space** saves the exact held camera frame and confirms the whole roll without opening the editor. Wait for “Saved as shown”. A repeated press on the same roll does nothing. Use **Space** if the app is unsure, the numbers are wrong or you need to fix a saved result.
+Check the count and every displayed value. If they’re correct, **Shift+Space** confirms the whole roll and saves the exact camera frame behind it. You can confirm a reading even when the reader withholds the total. If it shows “No dice detected”, use this shortcut only when the tray is empty.
+
+Wait for “Saved as shown”. A repeated press won’t save a duplicate. Press **Space** to fill in a question mark, add a missed die, or correct a saved result.
 
 Ask Codex to [process the captures](../skills/process-captures/SKILL.md). Independent visual review fills in scoring boxes. Rolls with matching readings pass automatically. Resolve exceptions in [Review Dice.cmd](../Review%20Dice.cmd). Processing assigns about 15% of accepted rolls to validation. [Check the training count](../docs/guides/review-loop.md#process-new-captures) without moving photos, or [start a trial](../docs/guides/capture-trials.md).
 
@@ -78,13 +80,13 @@ Ask Codex to [process the captures](../skills/process-captures/SKILL.md). Indepe
 | **M** | Switch between the die and its scoring ink. Editing the outer box clears the ink box. |
 | **Delete** / **Ctrl+Z** | Skip a box or undo the last action, including a skip or **No die**. |
 | **Ctrl+D** | Edit the default set and lighting. Use **Die set** to override the default for this box. Enter a **Die ID** such as `blue-1` and reuse it for later views of that die. **Enter** advances through the fields. |
-| **Ctrl+S** / **Esc** | Save labels or exit review. Press **Esc** again to discard edits. |
+| **Ctrl+S** / **Esc** | Save labels or discard the review. If you made edits, press **Esc** twice to discard. |
 
 **Save draft** appears if you skip any boxes. Capture withholds the total and keeps this frame out of empty tray detection. Use **Space** to finish the same roll, or finish a training draft in Review Dice. For comparison rolls, use **Ctrl+Z** to resolve skips before saving. A later snapshot cannot replace the first one for scoring.
 
-The app saves the original photo before review. This checkout writes to `local-data/incoming/<session>/<frame>/` at the project root. A copy outside the project uses `%LOCALAPPDATA%\DiceReader\captures\`. Keep the entire folder. The photo is `frame.png`. Capture stores its reading and any separate live decision in `prediction.json`. Your confirmed labels go in `annotation.json`.
+The editor holds the photo in memory until you save. Discarding a review leaves no new photo, prediction or labels. Any earlier save of that roll stays intact. This checkout writes to `local-data/incoming/<session>/<frame>/` at the project root. A copy outside the project uses `%LOCALAPPDATA%\DiceReader\captures\`. Keep the entire folder. The photo is `frame.png`. Capture stores its reading and any separate live decision in `prediction.json`. Your confirmed labels go in `annotation.json`.
 
-The prediction includes the reader version, SHA-256 hashes of the executable and all thirteen models, the camera mode and the settings the driver reports at save time. Controls such as focus, exposure, gain and white balance vary by camera. Automatic settings may change between the exposure and the save, especially on a paused frame.
+The prediction includes the reader version, SHA-256 hashes of the executable and all thirteen models, the camera mode and the settings the driver reports when you open the editor or press **Shift+Space**. Controls such as focus, exposure, gain and white balance vary by camera. Automatic settings may change between the exposure and the settings check, especially on a paused frame.
 
 Camera snapshots record lens settings even when the [angle guides](#angle-guides) are hidden. In `prediction.json`, `camera_lens` contains the horizontal, vertical and diagonal fields of view in degrees, focal lengths and optical center in full-frame pixels, and the calibration source. Capture prefers a manual correction for the current view, then checks the camera. The source distinguishes measured distances, a typed angle, frame or format calibration, and estimates from the driver.
 

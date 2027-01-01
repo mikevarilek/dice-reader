@@ -168,7 +168,7 @@ namespace Dice {
                     Screen("labels");
                     void Press(Keys key) {Expect(form.Editor.HandleKey(key),key.ToString());}
                     Press(Keys.Control|Keys.S);
-                    Expect(!File.Exists(Path.Combine(session.Folder,"annotation.json")),"no unconfirmed save");
+                    Expect(!Directory.Exists(session.Folder),"an unconfirmed save writes nothing");
                     Key(Keys.Tab);Press(Keys.Shift|Keys.Tab);
                     Expect(session.Sides==firstRead.Sides,"type cycle");
                     void Choose(int n) {
@@ -199,9 +199,15 @@ namespace Dice {
                         "individual set survives save and revisit");
                     Expect(again.Revisited && again.Score=="20" && again.Sides==20 && again.Remaining==6 &&
                         again.DieId=="mint-1" && again.Items.Count==0,"same roll reopens skipped boxes and IDs");
-                    var json=File.ReadAllText(Path.Combine(again.Folder,"prediction.json"));
+                    var json=again.Snapshot.PredictionJson;
                     Expect(json.Contains("\"total\":40"),"corrections never replace predictions");
+                    var priorLabels=Labels(session);
+                    Press(Keys.N);
                     Press(Keys.Escape);
+                    Expect(form.Editor!=null && !Directory.Exists(again.Folder),"discard asks before dropping edits");
+                    Press(Keys.Escape);
+                    Expect(form.Editor==null && !Directory.Exists(again.Folder) && Labels(session)==priorLabels,
+                        "discarding changes preserves the earlier save");
                     form.Demo(true);
                     form.LabelSnapshot();
                     Expect(!form.Editor.Session.Revisited && form.Editor.Session.Remaining==5,"new roll drops corrections");
@@ -381,7 +387,7 @@ namespace Dice {
                     Screen("camera-advice");
                     form.WaitForPhoto(when);
                     Send(plain,13);
-                    Expect(!File.Exists(Path.Combine(form.Editor.Session.Folder,"empty.png")),
+                    Expect(form.Editor.Session.Snapshot.Reference==null,
                         "automatic reference from this roll is never saved with the photo");
                     Key(Keys.Escape);
                     Send(three,14);
@@ -404,11 +410,11 @@ namespace Dice {
                     form.PressWithCamera(simulatedMode,when,()=>Key(Keys.Space));
                     Expect(form.Editor!=null && Application.OpenForms.Count==windows,"first camera Space opens inline labels directly");
                     var pinned=form.Editor.Session;
-                    Expect(File.Exists(Path.Combine(pinned.Folder,"editing")),"processing waits for open editor");
-                    var originalPixels=Frame.Load(Path.Combine(pinned.Folder,"frame.png"));
+                    Expect(!Directory.Exists(pinned.Folder),"opening the editor creates no capture");
+                    var originalPixels=pinned.Image;
                     var pinnedData=new System.Web.Script.Serialization.JavaScriptSerializer()
                         .Deserialize<System.Collections.Generic.Dictionary<string,object>>(
-                            File.ReadAllText(Path.Combine(pinned.Folder,"prediction.json")));
+                            pinned.Snapshot.PredictionJson);
                     Expect((string)pinnedData["collection"]=="pool" && (string)pinnedData["set"]=="" &&
                         !pinnedData.ContainsKey("session_sets") &&
                         (string)pinnedData["session"]==Directory.GetParent(pinned.Folder).Name &&
@@ -417,16 +423,17 @@ namespace Dice {
                     Expect(passes==lockedCalls && pinned.Score=="3" && ReferenceEquals(pinned.Image,three) &&
                         originalPixels.Data[(380*five.W+480)*4]==200 && (int)pinnedData["total"]==3 &&
                         (bool)pinnedData["confirmed_frame"] && pinnedData["live_decision"]==null,
-                        "Space immediately saves the chosen exposure and its exact vote without re-reading");
+                        "Space pins the chosen exposure and its exact vote without re-reading");
                     Key(Keys.Escape);
-                    Expect(!File.Exists(Path.Combine(pinned.Folder,"editing")),"cancel releases the exact frame for processing");
+                    Expect(!Directory.Exists(pinned.Folder) && File.Exists(quick) && Saved().Length==earlier.Length+1,
+                        "discard leaves only the earlier quick save");
                     form.WaitForPhoto(when);
                     Send(five,13);
                     var fresh=form.Editor.Session;
-                    var savedPixels=Frame.Load(Path.Combine(fresh.Folder,"frame.png"));
+                    var savedPixels=fresh.Image;
                     var codec=new System.Web.Script.Serialization.JavaScriptSerializer();
                     var snapshot=codec.Deserialize<System.Collections.Generic.Dictionary<string,object>>(
-                        File.ReadAllText(Path.Combine(fresh.Folder,"prediction.json")));
+                        fresh.Snapshot.PredictionJson);
                     var live=(System.Collections.Generic.Dictionary<string,object>)snapshot["live_decision"];
                     var hashes=(System.Collections.Generic.Dictionary<string,object>)snapshot["model_sha256"];
                     Expect(hashes.Count==13 && hashes.ContainsKey("locator.onnx")
@@ -437,8 +444,9 @@ namespace Dice {
                         savedPixels.Data[(380*five.W+480)*4]==30 && (int)snapshot["total"]==5 &&
                         !(bool)snapshot["confirmed_frame"] && (int)live["total"]==3 && (string)live["roll_id"]==priorId,
                         "one fresh read of the saved print, live vote recorded separately");
-                    Expect(File.Exists(Path.Combine(fresh.Folder,"empty.png")),"retain preceding empty tray for replay");
+                    Expect(fresh.Snapshot.Reference!=null,"retain preceding empty tray for replay");
                     Key(Keys.Escape);
+                    Expect(!Directory.Exists(fresh.Folder),"discard drops the fresh photo and its reference");
                     Send(five,2);
                     Expect(passes==lockedCalls+1 && form.DisplayedTotal==3,"snapshot leaves the live vote intact");
 
@@ -447,7 +455,7 @@ namespace Dice {
                     Send(plain,13);
                     var next=form.Editor.Session;
                     Expect(priorId!=form.CaptureRollId && next.Body.IsEmpty &&
-                        !File.ReadAllText(Path.Combine(next.Folder,"prediction.json")).Contains("\"total\":3"),
+                        !next.Snapshot.PredictionJson.Contains("\"total\":3"),
                         "movement during Space cannot attach the old live result");
                     Key(Keys.Escape);
 
@@ -458,6 +466,28 @@ namespace Dice {
                     Expect(form.Editor!=null && passes==beforePending+3 && form.Editor.Session.Score=="3" &&
                            form.Editor.Session.Confirmed,"Space during acquisition uses the first decision without a fourth read");
                     Key(Keys.Escape);
+                    Send(three,10);
+                    var warnedRoll=form.DisplayedRoll;
+                    warnedRoll.Problem=DieLocator.Clipped;
+                    var visibleDie=warnedRoll.Dice.Single();
+                    var priorFiles=Saved();
+                    void SaveShown(long time)=>form.PressWithCamera(simulatedMode,time,()=>Key(Keys.Shift|Keys.Space));
+                    SaveShown(when+901);
+                    Expect(Saved().Length==priorFiles.Length,"stale warning cannot save");
+                    visibleDie.Accepted=false;
+                    SaveShown(when);
+                    Expect(Saved().Length==priorFiles.Length,"a question mark needs an edit before saving");
+                    visibleDie.Accepted=true;
+                    SaveShown(when);
+                    string checkedPhoto=Saved().Except(priorFiles).Single();
+                    Expect(form.DisplayedTotal==null && form.Editor==null &&
+                        File.ReadAllText(checkedPhoto).Contains("\"value\":3") &&
+                        File.ReadAllText(checkedPhoto).Contains("\"confirmed_as_shown\":true") &&
+                        File.ReadAllText(Path.Combine(Path.GetDirectoryName(checkedPhoto),"prediction.json"))
+                            .Contains(DieLocator.Clipped),
+                        "human confirmation preserves the machine warning and withheld total");
+                    SaveShown(when);
+                    Expect(Saved().Length==priorFiles.Length+1,"only one confirmation for the warned roll");
                     simulatedMode=null;
                     Send(plain,1);
                     Expect(!advisory.Visible,"no camera warnings after disconnect");

@@ -56,7 +56,7 @@ The organizer keeps retries together and tracks duplicate images. Older explicit
 
 ## What the reader keeps
 
-Capture saves `frame.png` and `prediction.json` under `local-data/incoming/<session>/<frame>/`. Confirming the roll adds `annotation.json`. Cancelling preserves the photo and prediction. The review tool waits until the editor closes. Processing moves each complete frame folder while keeping the originals intact. `review.json` records the current decision for the selected view. Back up all of `local-data` separately from Git.
+When you save, Capture puts `frame.png`, `prediction.json` and `annotation.json` together under `local-data/incoming/<session>/<frame>/`. Discarding the review creates no files. Processing moves each complete frame folder while keeping the originals intact. `review.json` records the current decision for the selected view. Back up all of `local-data` separately from Git.
 
 | Folder | Contents |
 |---|---|

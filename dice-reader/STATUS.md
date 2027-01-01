@@ -119,6 +119,18 @@ python $eval installed "$d/default-ref" --suite locator-check --reference
 
 ## Capture
 
+### Edge warnings and Shift+Space
+
+The [locator](capture/recognition/DieLocator.cs) checks whether a detected box reaches the border or a model proposal supports a clipped outline. A stray outline alone no longer triggers an edge warning. [Shift+Space](README.md#collect-camera-photos) lets you confirm readable dice when the total is withheld. The saved prediction retains the warning and the missing total.
+
+On Windows x64 with a Ryzen 7 5800, the [installed reader checks](out/evaluations/edge-2c9671e/build1.log) passed 313 checks. We replayed 25 saved 4K photos from one development session with the same 13 models before and after the change. Every box and individual reading stayed the same. The reader showed 17 totals instead of 10. All seven additional totals matched the saved labels. Both versions showed 20 on one roll labeled 32. These photos helped develop the change and do not measure independent accuracy.
+
+From the checkout root, run the following with the local [input list](out/evaluations/edge-2c9671e/inputs.jsonl) and an unused output filename. The list points to the original camera folders and may need updating after processing. Compare [earlier](out/evaluations/edge-2c9671e/before.jsonl) and [installed](out/evaluations/edge-2c9671e/installed.jsonl) results. The [4K video replay](out/evaluations/edge-2c9671e/retest.replay.json) still withheld the total when a fifth die was clipped.
+
+~~~powershell
+.\dice-reader\out\evaluations\capture\CaptureChecks.exe --locator dice-reader/out/capture/DiceReader installed dice-reader/out/evaluations/edge-2c9671e/inputs.jsonl dice-reader/out/evaluations/edge-2c9671e/repeat.jsonl
+~~~
+
 ### Session and review checks
 
 The [session checks](checks/capture/CollectionChecks.cs) cover conflicting assignments, older labels, simulated camera controls and skipped boxes. The [review tests](learning/test_capture_loop.py) exercise split changes, physical IDs after box reordering, draft approval and exclusion of incomplete rolls from scoring and exports. See [review and recovery](../docs/guides/review-loop.md).
@@ -156,7 +168,7 @@ On Windows with a Ryzen 7 5800, `python dice-reader/evaluation/smoke_capture_tri
 
 Capture checks for persistent changes outside known boxes as well as within them. The 4K test with a 48-pixel square checks the edge and motion logic with a controlled predictor. It cannot establish whether the ML detector will find a real die that small. [Generated scenes](checks/capture/CameraScenes.cs) cover a second object, brief movement, glare, exposure drift, noise, corrected misses and stale frames. Very low contrast can still fool both checks. A potential empty reference stays out of its own roll and a correction can invalidate it.
 
-The [snapshot check](checks/capture/CaptureChecks.cs) read 3 live and 5 on a later exposure. **Shift+Space** saved the original 3 and its exact pixels once without opening the editor. **Space** opened that same exposure. **Ctrl+Space** requests a fresh exposure. A separate check confirms that review processing cannot move an open editor’s folder.
+The [snapshot check](checks/capture/CaptureChecks.cs) read 3 live and 5 on a later exposure. **Shift+Space** saved the original 3 and its exact pixels once without opening the editor. **Space** opened that same exposure. **Ctrl+Space** requests a fresh exposure. The editor keeps the photo in memory until Save. The checks confirm that discarding a fresh photo or a reopened roll creates no capture folder and leaves earlier saves intact.
 
 [Physical camera checks](../TODO.md#physical-webcam-check) remain open.
 

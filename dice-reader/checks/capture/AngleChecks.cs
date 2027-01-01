@@ -22,7 +22,7 @@ namespace Dice {
                         SetGuide(manual,GuideMethod.Measure);
                         ToggleAngles();
                     }
-                    WriteLabelSnapshot(out labels);
+                    labels=PrepareLabels();
                 } finally {
                     current.CaptureLens=original;
                     trayArea=crop;
@@ -48,12 +48,12 @@ namespace Dice {
             var sensor=new Size(1920,1080);
             var offset=new Point(280,130);
             var missing=form.CroppedLensFixture(sensor,offset,null);
-            var raw=LensFile(missing,"prediction");
+            var raw=(Json)new JavaScriptSerializer().DeserializeObject(missing.Snapshot.PredictionJson);
             Expect(raw["camera_lens"]==null && ((Json)((object[])raw["predictions"])[0])["view_angle_deg"]==null,
                    "unavailable driver calibration saves unknown angles without prompting");
             var manual=AngleGuide.Measured(sensor,100,50);
             var labels=form.CroppedLensFixture(sensor,offset,manual);
-            var data=LensFile(labels,"prediction");
+            var data=(Json)new JavaScriptSerializer().DeserializeObject(labels.Snapshot.PredictionJson);
             var lens=(Json)data["camera_lens"];
             Expect(form.ActiveGuide==null && (string)lens["source"]=="measured" &&
                    Math.Abs(Convert.ToDouble(lens["horizontal_fov_deg"])-90)<.0001 &&
@@ -68,6 +68,8 @@ namespace Dice {
             labels.Add();
             while(!labels.Body.IsEmpty)labels.Skip();
             labels.Save();
+            Expect(File.ReadAllText(Path.Combine(labels.Folder,"prediction.json"))==labels.Snapshot.PredictionJson,
+                "saving keeps the original lens and prediction");
             var die=(Json)((object[])LensFile(labels,"annotation")["dice"])[0];
             Expect(before!=after && Math.Abs(Convert.ToDouble(die["view_angle_deg"])-manual.Angle(after,offset))<.00001 &&
                    Math.Abs(manual.Angle(before,offset)-manual.Angle(after,offset))>.01,

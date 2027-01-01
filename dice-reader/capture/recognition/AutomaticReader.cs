@@ -35,7 +35,7 @@ namespace Dice {
         Size size;
         long last, exposureAt;
         bool tracking,holding;
-        int clearViews,still;
+        int clearViews,emptyViews,still;
         internal Frame Background { get; private set; }
         internal string RollId { get; private set; } = Guid.NewGuid().ToString("N");
         internal Roll Decision => single ?? vote.Decision;
@@ -43,6 +43,8 @@ namespace Dice {
         internal bool Reading => work != null || vote.Reading;
         internal bool SingleFrame => single != null;
         internal bool Fresh(long now) => tracking && now >= last && now - last <= Burst.StaleMs;
+        internal const string NoDice="No dice detected";
+        internal bool HeldEmpty => Decision!=null && Decision.Dice.Count==0 && emptyViews==3;
         internal bool Clear => Decision != null && Decision.Dice.Count == 0 && clearViews == 3 &&
             (Background != null || candidate != null);
 
@@ -59,7 +61,7 @@ namespace Dice {
             still = 0;
             vote.Reset();
             single = null;
-            clearViews = 0;
+            clearViews = emptyViews = 0;
             DropWork();
             RollId = Guid.NewGuid().ToString("N");
         }
@@ -207,13 +209,16 @@ namespace Dice {
                 // Space out retries on unclear dice without delaying a lock.
                 if (vote.Count < 2 && result.Problem == "" && result.Dice.Count > 0 &&
                     !result.Total.HasValue && now - exposureAt < 180) return;
-                if (result.Dice.Count == 0 && result.Problem == "") clearViews++;
+                if (result.Dice.Count == 0 && (result.Problem == "" || result.Problem == NoDice)) {
+                    emptyViews++;
+                    if (result.Problem == "") clearViews++;
+                }
                 Log?.Event("vote",RollId,new {attempt=attempts,exposure_ms=exposureAt-sceneStart,
                     confirm_ms=now-exposureAt,result=ReaderLog.Reading(result)});
                 vote.Confirm(result, exposure);
                 if (Decision != null && clearViews == 3) {
                     if (Background == null && new TrayDetail(exposure).Plain()) candidate = exposure;
-                    Decision.Problem = Clear ? "" : "No dice detected";
+                    Decision.Problem = Clear ? "" : NoDice;
                 }
                 DropWork();
                 if (Decision != null) {

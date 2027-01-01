@@ -41,7 +41,40 @@ namespace Dice {
                 "clipping blocks a total even if every model guess is confident");
         }
 
+        static void BorderChecks() {
+            var size=new Size(1280,720);
+            var corner=new Rectangle(0,0,64,64);
+            var middle=new Rectangle(500,260,160,160);
+            var boxes=new System.Collections.Generic.List<Rectangle>();
+            var proposals=new System.Collections.Generic.List<DieLocator.Proposal>();
+            string Layout(Rectangle contour) => DieLocator.CheckLayout(size,boxes,proposals,
+                new[]{contour},new[]{contour},false,DieLocator.ContourAtEdge,"");
+            Expect(Layout(corner)==AutomaticReader.NoDice,"border noise alone is not a clipped die");
+            boxes.Add(middle);
+            Expect(Layout(corner)=="","corner noise does not veto an unrelated center die");
+            var cut=new Rectangle(0,200,110,155);
+            proposals.Add(new DieLocator.Proposal{Box=new Rectangle(-30,200,140,155),Votes=3,Die=4});
+            Expect(Layout(cut)==DieLocator.Clipped,"weak model proposal corroborates a clipped contour");
+            proposals.Clear();
+            boxes.Add(cut);
+            Expect(Layout(corner)==DieLocator.Clipped,"a returned box at the boundary withholds a total");
+            boxes.Clear();
+            boxes.Add(new Rectangle(500,95,155,160));
+            Expect(Layout(new Rectangle(480,0,350,275))==DieLocator.CloseDice,
+                "a large unexplained region next to a die can still hide another one");
+
+            var reader=new AutomaticReader((Frame f,Frame background,out string issue)=>{
+                issue=AutomaticReader.NoDice;
+                return Array.Empty<Rectangle>();
+            });
+            var tray=new Frame(640,360,new byte[640*360*4]);
+            for(int i=1;i<=10;i++)reader.Observe(tray,100*i,null);
+            Expect(reader.HeldEmpty && !reader.Clear && reader.Background==null,
+                "a person can confirm an empty result without trusting it as a reference");
+        }
+
         static void LocatorChecks() {
+            BorderChecks();
             var bounds=new Rectangle(600,240,1280,720);
             var cut=new Frame(bounds.Width,bounds.Height,new byte[bounds.Width*bounds.Height*4]);
             var views=DieLocator.Views(cut);

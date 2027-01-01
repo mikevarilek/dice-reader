@@ -31,7 +31,12 @@ def capture_sources(project, work, tests, detector_hash):
         "return TrayArea.Extract(raw,trayArea);":
             "var view=TrayArea.Extract(raw,trayArea);view.CaptureLens=raw.CaptureLens;return view;",
     })
+    # Capture owns the snapshot lifetime and metadata. Keep Studio's raw-save caller.
+    reader = (project / "desktop/ReaderForm.cs").read_text(encoding="utf-8-sig")
+    start = reader.index("        // Persist the snapshot")
+    end = reader.index("        void SaveFrame()", start)
     adapt("ReaderForm.cs", {
+        reader[start:end]: "",
         'var labBtn=ActionAt(this,"Roll lab",551,15,100,OpenRollLab,true);': "",
         'new[]{labBtn,demoBtn,': 'new[]{demoBtn,',
         'void ConfigureCamera() {': 'void ConfigureCamera() { StopRecording();',
@@ -44,26 +49,13 @@ def capture_sources(project, work, tests, detector_hash):
         'catch(Exception ex) {Disconnect("Camera stopped");':
             'catch(Exception ex) {diagnostics?.Error("advanced_camera",ex,rollId);Disconnect("Camera stopped");',
         "net=new Network(modelPath);": "modelHashes=ModelHashes(Root);net=new Network(modelPath);",
-        "string WriteSnapshot(out Frame saved,out string id) {":
-            "string WriteSnapshot(out Frame saved,out string id,out LensSnapshot optics) {",
-        "saved=confirmed??current;": "saved=confirmed??current;var settings=CameraSettings(camera);"
-            "var lens=SnapshotLens(saved);optics=lens;",
-        "point=new[]{d.Center.X,d.Center.Y},": "point=new[]{d.Center.X,d.Center.Y},view_angle_deg=lens.Angle(d.Box),",
-        "camera=camera==null?null:devices.Text,":
-            "camera=camera==null?null:devices.Text,camera_settings=settings,"
-            "camera_fps=camera?.Active.Fps>0?camera.Active.Fps:(double?)null,"
-            'collection=camera==null?null:"pool",set=camera==null?null:setName,'
-            "reader_version=app.GetName().Version.ToString(),reader_sha256=readerHash,model_sha256=modelHashes,",
         'Demo(mixed!=null && File.Exists(Path.Combine(Root,"sample","mixed.png")));': "",
-        'Path.Combine(Local,"captures",session,id)': "Path.Combine(CaptureRoot,session,id)",
         "var required=PolyReader.RequiredFiles;":
             'var required=PolyReader.RequiredFiles.Concat(new[]{"locator.onnx"}).ToArray();',
         "if(missing.Length>0 && missing.Length<required.Length)": "if(missing.Length>0)",
         "if(settings.Changed) {": "if(settings.Changed) { camera.ResetLens(); guide=null; ResetCaptureRoll();",
-        "confirmed_frame=confirmed!=null,": "confirmed_frame=confirmed!=null,camera_lens=lens.Metadata,live_decision=LiveDecision(lens),",
         "frame=CameraView(frame);": "frame=CameraView(frame); ObserveAdvanced(frame);",
         'if(!burst.Armed)rollId=Guid.NewGuid().ToString("N");': "ResetCaptureRoll();",
-        'File.WriteAllText(Path.Combine(path,"prediction.json"),': 'PublishPrediction(Path.Combine(path,"prediction.json"),',
     })
     adapt("Network.cs", {
         'string outputName="logits")': 'string outputName="logits",int width=0)',

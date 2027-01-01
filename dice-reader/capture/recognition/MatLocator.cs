@@ -93,7 +93,7 @@ namespace Dice {
                     if(count<Math.Max(10,min*min/(pass==1?10:3)) || span<min)continue;
                     if(pass==1 && count<.08*box.Width*box.Height && span<h/10)continue;
                     if(left<=1 || top<=1 || right>=w-2 || bottom>=h-2)
-                        issue="Move dice away from the edge";
+                        issue=DieLocator.ContourAtEdge;
                     if(count>=2*min*min && count<.72*box.Width*box.Height &&
                         (TryPair(queue,count,w,min,out var first,out var second) ||
                          pass==1 && span>h/4 && InkPair(queue,count,w,h,min,out first,out second))) {

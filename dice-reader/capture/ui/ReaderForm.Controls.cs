@@ -28,7 +28,7 @@ namespace Dice {
             ActionAt(simple,"Read now    R",156,132,134,()=>ReadCurrent(false));
             TextAt(simple,"Start with dice in view. On printed mats, set an empty tray first. Check the count on each roll.",16,169,274,76,15,Gray);
             TextAt(simple,"Label a photo",16,245,274,30,18,Color.White,true);
-            TextAt(simple,"Check every die. Shift+Space saves this result. Space lets you correct it. Ctrl+Space takes a fresh photo.",16,275,274,84,15,Gray);
+            TextAt(simple,"Check the count and values. Shift+Space confirms them. Space edits. Ctrl+Space takes a new photo.",16,275,274,84,15,Gray);
             ActionAt(simple,"Open photo",16,365,132,OpenCapturePhoto);
             recordButton=ActionAt(simple,"Record   F9",156,365,134,ToggleRecording);
             ActionAt(simple,"New roll  Ctrl+R",16,404,132,NextCaptureRoll).Height=34;
@@ -208,20 +208,32 @@ namespace Dice {
             shown=result;
             retry.Visible=false;
             status.Width=footer.Width-30;
-            status.Text=result.Dice.Count==0 && result.Problem==""?
-                (camera==null?"No dice found":"Ready to roll"):result.Status;
-            if(result.Problem=="" && result.Dice.Count>0 && !result.Total.HasValue)
-                status.Text=result.Dice.Count==1?"Check this die":
+            bool live=camera!=null && ReferenceEquals(result,automatic.Decision);
+            bool empty=result.Dice.Count==0;
+            bool noDice=empty && (result.Problem=="" || result.Problem==AutomaticReader.NoDice);
+            bool readable=LabelSession.ValuesShown(result);
+            string count=result.Dice.Count==1?"1 die":result.Dice.Count+" dice";
+            status.Text=result.Status;
+            if(noDice)status.Text=AutomaticReader.NoDice;
+            else if(result.Problem==DieLocator.Clipped)status.Text="A die may be cut off";
+            else if(result.Problem==DieLocator.CloseDice)status.Text="Check for touching dice";
+            else if(result.Problem=="Check dice" && readable)status.Text="Check the dice count";
+            else if(!empty && !readable && (result.Problem=="" || result.Problem=="Check dice"))
+                status.Text=result.Dice.Count==1?"Could not read this die":
                     "Read "+result.Dice.Count(d=>d.Accepted)+" of "+result.Dice.Count+" dice";
-            status.ForeColor=result.Total.HasValue || result.Dice.Count==0 && (result.Problem=="" ||
-                result.Problem=="No dice detected")?Teal:Amber;
+            status.ForeColor=result.Total.HasValue || noDice?Teal:Amber;
             detail.Text=string.Join("     ",result.Dice.Select(d=>d.Accepted?"d"+d.Sides+"   "+d.Guess:"?"));
-            caption.Text=result.Dice.Count==0?"Space to label this photo":
-                result.Dice.Count+" found    /    Check count and values    /    Space to label";
-            if(automatic.SingleFrame && ReferenceEquals(result,automatic.Decision)) {
-                if(result.Dice.Count==0 && result.Problem=="")status.Text="No dice found";
-                caption.Text="Single frame    /    Check the count and values before use";
+            if(empty) {
+                caption.Text=live && automatic.HeldEmpty
+                    ?"Empty tray? Shift+Space confirms it. Press Space to add missed dice."
+                    :"Press Space to add missed dice or confirm an empty tray.";
+            } else if(!readable) {
+                caption.Text="Press Space to fill in the missing values or correct the boxes.";
+            } else {
+                caption.Text=count+" found. Check the count and values. "+
+                    (live?"Shift+Space confirms. Space edits.":"Press Space to edit.");
             }
+            if(live && automatic.SingleFrame)caption.Text="Single frame. "+caption.Text;
             canvas.Invalidate();
         }
     }

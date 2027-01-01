@@ -134,11 +134,11 @@ namespace Dice {
             // Re-reading a stationary photo can shift the suggested box by
             // a pixel. Keep the edit and reconnect it to this frame's proposal.
             var oldRead=Predict(die,new Rectangle(1190,838,60,60));
-            var labels=new LabelSession(die,"","s","r","a",false,new[]{oldRead},"","",6);
+            var labels=new LabelSession(new PendingSnapshot(die,"","a","{}"),"s","r",false,new[]{oldRead},"","",6);
             labels.Digit(4);
             labels.Add();
             var offsetRead=Predict(die,new Rectangle(1191,838,60,60));
-            var reopened=new LabelSession(die,"","s","r","b",false,new[]{offsetRead},"","",6,labels);
+            var reopened=new LabelSession(new PendingSnapshot(die,"","b","{}"),"s","r",false,new[]{offsetRead},"","",6,labels);
             Expect(reopened.Revisited && reopened.Score=="4" && reopened.Body==oldRead.Box && reopened.Suggested,
                    "fresh proposal jitter preserves corrected position and score");
 

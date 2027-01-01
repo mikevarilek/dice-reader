@@ -57,7 +57,7 @@ namespace Dice {
             TextAt(this,"Label dice",22,8,164,48,26,Color.White,true);
             progress = TextAt(this,"",196,10,imageWidth-180,44,15,accent,true);
             progress.Anchor=wide|AnchorStyles.Top;
-            ButtonAt(this,"Back     Esc",Width-147,15,125,Cancel).Anchor=right;
+            ButtonAt(this,"Discard   Esc",Width-147,15,125,Cancel).Anchor=right;
             photo.SetBounds(22,65,imageWidth,Height-212);
             photo.Anchor=wide|AnchorStyles.Top|AnchorStyles.Bottom;
             photo.Image=data.Image.Bitmap();
@@ -126,7 +126,7 @@ namespace Dice {
         void Cancel() {
             if (dirty && !discard) {
                 discard=true;
-                message.Text="Press Esc again to discard edits. The photo will stay saved.";
+                message.Text="Press Esc again to discard this review. Nothing will be saved.";
                 return;
             }
             complete(false);

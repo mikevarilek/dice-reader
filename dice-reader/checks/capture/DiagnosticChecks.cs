@@ -44,8 +44,14 @@ namespace Dice {
             Dictionary<string,object> Data(Dictionary<string,object> row) => (Dictionary<string,object>)row["data"];
             var kinds=events.Select(e=>(string)e["kind"]).ToArray();
             Expect(kinds.First()=="header" && kinds.Contains("decision") && kinds.Contains("inference") &&
-                kinds.Contains("flag") && kinds.Contains("vote") && kinds.Contains("release") && kinds.Contains("unlabelled") &&
+                kinds.Contains("flag") && kinds.Contains("vote") && kinds.Contains("release") && kinds.Contains("discarded") &&
                 !kinds.Contains("dropped"),"trace capture through decision, release and editing");
+            foreach(var discard in events.Where(e=>(string)e["kind"]=="discarded")) {
+                string discardedId=(string)Data(discard)["frame_id"];
+                Expect(!Directory.Exists(Path.Combine(root,"captures",(string)discard["session"],discardedId)) &&
+                    !events.Any(e=>(string)e["kind"]=="snapshot" && (string)Data(e)["frame_id"]==discardedId),
+                    "a discarded review creates no snapshot on disk or in the save metrics");
+            }
             var window=Data(events.Single(e=>(string)e["kind"]=="polls"));
             var format=Data(events.Single(e=>(string)e["kind"]=="camera"));
             Expect((int)window["polls"]==3 && (int)window["missing"]==1 &&

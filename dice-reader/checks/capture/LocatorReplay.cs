@@ -46,7 +46,7 @@ namespace Dice {
                     var roll=AutomaticReader.Recognize(frame,boxes,issue,reader.PredictLocated);
                     clock.Stop();
                     output.WriteLine(codec.Serialize(new { row.frame,row.empty,locate,ms=clock.Elapsed.TotalMilliseconds,
-                        issue,roll.Total, proposals=detector?.Last.Select(p=>new {
+                        issue,roll.Total,border=detector?.BorderContours.Select(ReaderLog.Box).ToArray(), proposals=detector?.Last.Select(p=>new {
                             box=new[]{p.Box.X,p.Box.Y,p.Box.Width,p.Box.Height},p.Logit,p.Votes,p.Die,p.Obstruction
                         }).ToArray(), predictions=roll.Dice.Select(d=>new {
                             box=new[]{d.Box.X,d.Box.Y,d.Box.Width,d.Box.Height},

@@ -33,8 +33,9 @@ Check the count and the values before using a total.
 
 Save or correct a roll
 
-Check every die first. Shift+Space saves the displayed roll as correct.
-To fix a mistake, press Space to edit the photo behind the reading.
+Check the count and values first. Shift+Space confirms the displayed dice
+even if the total is hidden. If no dice are detected, confirm only if the
+tray is empty. Press Space to add a missed die or fix a missing value.
 If the reader is still deciding, wait for the result or press Esc to cancel.
 Ctrl+Space takes a fresh photo for editing.
 
@@ -56,6 +57,8 @@ M switches to the scoring mark.
 
 After the last die, press Enter again to save and return. The camera
 resumes automatically. Space lets you review the same roll again.
+Esc discards this review without saving a photo. If you made edits,
+press Esc twice. Earlier saves stay intact.
 
 Investigate a reading
 

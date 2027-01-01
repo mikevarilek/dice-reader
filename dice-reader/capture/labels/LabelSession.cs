@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
-using System.IO;
+using System.Diagnostics;
 using System.Linq;
 using System.Text.RegularExpressions;
 using System.Web.Script.Serialization;
@@ -9,13 +9,14 @@ using System.Web.Script.Serialization;
 namespace Dice {
     // Suggestions remain separate from reviewed entries until the user confirms each die.
     sealed class LabelSession {
-        internal readonly Frame Image;
-        internal readonly string Folder;
+        internal readonly PendingSnapshot Snapshot;
+        internal Frame Image => Snapshot.Image;
+        internal string Folder => Snapshot.Folder;
         // Retain the original machine output separately from any corrections
         // when reopening the same held photograph.
         internal Roll Prediction;
         internal ReaderLog Log;
-        internal void LogCancelled() => Log?.Event("unlabelled",rollId,new {frame_id=id});
+        internal void LogCancelled() => Log?.Event("discarded",rollId,new {frame_id=id});
         internal bool Confirmed;
         readonly string session,rollId,id;
         readonly bool synthetic;
@@ -29,7 +30,7 @@ namespace Dice {
             public string Text = "", Group="", Identity="";
             public bool Reviewed, NoDie, Skipped;
             public Candidate Revisit(Read[] predictions) {
-                if (Origin.IsEmpty) return this;
+                if (Origin.IsEmpty) return (Candidate)MemberwiseClone();
                 var matches=predictions.Where(r=>Tray.IoU(Origin,r.Box)>.6).ToArray();
                 if (matches.Length!=1) return null;
                 var copy=(Candidate)MemberwiseClone();
@@ -54,10 +55,12 @@ namespace Dice {
         internal int Remaining => pending.Count;
         internal IEnumerable<Rectangle> Upcoming => pending.Select(p => p.Box);
 
-        internal LabelSession(Frame image,string folder,string session,string roll,string id,bool synthetic,
-            Read[] predictions, string set, string lighting, int sides, LabelSession previous = null, LensSnapshot optics = default) {
-            this.optics=optics;
-            Image = image; Folder = folder; this.session = session; rollId = roll; this.id = id; this.synthetic = synthetic;
+        internal LabelSession(PendingSnapshot snapshot,string session,string roll,bool synthetic,
+            Read[] predictions, string set, string lighting, int sides, LabelSession previous = null) {
+            Snapshot=snapshot;
+            var image=snapshot.Image;
+            optics=snapshot.Lens;
+            this.session = session; rollId = roll; id = snapshot.Id; this.synthetic = synthetic;
             Set = set; Lighting = lighting; Sides = sides;
             if (previous != null && previous.SameRoll(roll) && previous.Image.Full == image.Full) {
                 // A fresh prediction can jitter by a few pixels. Preserve the
@@ -197,8 +200,12 @@ namespace Dice {
         }
         static int[] BoxArray(Rectangle box) => box.IsEmpty?null:new[]{box.X,box.Y,box.Width,box.Height};
         bool quick;
+        // A person can confirm the count even when the detector withholds a total.
+        internal static bool ValuesShown(Roll roll) =>
+            roll!=null && roll.Dice.All(d=>d.Accepted && d.Guess>=1 && d.Guess<=d.Sides);
+
         internal void ConfirmShown() {
-            if(Prediction==null || (Prediction.Dice.Count>0 && !Prediction.Total.HasValue))
+            if(!ValuesShown(Prediction))
                 throw new InvalidOperationException("Review uncertain results with Space.");
             while(!Body.IsEmpty)Add();
             if(Items.Count!=Prediction.Dice.Count)throw new InvalidOperationException("Check the boxes with Space.");
@@ -225,11 +232,11 @@ namespace Dice {
                 no_die_boxes=reviewed.Where(c=>c.NoDie).Select(c=>new {
                     box_xywh=BoxArray(c.Box), suggested=!c.Origin.IsEmpty, proposal_xywh=BoxArray(c.Origin)
                 }).ToArray()});
-            string temp=Path.Combine(Folder,Guid.NewGuid().ToString("N")+".tmp");
-            try {
-                File.WriteAllText(temp,json);
-                File.Move(temp,Path.Combine(Folder,"annotation.json"));
-            } finally {if(File.Exists(temp))File.Delete(temp);}
+            var timer=Stopwatch.StartNew();
+            Snapshot.Publish(json);
+            Log?.Event("snapshot",rollId,new {frame_id=id,synthetic,camera=Snapshot.Camera,
+                confirmed=Confirmed,reference=Snapshot.Reference!=null,save_ms=timer.ElapsedMilliseconds,
+                result=ReaderLog.Reading(Prediction)});
             Log?.Event("labels",rollId,new {frame_id=id,quick,complete=Complete,empty=Empty,
                 skipped=SkippedBoxes.Count(),no_die=NoDieBoxes.Count(),
                 dice=Items.Select(d=>new {sides=d.dice_type,d.value,d.readable,box=d.die_xywh}).ToArray()});

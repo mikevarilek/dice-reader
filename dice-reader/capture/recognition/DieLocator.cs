@@ -250,7 +250,31 @@ namespace Dice {
             return found.ToArray();
         }
 
+        // Tray.Detect also reports this for shadows or print touching the image boundary.
+        internal const string ContourAtEdge="Move dice away from the edge";
+        internal const string Clipped="Check the tray edge";
+        internal const string CloseDice="Check dice near each other";
+
+        static bool AtEdge(Rectangle box,Size size) =>
+            box.Left<=1 || box.Top<=1 || box.Right>=size.Width-1 || box.Bottom>=size.Height-1;
+
+        internal static string CheckLayout(Size size,List<Rectangle> boxes,List<Proposal> proposals,
+                Rectangle[] contours,Rectangle[] border,bool aligned,string warning,string issue) {
+            // A partially visible die can score too low to enter the final set of boxes.
+            // Keep the warning when a model proposal and contour agree on that location.
+            if(boxes.Any(b=>AtEdge(b,size)) || border.Any(edge=>proposals.Any(p=>
+                    p.Votes>=2 && p.Die>=-3 && AtEdge(p.Box,size) && Overlap(p.Box,edge)>=.35)))
+                return Clipped;
+            if(issue!="")return issue;
+            if(!aligned && (warning=="" || warning==ContourAtEdge) && contours.Any(e=>Unresolved(e,boxes)))
+                return CloseDice;
+            // Don't promote an unexplained border shape to an automatic empty reference.
+            if(boxes.Count==0 && warning==ContourAtEdge)return AutomaticReader.NoDice;
+            return "";
+        }
+
         internal object LastScan {get;private set;}
+        internal Rectangle[] BorderContours {get;private set;}
         internal bool Measure;
         internal Rectangle[] Locate(Frame image,Frame reference,out string issue) {
             bool tiled=false;
@@ -283,8 +307,6 @@ namespace Dice {
                 if(supported && warning=="" && (aligned || agreement>=.65 || edge.Width>=box.Width))box=edge;
                 if(boxes.Any(b=>Duplicate(b,box)))continue;
                 if(box.Width<1 || box.Height<1)continue;
-                if(box.Left<=1 || box.Top<=1 || box.Right>=image.W-1 || box.Bottom>=image.H-1)
-                    issue="Move dice away from the edge";
                 boxes.Add(box);
             }
             // A matching empty exposure can recover camouflaged dice when
@@ -302,13 +324,11 @@ namespace Dice {
                     boxes.Add(edge);
                 }
             }
-            if(!aligned && warning=="" && edges.Any(e=>Unresolved(e,boxes)))
-                issue="Check dice near each other";
-            if(warning=="Move dice away from the edge" && edges.Any(b=>
-                b.Width<image.W*.45 && b.Height<image.H*.5 &&
-                (b.Left<3 || b.Top<3 || b.Right>image.W-3 || b.Bottom>image.H-3)))
-                issue=warning;
+            BorderContours=edges.Where(b=>b.Width<image.W*.45 && b.Height<image.H*.5 &&
+                (b.Left<3 || b.Top<3 || b.Right>image.W-3 || b.Bottom>image.H-3)).ToArray();
+            issue=CheckLayout(image.Full.Size,boxes,Last,edges,BorderContours,aligned,warning,issue);
             if(Measure)LastScan=new {reference=reference!=null,aligned,tiled,contours=edges.Length,
+                contour_warning=warning,border=BorderContours.Select(ReaderLog.Box).ToArray(),layout=issue,
                 proposals=Last.Count,from_reference=boxes.Count-beforeReference,
                 candidates=Last.Take(16).Select(p=>new {box=ReaderLog.Box(p.Box),votes=p.Votes,
                     logit=Math.Round(p.Logit,3),die=Math.Round(p.Die,3),obstruction=Math.Round(p.Obstruction,3)}).ToArray()};

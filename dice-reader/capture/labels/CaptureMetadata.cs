@@ -4,6 +4,7 @@ using System.IO;
 using System.Drawing;
 using System.Linq;
 using System.Reflection;
+using System.Web.Script.Serialization;
 using System.Security.Cryptography;
 using Windows.Media.Devices;
 
@@ -20,7 +21,37 @@ namespace Dice {
     }
 
     sealed partial class ReaderForm {
-        string WriteSnapshot(out Frame saved,out string id) => WriteSnapshot(out saved,out id,out _);
+        PendingSnapshot PrepareSnapshot() {
+            var saved=confirmed??current;
+            if(saved==null)throw new InvalidOperationException("No current image");
+            var id=Guid.NewGuid().ToString("N");
+            var lens=SnapshotLens(saved);
+            var data=new {
+                session,roll_id=rollId,frame_id=id,source,mode=mode.Text,expected=(int)count.Value,
+                manual_boxes=cropped && selections.Count>0,
+                sensor_wh=camera==null?null:new[]{cameraSize.Width,cameraSize.Height},
+                tray_xywh=trayArea.IsEmpty?null:new[]{trayArea.X,trayArea.Y,trayArea.Width,trayArea.Height},
+                camera=camera==null?null:devices.Text,camera_settings=CameraSettings(camera),
+                camera_fps=camera?.Active.Fps>0?camera.Active.Fps:(double?)null,
+                collection=camera==null?null:"pool",set=camera==null?null:setName,
+                reader_version=app.GetName().Version.ToString(),reader_sha256=readerHash,model_sha256=modelHashes,
+                format=camera?.Active.Key,width=saved.W,height=saved.H,synthetic=demo,confirmed_frame=confirmed!=null,
+                camera_lens=lens.Metadata,live_decision=LiveDecision(lens),
+                time=DateTime.UtcNow,total=shown?.Total,decision=shown?.Status,predictions=shown?.Dice.Select(d=>new {
+                    box=new[]{d.Box.X,d.Box.Y,d.Box.Width,d.Box.Height},d.Accepted,d.Sides,d.Guess,d.Score,d.Reason,
+                    point=new[]{d.Center.X,d.Center.Y},view_angle_deg=lens.Angle(d.Box),evidence=d.Evidence})};
+            return new PendingSnapshot(saved,Path.Combine(CaptureRoot,session,id),id,
+                new JavaScriptSerializer().Serialize(data),cropped?null:empty,lens,camera!=null);
+        }
+
+        // Studio's standalone raw-frame export has no label editor.
+        string WriteSnapshot(out Frame saved,out string id) {
+            var snapshot=PrepareSnapshot();
+            saved=snapshot.Image;
+            id=snapshot.Id;
+            snapshot.Publish(null);
+            return snapshot.Folder;
+        }
 
         LensSnapshot SnapshotLens(Frame image) {
             if(camera==null || image==null || cameraSize.IsEmpty ||

@@ -197,11 +197,11 @@ footer {border-top:1px solid var(--line); padding:21px 0 42px}
         </div>
       </div>
       <div class="route review">
-        <div class="bar"><h3>Review a photo</h3><p>Press Space to save a snapshot</p></div>
+        <div class="bar"><h3>Review a photo</h3><p>Press Space to check a snapshot</p></div>
         <div class="steps">
           <a href="#save"><span class="step">05</span>
             <svg viewBox="0 0 44 36"><path d="M9 4h31v21H9zM4 9v22h30M9 22l9-10 6 7 6-4 10 9"/><circle cx="32" cy="10" r="2"/></svg>
-            <b>Save</b><small>Photo and guess</small></a>
+            <b>Review</b><small>Photo and guess</small></a>
           <a href="#label"><span class="step">06</span>
             <svg viewBox="0 0 44 36"><path d="M18 6H5v25h26V21M14 22l1-6L30 2l6 6-15 14-7 1Zm12-16 6 6"/></svg>
             <b>Correct</b><small>Human labels</small></a>
@@ -272,13 +272,13 @@ footer {border-top:1px solid var(--line); padding:21px 0 42px}
         <dl><dt>In</dt><dd>The selected exposure and the machine decision</dd><dt>Out</dt><dd><code>local-data/incoming/&lt;session&gt;/&lt;frame&gt;/</code> in this checkout</dd></dl>
         <p><code>frame.png</code> keeps pixels without overlays. In automatic mode, <code>prediction.json</code> stores the reading from those pixels. When a fresh photo has a separate live vote for the same roll, <code>live_decision</code> keeps it separately. <code>empty.png</code> records the background when available.</p>
         <p>Even with the guides hidden, <code>camera_lens</code> stores available calibration and its source. Each prediction and corrected box gets a <code>view_angle_deg</code> relative to the lens axis. The calculation adds the tray offset before locating the center of the box. Missing calibration leaves the angles unknown.</p>
-        <p>Canceling the editor keeps these files. Each snapshot gets a new folder. Outside the checkout, Capture saves under <code>%LOCALAPPDATA%&#92;DiceReader&#92;captures</code>. Back up private data separately from Git.</p>
-        <div class="links"><a href="../../dice-reader/capture/labels/StillCapture.cs">StillCapture.cs</a><a href="../../dice-reader/capture/CaptureApp.cs">Storage selection</a><a href="../../dice-reader/desktop/ReaderForm.cs">Snapshot files</a></div>
+        <p>The editor holds the photo in memory until you save. Discarding a review leaves earlier saves intact and creates no new files. Outside the checkout, Capture saves under <code>%LOCALAPPDATA%&#92;DiceReader&#92;captures</code>. Back up private data separately from Git.</p>
+        <div class="links"><a href="../../dice-reader/capture/labels/StillCapture.cs">StillCapture.cs</a><a href="../../dice-reader/capture/CaptureApp.cs">Storage selection</a><a href="../../dice-reader/capture/labels/PendingSnapshot.cs">Snapshot files</a></div>
       </article>
       <article id="label">
         <h3>Record what you see</h3>
         <p>Check every proposed box. Press <kbd>Enter</kbd> to confirm, <kbd>Tab</kbd> to change type or type the correct printed number. Add a missed die with <kbd>A</kbd>. Use <kbd>M</kbd> to mark the scoring print.</p>
-        <dl><dt>In</dt><dd>The saved photo and optional suggested boxes</dd><dt>Out</dt><dd><code>annotation.json</code> beside the original prediction</dd></dl>
+        <dl><dt>In</dt><dd>The selected photo and optional suggested boxes</dd><dt>Out</dt><dd><code>annotation.json</code> beside the original prediction</dd></dl>
         <p><b>No die</b> records a false detection. <b>Unreadable</b> keeps a real die with no score. <b>Delete</b> skips a box. Save an empty roll only when the photo contains no dice.</p>
         <p>Press <kbd>Enter</kbd> after the last box to save. The correction stays on the display for this roll. A new roll starts fresh.</p>
         <div class="links"><a href="../../dice-reader/README.md">Keyboard guide</a><a href="../../dice-reader/capture/labels/LabelEditor.cs">LabelEditor.cs</a><a href="../../dice-reader/capture/labels/LabelSession.cs">LabelSession.cs</a></div>

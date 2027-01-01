@@ -57,23 +57,32 @@ namespace Dice {
         string savedRoll;
         void QuickSave() {
             if(Editor!=null || snapshotWait!=null)return;
-            if(!CanLabelHeld(CaptureTime) || !ReferenceEquals(shown,automatic.Decision) ||
-               !(shown.Total.HasValue || automatic.Clear)) {
-                diagnostics?.Event("save_blocked",rollId,new {reason="no_steady_result"});
-                caption.Text="Nothing saved. Wait for a steady result or press Space to label.";
+            void Explain(string reason,string message) {
+                diagnostics?.Event("save_blocked",rollId,new {reason,result=ReaderLog.Reading(shown)});
+                caption.Text=message;
+            }
+            if(rollId==savedRoll || (reviewedRoll!=null && ReferenceEquals(shown,reviewedRoll))) {
+                Explain("duplicate","Already saved. Press Space to review this roll.");
                 return;
             }
-            if(rollId==savedRoll) {
-                diagnostics?.Event("save_blocked",rollId,new {reason="duplicate"});
-                caption.Text="Already saved. Press Space to correct this roll.";
+            if(!simpleView || camera==null) {
+                Explain("not_live","Shift+Space needs a live camera. Press Space to label this photo.");
+                return;
+            }
+            if(!CanLabelHeld(CaptureTime) || !ReferenceEquals(shown,automatic.Decision)) {
+                Explain("no_steady_result","Nothing saved. Wait for the reading or press Space to label.");
+                return;
+            }
+            if(shown.Dice.Count==0 && !automatic.HeldEmpty) {
+                Explain("unconfirmed_empty","Nothing saved. Press Space to check for missed dice or confirm an empty tray.");
+                return;
+            }
+            if(!LabelSession.ValuesShown(shown)) {
+                Explain("unreadable","Nothing saved. Press Space to fill in the missing values.");
                 return;
             }
             WithHeldFrame(()=>{
-                try {
-                    editingSnapshot=true;
-                    WriteLabelSnapshot(out var record);
-                    record.ConfirmShown();
-                } finally {EndEditing();}
+                PrepareLabels().ConfirmShown();
                 savedRoll=rollId;
                 caption.Text="Saved as shown. Roll again when ready.";
             });
@@ -128,7 +137,7 @@ namespace Dice {
                     view_angle_deg=optics.Angle(d.Box),d.Sides,d.Guess,d.Accepted,d.Score,d.Reason})};
         }
 
-        internal string WriteLabelSnapshot(out LabelSession record) {
+        internal LabelSession PrepareLabels() {
             // Human corrections can be shown on the canvas, but must never be
             // serialized into prediction.json as the reader's answer.
             var visible=shown;
@@ -139,25 +148,15 @@ namespace Dice {
                     try {count.Value=Math.Max(1,Math.Min(12,shown?.Dice.Count??0));}
                     finally {updating=false;}
                 }
-                long startSave=clock.ElapsedMilliseconds;
-                var path=WriteSnapshot(out Frame frame,out string id,out LensSnapshot optics);
-                if(recording!=null && !finishing)recording.Mark("snapshot",rollId,frame,id,shown);
-                diagnostics?.Event("snapshot",rollId,new {frame_id=id,synthetic=demo,camera=camera!=null,
-                    confirmed=confirmed!=null,reference=empty!=null,save_ms=clock.ElapsedMilliseconds-startSave,
-                    result=ReaderLog.Reading(shown)});
-                record=new LabelSession(frame,path,session,rollId,id,demo,
-                    shown?.Dice.ToArray()??Array.Empty<Read>(),camera==null?"":setName,camera==null?"":lighting,lastSides,lastLabels,optics) { Prediction=shown, Confirmed=confirmed!=null, Log=diagnostics };
-                return path;
+                var snapshot=PrepareSnapshot();
+                if(recording!=null && !finishing)recording.Mark("snapshot",rollId,snapshot.Image,snapshot.Id,shown);
+                return new LabelSession(snapshot,session,rollId,demo,shown?.Dice.ToArray()??Array.Empty<Read>(),
+                    camera==null?"":setName,camera==null?"":lighting,lastSides,lastLabels)
+                    { Prediction=shown, Confirmed=confirmed!=null, Log=diagnostics };
             } catch(Exception ex) {
                 diagnostics?.Error("snapshot",ex,rollId);
                 throw;
             } finally {shown=visible;}
-        }
-
-        void EndEditing() {
-            editingSnapshot=false;
-            editLease?.Dispose();
-            editLease=null;
         }
 
         internal void LabelSnapshot() {
@@ -166,14 +165,8 @@ namespace Dice {
             feed?.Pause(true);
             editingStarted=clock.ElapsedMilliseconds;
             LabelSession record;
-            string message=status.Text;
-            try {
-                status.Text="Saving photo...";
-                status.Refresh();
-                editingSnapshot=true;
-                WriteLabelSnapshot(out record);
-            } catch {feed?.Pause(false);EndEditing();throw;}
-            finally {status.Text=message;}
+            try {record=PrepareLabels();}
+            catch {feed?.Pause(false);throw;}
             var editor=new LabelEditor(record,ClientSize,FinishLabels) {Dock=DockStyle.Fill};
             captureTimer.Stop();timer.Stop();
             Editor=editor;
@@ -185,7 +178,6 @@ namespace Dice {
         }
 
         void FinishLabels(bool saved) {
-            EndEditing();
             var panel=Editor;
             var record=panel.Session;
             if(!saved)record.LogCancelled();
@@ -212,7 +204,7 @@ namespace Dice {
             pausedDuration+=clock.ElapsedMilliseconds-editingStarted;
             feed?.Pause(false);
             if(simpleView && automatic.RollId==rollId)confirmed=null;
-            caption.Text=saved?"Labels saved":"Photo saved without labels";
+            caption.Text=saved?"Labels saved":"Review discarded";
             DisplayReview();
             if(camera!=null) {
                 if(simpleView)captureTimer.Start();

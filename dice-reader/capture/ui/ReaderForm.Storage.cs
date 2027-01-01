@@ -18,18 +18,6 @@ namespace Dice {
             return null;
         }
 
-        // A reviewer can run while the editor is open. Pin the folder until Save or Cancel.
-        bool editingSnapshot;
-        FileStream editLease;
-        void PublishPrediction(string path,string json) {
-            if(editingSnapshot)
-                editLease=new FileStream(Path.Combine(Path.GetDirectoryName(path),"editing"),
-                    FileMode.CreateNew,FileAccess.Write,FileShare.None,1,FileOptions.DeleteOnClose);
-            string tmp=path+".tmp";
-            File.WriteAllText(tmp,json);
-            File.Move(tmp,path);
-        }
-
         internal void ConfigureStorage() { captureRoot=CheckoutCaptures(Root); }
     }
 }

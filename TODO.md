@@ -1,5 +1,3 @@
-Dice Reader text often makes no sense - example - empty tray and it says dice are too near edge. Or I wasn't allowed to do shift + space even though it was labeling everything correctly - it said move dice away from edge still.
-
 # Open work on Capture
 
 Start with the [installed reader](dice-reader/README.md). The [current results](dice-reader/STATUS.md#ml-detection) cover synthetic rolls and one recorded session. The checks below need fresh evidence.
