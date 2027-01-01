@@ -6,7 +6,10 @@ from pathlib import Path
 import re
 import sys
 
-DATA = Path(__file__).resolve().parents[2]/"local-data"
+REPO = Path(__file__).resolve().parents[2]
+DATA = REPO / "local-data"
+REVIEW_STAGES = ("incoming", "processing", "needs-review", "dataset/training", "dataset/validation")
+POOL_STAGES = (*REVIEW_STAGES, "dataset/test", "excluded")
 INPUTS = ("frame.png", "prediction.json", "annotation.json", "empty.png")
 SAFE = re.compile(r"[a-zA-Z0-9_-]{1,96}")
 BAD_DATA = (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, OverflowError, SyntaxError)
@@ -37,7 +40,7 @@ def capture_folders(root):
         yield from sorted((root/"captures").glob("*/*"))
         return
     seen=set()
-    for stage in ("captures","incoming","processing","needs-review","dataset/training","dataset/validation"):
+    for stage in ("captures", *REVIEW_STAGES):
         for folder in sorted((root/stage).glob("*/*")):
             if not folder.is_dir():
                 continue

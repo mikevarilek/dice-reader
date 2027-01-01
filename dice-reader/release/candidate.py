@@ -5,12 +5,14 @@ import shutil
 import sys
 
 import build_capture as build
-from build_capture import OUT, PROJECT
+from verify_release import OUT, PROJECT
 sys.path.insert(0,str(PROJECT/"learning"))
-from epoch_training import replay, digest, verify_trial
-from review_jobs import DATA, save_json, read_json
+from model_files import RUNNER, digest, model_hashes
+from trial_lineage import verify_trial
+from capture_policy import DATA
+from review_jobs import save_json
 from review_labels import valid_name
-from review_captures import require
+from review_captures import require, read_json
 
 
 def files(folder):
@@ -20,10 +22,10 @@ def files(folder):
 
 def preview(root,models,manifest,dest):
     record=verify_trial(root,models,manifest)
-    require(record["installed"]==replay.model_hashes(build.APP),"Installed baseline changed")
+    require(record["installed"]==model_hashes(build.APP),"Installed baseline changed")
     build.build(OUT/"releases/DiceReader-Studio-win-x64.zip",None,preview=dest,candidate=models)
     app=dest/"DiceReader"
-    require(replay.model_hashes(app)==record["candidate"],"Packaged model mismatch")
+    require(model_hashes(app)==record["candidate"],"Packaged model mismatch")
     (app/"checkpoints").mkdir()
     for name in record["checkpoints"]:
         shutil.copyfile(models/name,app/"checkpoints"/name)
@@ -45,14 +47,14 @@ def promote(root,models,manifest,folder,video,confirmation):
     package=read_json(folder/"package.json")
     require(confirmation==record["name"] and package["files"]==files(folder) and
             digest(models/"trial.json")==package["trial"] and package["baseline"]==digest(build.APP/"DiceReader.exe")
-            and record["installed"]==replay.model_hashes(build.APP),"Confirm the exact tested preview and baseline")
+            and record["installed"]==model_hashes(build.APP),"Confirm the exact tested preview and baseline")
     receipt=read_json(video.with_suffix(".replay.json"))
     require(receipt.get("rolls") and receipt["output"]==digest(video) and receipt["models"]==record["candidate"] and
             receipt["runner"]==digest(folder/"CaptureChecks.exe") and receipt["frames"]>0,
             "Replay video with reviewed event intervals and the preview reader and checker first")
     baseline=receipt.get("baseline",{})
     require(receipt.get("comparison") and baseline.get("models")==record["installed"] and
-            baseline.get("runner")==digest(replay.RUNNER) and
+            baseline.get("runner")==digest(RUNNER) and
             baseline.get("output")==digest(video.with_suffix(".installed.jsonl")),
             "Run --compare-installed and inspect the paired motion results")
     for change in receipt["comparison"]:

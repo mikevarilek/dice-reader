@@ -15,6 +15,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import render_polyhedra as pc
+from mark_masks import scoring_mask
 
 
 # The positive controls distinguish selectivity from rejecting everything.
@@ -299,7 +300,7 @@ def annotate(die, project, tree, mask, code, readable):
         bounds = np.vstack([floor, rim])
         offset = np.floor(bounds.min(axis=0)).astype(int)-1
         size = np.ceil(bounds.max(axis=0)).astype(int) - offset + 1
-        visible = pc.scoring_mask(tuple(size[::-1]), floor-offset, rim-offset, detail.edges)
+        visible = scoring_mask(tuple(size[::-1]), floor-offset, rim-offset, detail.edges)
         rows, cols = np.nonzero(visible)
         x, y = cols+offset[0], rows+offset[1]
         before += len(x)

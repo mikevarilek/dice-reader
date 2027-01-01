@@ -8,6 +8,8 @@ Start with [Capture](../dice-reader/README.md) to read or label dice. Use the [c
 
 | Task | Instructions |
 |---|---|
+| Investigate a bad reading | [Flag a problem with F8](../dice-reader/README.md#investigate-a-bad-reading) · [Record video with F9](../dice-reader/README.md#record-a-test-video) · [Replay a recording](../dice-reader/README.md#replay-a-camera-recording) |
+| Find the code behind a feature | [Code map](../DEVELOPMENT.md#find-the-code-for-a-change) · [Source checks](../DEVELOPMENT.md#check-the-source) |
 | Review camera labels and build a die library | [Capture, review and export](guides/review-loop.md) |
 | Plan new captures and compare two readers | [Run a local trial](guides/capture-trials.md) |
 | Check a Blender reproduction against a real die | [Review matching faces](guides/review-reproduction.md) |

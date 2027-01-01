@@ -2,6 +2,18 @@
 
 Run commands from the repository root unless a section changes directory. The Windows reader runs offline. Python is for development. Blender is only needed for authoring and rendering.
 
+## Find the code for a change
+
+| To change | Start here |
+|---|---|
+| Camera controls, shortcuts or the overlay | [Window controls](dice-reader/capture/ui/ReaderForm.Controls.cs) and [camera settings](dice-reader/capture/camera/) |
+| When a roll settles or a result changes | [Frame handling](dice-reader/capture/ui/ReaderForm.Live.cs) and [voting](dice-reader/capture/recognition/LiveVote.cs) |
+| Where the reader finds dice | [Detector](dice-reader/capture/recognition/DieLocator.cs) and [reading each box](dice-reader/capture/recognition/AutomaticReader.cs) |
+| What gets saved | [Snapshot and label files](dice-reader/capture/labels/), [video](dice-reader/capture/recording/) and [storage location](dice-reader/capture/ui/ReaderForm.Storage.cs) |
+| Which photos need review or qualify for training | [Review decisions](dice-reader/learning/review_decisions.py), [roll assignments](dice-reader/learning/roll_pool.py) and [training examples](dice-reader/learning/prepare_captures.py) |
+| How a model learns and how we compare versions | [Training epochs](dice-reader/learning/epoch_training.py), [source checks](dice-reader/learning/trial_lineage.py) and [replay](dice-reader/evaluation/compare_capture.py) |
+| Die geometry, inscriptions or which pixels count as paint | [Solids](blender-dice/renderer/polyhedra.py), [engraving](blender-dice/renderer/render_polyhedra.py) and [visible marks](blender-dice/renderer/mark_masks.py) |
+
 ## Check the source
 
 Use Python 3.12 and the [two analysis dependencies](requirements.txt). The optional webcam capture script has [separate requirements](dice-image-set/requirements.txt).
@@ -11,7 +23,7 @@ python -m pip install -r requirements.txt
 python tools/check_workspace.py --git
 ~~~
 
-The check runs geometry and roll planning tests, verifies the training commands and exercises labeling and gallery code with temporary fixtures. With `--git` it also checks file exclusions and follows source links and heading references in Markdown and the architecture guide. It uses no training data, weights or devices. Omit `--git` in an exported source folder. Use `git status --short --untracked-files=all` before staging. Git ignores local images, so check the actual candidate paths when adding a new fixture.
+The check looks for circular imports, verifies training commands and tests geometry, visible marks, roll planning, labeling and galleries with temporary fixtures. With `--git` it also checks file exclusions and follows source links and heading references in Markdown and the architecture guide. It uses no training data, weights or devices. Omit `--git` in an exported source folder. Use `git status --short --untracked-files=all` before staging. Git ignores local images, so check the actual candidate paths when adding a new fixture.
 
 ## Use the capture and photo matching skills
 
@@ -31,13 +43,13 @@ Copy-Item -LiteralPath .\skills\match-dice -Destination $destination -Recurse
 
 Follow the [Capture build instructions](README.md#build-from-git) to produce [DiceReader.exe](dice-reader/out/capture/DiceReader/DiceReader.exe). The default inputs are the Studio ZIP and `locator.onnx` beside it. Pass `--studio PATH` or `--locator PATH` to specify other locations. The build checks both file hashes.
 
-The [builder](dice-reader/release/build_capture.py) combines the frozen `desktop/` sources with `capture/` in a temporary folder. It adapts the camera controls, movement checks, model loading and snapshot saving there. Capture starts with the camera. Only `--preview` opens a demo for a screenshot.
+Edit [Capture](dice-reader/capture/) and its [checks](dice-reader/checks/capture/) for new features. The [builder](dice-reader/release/build_capture.py) uses the [Studio adapter](dice-reader/release/studio_adapter.py) to apply Capture changes to temporary copies of the original Windows code. Keep `desktop/` frozen.
 
 The checks run with isolated profiles. They test automatic counting, empty trays and missing or altered models in an extracted copy. Only a passing build replaces the app. Look in `dice-reader/out/evaluations/capture/` for the checker and screenshots and `dice-reader/out/capture/previous/` for the previous build. Use `--pack` with an unused filename to keep a distribution archive. [Review and export captures](docs/guides/review-loop.md) separately.
 
 ## Build the Windows app
 
-Use this procedure only for the original Studio interface.
+This section builds the original Studio app. For the current reader, use [Build Capture](#build-capture).
 
 Use Windows x64, Visual Studio 2022 C# build tools, a Windows 10 or 11 SDK and .NET Framework 4.x reference assemblies. The checker can be compiled without any models.
 

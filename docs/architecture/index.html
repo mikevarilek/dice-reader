@@ -239,7 +239,7 @@ footer {border-top:1px solid var(--line); padding:21px 0 42px}
         <dl><dt>In</dt><dd>A fresh webcam frame</dd><dt>Out</dt><dd>The full frame or your selected tray area</dd></dl>
         <p>The preview can shrink to fit the window. The reader samples the original pixels. If you select a tray, the top left of that area becomes the origin for motion checks, boxes and saved images.</p>
         <p>Press <kbd>C</kbd> to stop or retry the camera. <kbd>O</kbd> opens a photo for a single reading.</p>
-        <div class="links"><a href="../../dice-reader/capture/CaptureApp.cs">CaptureApp.cs</a><a href="../../dice-reader/capture/CaptureView.cs">CaptureView.cs</a><a href="../../dice-reader/desktop/Camera.cs">Camera.cs</a><a href="../../dice-reader/desktop/TrayArea.cs">TrayArea.cs</a></div>
+        <div class="links"><a href="../../dice-reader/capture/CaptureApp.cs">CaptureApp.cs</a><a href="../../dice-reader/capture/ui/ReaderForm.Controls.cs">Window controls</a><a href="../../dice-reader/capture/ui/ReaderForm.Live.cs">Live frames</a><a href="../../dice-reader/desktop/Camera.cs">Camera.cs</a><a href="../../dice-reader/desktop/TrayArea.cs">TrayArea.cs</a></div>
       </article>
       <article id="detect">
         <h3>Find the dice</h3>
@@ -248,7 +248,7 @@ footer {border-top:1px solid var(--line); padding:21px 0 42px}
         <p>When the empty photo still matches the scene, changed areas can reveal missed dice. A missed box can make a confident total too low. <a href="../../dice-reader/out/evaluations/locator/index.html">Compare boxes in the local gallery</a>.</p>
         <p><a href="../../dice-reader/README.md#angle-guides">Angle guides</a> project the 10°, 20° and 35° circles onto the preview using lens settings from the camera. If the driver has no usable settings, measure the visible width and lens height or enter a known field of view. The detector always receives the original pixels.</p>
         <p>Aim for at least 100 pixels across the shorter side of each die box. Check the count, even if the total looks plausible. A clear tray and space between dice help separate objects.</p>
-        <div class="links"><a href="../../dice-reader/capture/AutomaticReader.cs">AutomaticReader.cs</a><a href="../../dice-reader/capture/DieLocator.cs">DieLocator.cs</a><a href="../../dice-reader/STATUS.md#ml-detection">Detector results</a></div>
+        <div class="links"><a href="../../dice-reader/capture/recognition/AutomaticReader.cs">AutomaticReader.cs</a><a href="../../dice-reader/capture/recognition/DieLocator.cs">DieLocator.cs</a><a href="../../dice-reader/STATUS.md#ml-detection">Detector results</a></div>
       </article>
       <article id="read">
         <h3>Find the scoring number</h3>
@@ -264,7 +264,7 @@ footer {border-top:1px solid var(--line); padding:21px 0 42px}
         <dl><dt>In</dt><dd>Up to three observations of a still scene</dd><dt>Out</dt><dd>A held total, an empty tray or a request to check the dice</dd></dl>
         <p>While a roll stays put, Capture checks the whole tray and close-ups of known dice. Overlapping tiles catch small objects outside existing boxes. Small changes need to persist for three frames. A large movement can release the hold immediately. Confirmed movement, a size change or a gap over 800 milliseconds clears the old decision. A stable reading can still be wrong.</p>
         <p>Studio’s manual lock behaves differently. It stops camera polling until you release the frame.</p>
-        <div class="links"><a href="#blender">Blender</a><a href="#vote">Try a vote</a><a href="../../dice-reader/desktop/Tray.cs">Tray.cs</a><a href="../../dice-reader/capture/AutomaticReader.cs">AutomaticReader.cs</a><a href="../../dice-reader/capture/TrayDetail.cs">TrayDetail.cs</a><a href="../reports/roll-sequences.md">Sequence tests</a></div>
+        <div class="links"><a href="#blender">Blender</a><a href="#vote">Try a vote</a><a href="../../dice-reader/desktop/Tray.cs">Tray.cs</a><a href="../../dice-reader/capture/recognition/AutomaticReader.cs">AutomaticReader.cs</a><a href="../../dice-reader/capture/recognition/TrayDetail.cs">TrayDetail.cs</a><a href="../reports/roll-sequences.md">Sequence tests</a></div>
       </article>
       <article id="save">
         <h3>Preserve the evidence</h3>
@@ -273,7 +273,7 @@ footer {border-top:1px solid var(--line); padding:21px 0 42px}
         <p><code>frame.png</code> keeps pixels without overlays. In automatic mode, <code>prediction.json</code> stores the reading from those pixels. When a fresh photo has a separate live vote for the same roll, <code>live_decision</code> keeps it separately. <code>empty.png</code> records the background when available.</p>
         <p>Even with the guides hidden, <code>camera_lens</code> stores available calibration and its source. Each prediction and corrected box gets a <code>view_angle_deg</code> relative to the lens axis. The calculation adds the tray offset before locating the center of the box. Missing calibration leaves the angles unknown.</p>
         <p>Canceling the editor keeps these files. Each snapshot gets a new folder. Outside the checkout, Capture saves under <code>%LOCALAPPDATA%&#92;DiceReader&#92;captures</code>. Back up private data separately from Git.</p>
-        <div class="links"><a href="../../dice-reader/capture/StillCapture.cs">StillCapture.cs</a><a href="../../dice-reader/capture/CaptureApp.cs">Storage selection</a><a href="../../dice-reader/desktop/ReaderForm.cs">Snapshot files</a></div>
+        <div class="links"><a href="../../dice-reader/capture/labels/StillCapture.cs">StillCapture.cs</a><a href="../../dice-reader/capture/CaptureApp.cs">Storage selection</a><a href="../../dice-reader/desktop/ReaderForm.cs">Snapshot files</a></div>
       </article>
       <article id="label">
         <h3>Record what you see</h3>
@@ -281,7 +281,7 @@ footer {border-top:1px solid var(--line); padding:21px 0 42px}
         <dl><dt>In</dt><dd>The saved photo and optional suggested boxes</dd><dt>Out</dt><dd><code>annotation.json</code> beside the original prediction</dd></dl>
         <p><b>No die</b> records a false detection. <b>Unreadable</b> keeps a real die with no score. <b>Delete</b> skips a box. Save an empty roll only when the photo contains no dice.</p>
         <p>Press <kbd>Enter</kbd> after the last box to save. The correction stays on the display for this roll. A new roll starts fresh.</p>
-        <div class="links"><a href="../../dice-reader/README.md">Keyboard guide</a><a href="../../dice-reader/capture/LabelEditor.cs">LabelEditor.cs</a><a href="../../dice-reader/capture/LabelSession.cs">LabelSession.cs</a></div>
+        <div class="links"><a href="../../dice-reader/README.md">Keyboard guide</a><a href="../../dice-reader/capture/labels/LabelEditor.cs">LabelEditor.cs</a><a href="../../dice-reader/capture/labels/LabelSession.cs">LabelSession.cs</a></div>
       </article>
       <article id="review">
         <h3>Check a correction independently</h3>
@@ -289,7 +289,7 @@ footer {border-top:1px solid var(--line); padding:21px 0 42px}
         <dl><dt>In</dt><dd>Original snapshots and their review history</dd><dt>Out</dt><dd>Review records under <code>local-data/review/</code></dd></dl>
         <p>The <a href="../../skills/process-captures/SKILL.md">process-captures skill</a> assigns batches of up to four rolls. A blind reviewer can propose labels in <code>draft.json</code>. Uncertain readings, disagreements, tricky marks and a sample of ordinary cases go to a second check.</p>
         <p>Matching complete readings pass automatically. Resolve exceptions in <code>local-data/index.html</code>. The organizer moves whole rolls into training or validation and keeps the original photos and review history.</p>
-        <div class="links"><a href="#review-process">Review files</a><a href="../../dice-reader/learning/review_jobs.py">review_jobs.py</a><a href="../../dice-reader/learning/review_labels.py">review_labels.py</a><a href="../../dice-reader/learning/capture_loop.py">capture_loop.py</a></div>
+        <div class="links"><a href="#review-process">Review files</a><a href="../../dice-reader/learning/review_jobs.py">review_jobs.py</a><a href="../../dice-reader/learning/review_labels.py">review_labels.py</a><a href="../../dice-reader/learning/review_decisions.py">Review decisions</a><a href="../../dice-reader/learning/capture_loop.py">Review commands</a></div>
       </article>
       <article id="group">
         <h3>Keep one die’s views together</h3>
@@ -313,23 +313,23 @@ footer {border-top:1px solid var(--line); padding:21px 0 42px}
         <dl><dt>In</dt><dd>Eligible photos or completed synthetic training batches</dd><dt>Out</dt><dd>Pixels, labels and source records in <code>dice-reader/out/cache/</code></dd></dl>
         <p>Keep assisted labels separate from independently drawn boxes. The shape classifier can learn from <b>No die</b> examples. A skipped box leaves the roll incomplete. The detector uses complete tray labels.</p>
         <p>Training can vary angle, exposure and noise within each group. Mirroring would reverse the printed numbers.</p>
-        <div class="links"><a href="../../dice-reader/learning/capture_loop.py">Assisted export</a><a href="../../dice-reader/learning/prepare_captures.py">Independent boxes</a><a href="../../dice-reader/learning/prepare_datasets.py">Synthetic batches</a><a href="../../dice-reader/evaluation/audit_splits.py">Audit splits</a></div>
+        <div class="links"><a href="../../dice-reader/learning/prepare_captures.py">Export camera examples</a><a href="../../dice-reader/learning/prepare_datasets.py">Synthetic batches</a><a href="../../dice-reader/evaluation/audit_splits.py">Audit splits</a></div>
       </article>
       <article id="train">
-        <h3>Fit the readers in stages</h3>
+        <h3>Train the models</h3>
         <p>The Python trainers use NumPy to adjust small image models. Different training tasks measure errors in shape, print location and symbol. A separate model learns from pairs of dice and distracting objects in similar scenes.</p>
         <dl><dt>In</dt><dd>Prepared training images and earlier model weights</dd><dt>Out</dt><dd>Saved training states and exported models in <code>dice-reader/out/checkpoints/</code></dd></dl>
         <p>A checkpoint stores learned parameters. ONNX is the file format the desktop reader loads. For the reading models, a <code>.check</code> file supplies reference values. The detector check compares Windows output directly with the Python checkpoint.</p>
-        <p>Saving a photo leaves the installed models unchanged. The <a href="../guides/train-reader.md#train-the-capture-detector">detector recipe</a> learns where to draw boxes. The other models learn from crops inside them.</p>
-        <div class="links"><a href="#models">Compare model inputs</a><a href="../guides/train-reader.md">Training guide</a><a href="../../dice-reader/learning/run_training.py">run_training.py</a><a href="../../dice-reader/learning/poly_data.py">poly_data.py</a><a href="../../dice-reader/learning/studio_weights.json">Selected weights</a></div>
+        <p>Saving a photo leaves the installed models unchanged. A training run updates the detector from whole trays. Depending on the examples available, it also updates the models that recognize shapes, read numbers and reject objects. After each pass through the data, the trainer compares the results on the same validation rolls.</p>
+        <div class="links"><a href="#models">Compare model inputs</a><a href="../guides/train-reader.md">Training guide</a><a href="../../dice-reader/learning/epoch_training.py">Train from reviewed rolls</a><a href="../../dice-reader/learning/run_training.py">Original training recipes</a><a href="../../dice-reader/learning/poly_data.py">poly_data.py</a><a href="../../dice-reader/learning/studio_weights.json">Selected weights</a></div>
       </article>
       <article id="release">
         <h3>Verify the version people run</h3>
         <p>Compare candidate weights on the same development cases. Test selected versions on reserved rolls. Count wrong answers, withheld totals, missing dice and extra objects. Replay the actual package to catch differences from training.</p>
         <dl><dt>In</dt><dd>Windows source, Studio ZIP and the selected detector</dd><dt>Out</dt><dd><code>dice-reader/out/capture/DiceReader/</code></dd></dl>
         <p>The build verifies two inputs. Studio’s archive provides twelve reading models and examples. The detector comes from a separate <code>locator.onnx</code> file. Capture checks its hash at startup. Use the replay tools to try new weights without replacing the app.</p>
-        <p>Keep the executable, model files, samples and quick start together. Private captures and personal profiles stay outside the package. Press <strong>F9</strong> to <a href="../../dice-reader/README.md#record-a-test-video">record full camera frames for replay</a> at up to 30 fps. The live reader still samples about ten frames per second. The separate timeline keeps flags and predictions out of the pixels.</p>
-        <div class="links"><a href="../../dice-reader/release/build_capture.py">Build Capture</a><a href="../../dice-reader/release/verify_release.py">Verify a release</a><a href="../../dice-reader/evaluation/replay_releases.py">Replay packages</a><a href="../../DEVELOPMENT.md">Checkout guide</a></div>
+        <p>Keep the executable, model files, samples and quick start together. Private captures and personal profiles stay outside the package. Press <strong>F9</strong> to <a href="../../dice-reader/README.md#record-a-test-video">record full camera frames for replay</a> at up to 30 fps. The live reader samples about ten frames per second. The separate timeline keeps flags and predictions out of the pixels.</p>
+        <div class="links"><a href="../../dice-reader/learning/trial_lineage.py">Check training sources</a><a href="../../dice-reader/release/build_capture.py">Build Capture</a><a href="../../dice-reader/release/verify_release.py">Verify a release</a><a href="../../dice-reader/evaluation/replay_releases.py">Replay packages</a><a href="../../DEVELOPMENT.md">Checkout guide</a></div>
       </article>
       <div class="controls" hidden><a href="#camera" id="previous">← Previous</a><a class="back" href="#map">Map</a><a href="#detect" id="next">Next →</a></div>
     </div>
@@ -591,7 +591,7 @@ footer {border-top:1px solid var(--line); padding:21px 0 42px}
       <summary><span class="label">02</span> Cut the engraving and seat the die</summary>
       <p>Blender turns font contours into mesh geometry, preserving the holes in numbers such as 8. It fits each outline to the available face, adds a dot or line where needed and limits the rounded edge to the clearance around the lettering. The body, recess walls and painted floor have separate materials. An oblique camera can see a wall that hides some paint.</p>
       <p>To show a chosen result, the renderer rotates the die, turns it around the vertical axis and lowers the finished shell until at least three support points touch the table. These are settled poses. A physics simulation of a throw would introduce different problems, including cocked dice.</p>
-      <div class="links"><a href="../../blender-dice/renderer/render_polyhedra.py">Engraving, placement and projection</a><a href="../../blender-dice/CUSTOM_ROLLS.md">Choose a roll</a></div>
+      <div class="links"><a href="../../blender-dice/renderer/render_polyhedra.py">Engraving, placement and projection</a><a href="../../blender-dice/renderer/mark_masks.py">Visible ink</a><a href="../../blender-dice/CUSTOM_ROLLS.md">Choose a roll</a></div>
     </details>
     <details>
       <summary><span class="label">03</span> Recreate an actual finish or vary a whole family</summary>
@@ -677,7 +677,7 @@ footer {border-top:1px solid var(--line); padding:21px 0 42px}
       <summary>How the live vote works</summary>
       <p>A match needs the same number of dice and a unique partner for every accepted die. Its type and value must agree. The overlapping area of the two boxes must exceed 60% of their combined area, counting the overlap only once.</p>
       <p>Two matching complete layouts can finish early if every die scored at least 0.65 in both. Otherwise the reader checks a third photo. It keeps the highest scoring exposure supporting the majority. Without a majority, it withholds the total.</p>
-      <p>The example uses <a href="../../dice-reader/capture/LiveVote.cs">LiveVote</a> with fixed boxes and strong readings. The real camera also checks movement, stale frames and clear trays. A held decision stops new votes until the scene changes.</p>
+      <p>The example uses <a href="../../dice-reader/capture/recognition/LiveVote.cs">LiveVote</a> with fixed boxes and strong readings. The real camera also checks movement, stale frames and clear trays. A held decision stops new votes until the scene changes.</p>
     </details>
   </section>
 
@@ -732,7 +732,7 @@ footer {border-top:1px solid var(--line); padding:21px 0 42px}
       <details>
         <summary>When does Capture take a second look?</summary>
         <p>For an unclear d4 or d20, <a href="../../dice-reader/desktop/PolyReader.cs">the mixed reader</a> can try eight nearby print locations. For an uncertain d20, <a href="../../dice-reader/desktop/FaceReader.cs">the facet check</a> can change the type to d8 if both closer views agree and the number fits.</p>
-        <p>For a weak reading on a colored face, <a href="../../dice-reader/capture/PrintContrast.cs">the color check</a> can repeat the print tests while keeping the original type and background evidence. If a d6 still resembles a keycap, <a href="../../dice-reader/capture/DieLocator.cs">the guard</a> checks two more crop sizes before accepting it.</p>
+        <p>For a weak reading on a colored face, <a href="../../dice-reader/capture/recognition/PrintContrast.cs">the color check</a> can repeat the print tests while keeping the original type and background evidence. If a d6 still resembles a keycap, <a href="../../dice-reader/capture/recognition/DieLocator.cs">the guard</a> checks two more crop sizes before accepting it.</p>
       </details>
     </figure>
     <div class="bar" id="compare" tabindex="-1"><h3>Compare two models</h3><a href="#model-flow">Back to the flowchart ↑</a></div>
@@ -862,7 +862,7 @@ footer {border-top:1px solid var(--line); padding:21px 0 42px}
         <div class="ml-field"><dt>What taught it</dt><dd>Training used 2,143 synthetic frames with 3,468 die boxes. Empty trays and objects such as tiles teach the model which regions to reject. The final stage added 240 patterned scenes.</dd></div>
       </dl>
       <div class="ml-stage"><b>objects &rarr; prints</b><p>Started from update 6,000. Saved at <b>4,800</b> of <b>4,800</b> further updates<span class="ml-track" aria-hidden="true"><i style="width:100%"></i></span></p><p>48 examples per training update</p>
-      <a href="../../dice-reader/learning/train_locator.py">Trainer</a><a href="../../dice-reader/capture/DieLocator.cs">Detector</a><a href="../../dice-reader/STATUS.md#fresh-synthetic-follow-up">All 24 rolls</a></div>
+      <a href="../../dice-reader/learning/train_locator.py">Trainer</a><a href="../../dice-reader/capture/recognition/DieLocator.cs">Detector</a><a href="../../dice-reader/STATUS.md#fresh-synthetic-follow-up">All 24 rolls</a></div>
 </article>
 <article data-model="shape">
       <span class="ml-tag">shape.onnx</span>

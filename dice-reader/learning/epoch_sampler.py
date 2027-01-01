@@ -8,8 +8,7 @@ from capture_plan import RETRY
 from dice_network import ARCH, Model
 from locator_data import load
 from poly_data import Dice
-from review_jobs import read_json
-from review_captures import require
+from review_captures import require, read_json
 from train_locator import Locator, Sampler
 
 

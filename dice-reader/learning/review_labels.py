@@ -1,8 +1,7 @@
 """Convert human or agent edits to schema 2 and compare independent readings."""
 import re
 
-from review_captures import TYPES, check, iou, projection, read_json, require, view_angle
-from prepare_captures import overlaps_die
+from review_captures import TYPES, check, iou, projection, read_json, require, view_angle, overlaps_die
 
 NAME = re.compile(r"[a-z0-9][a-z0-9_-]{0,47}")
 DEVICE = re.compile(r"con|prn|aux|nul|com[0-9]|lpt[0-9]")

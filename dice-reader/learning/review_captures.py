@@ -46,6 +46,15 @@ def iou(a, b):
     return overlap / ((u-x)*(v-y)+(k-i)*(l-j)-overlap)
 
 
+def overlaps_die(box, dice):
+    x,y,u,v=region(box)
+    for d in dice:
+        i,j,k,l=region(d["die_xywh"])
+        if max(x,i)<min(u,k) and max(y,j)<min(v,l):
+            return True
+    return False
+
+
 def single_photo(p):
     return (p.get("manual_boxes") is False and p.get("camera") is None and not p["synthetic"]
             and p["source"].startswith("CROP"))

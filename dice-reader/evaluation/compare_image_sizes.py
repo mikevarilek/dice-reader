@@ -15,7 +15,8 @@ from tempfile import TemporaryDirectory
 from zipfile import ZipFile
 
 from PIL import Image
-from replay_releases import load, require, key, digest, classify, dimensions
+from replay_releases import load, require, key, digest, classify
+from build_preview_gallery import dimensions
 from evaluate_checkpoint import RENDER, ROOT, LAB
 
 OUT=LAB/"sizes"

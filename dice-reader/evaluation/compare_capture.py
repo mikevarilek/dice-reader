@@ -19,22 +19,12 @@ from PIL import Image
 PROJECT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT/"learning"))
 import review_captures as audit
+from model_files import INSTALLED, RUNNER, digest, model_hashes
 from review_captures import read_json, require
 from webcam_profiles import SIZES, SEED, geometry, simulate
 from capture_policy import BAD_DATA, SAFE, damaged, fingerprint, identifiers as physical_sets
 
-INSTALLED = PROJECT/"out/capture/DiceReader"
-RUNNER = PROJECT/"out/evaluations/capture/CaptureChecks.exe"
-MODELS = tuple(name+".onnx" for name in read_json(PROJECT/"learning/studio_weights.json"))
 ROLES = ("installed", "candidate")
-
-
-def digest(path):
-    return sha256(path.read_bytes()).hexdigest()
-
-
-def model_hashes(folder):
-    return {name: digest(folder/name) for name in (*MODELS,"locator.onnx")}
 
 
 def split_digest(root, manifest):
@@ -361,7 +351,7 @@ def compare(root, candidate, manifest, output,skip_corrupt=False,profile=None, *
     selected=batch["frames"]
     skipped=Counter(item[2] for item in batch["excluded"])
     if reserved:
-        from epoch_training import verify_trial
+        from trial_lineage import verify_trial
         verify_trial(root,candidate,manifest)
         require(not without_reference,"Use the original reference for final scoring")
         for row in selected:

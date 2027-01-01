@@ -39,14 +39,9 @@ python dice-reader/release/build_capture.py
 .\dice-reader\out\capture\DiceReader\DiceReader.exe
 ~~~
 
-The first command builds the executable and runs the Capture checks. The second launches it. To distribute a copy, add `--pack dice-reader/out/releases/Capture-new.zip` to the build command with an unused filename. This also tests the extracted package. Studio stays separate.
+The build tests the app and an extracted copy before replacing the executable. The second command launches it. To keep a ZIP, add `--pack dice-reader/out/releases/Capture-new.zip` to the build command with an unused filename.
 
-For source tests without any ZIP, camera or training data, run the following.
-
-~~~powershell
-python -m pip install -r requirements.txt
-python tools/check_workspace.py --git
-~~~
+To work on the source, [find the code for a change](DEVELOPMENT.md#find-the-code-for-a-change) and [run the checks](DEVELOPMENT.md#check-the-source). These checks work without a ZIP, camera or training data.
 
 ## What Git leaves out
 

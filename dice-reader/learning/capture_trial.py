@@ -5,7 +5,8 @@ import subprocess
 
 from epoch_training import OUT, run_epochs
 from review_captures import require
-from review_jobs import DATA, save_json
+from capture_policy import DATA
+from review_jobs import save_json
 from review_labels import valid_name
 
 

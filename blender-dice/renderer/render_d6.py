@@ -12,6 +12,11 @@ import sys
 import bpy
 from mathutils import Matrix, Vector
 
+HERE = Path(__file__).resolve().parent
+if str(HERE) not in sys.path:
+    sys.path.insert(0, str(HERE))
+from mark_masks import fill_glyph
+
 ROOT = Path(__file__).resolve().parents[2]
 # Opposite faces sum to seven. Local glyph +Y points up after inverse rotation.
 ROTATIONS = {1: (0, 0), 2: (90, 0), 3: (0, 90), 4: (0, -90), 5: (-90, 0), 6: (180, 0)}
@@ -270,19 +275,6 @@ def mask_png(path, mask):
                      + chunk(b"IDAT", zlib.compress(raw)) + chunk(b"IEND", b""))
 
 
-def raster(mask, edges, code):
-    # Even-odd scanline fill preserves the counters in 4 and 6.
-    a, b = edges[:,0], edges[:,1]
-    for row in range(max(0, int(edges[:,:,1].min())), min(len(mask), int(edges[:,:,1].max())+1)):
-        y = row + .5
-        active = (a[:,1] > y) != (b[:,1] > y)
-        start, end = a[active], b[active]
-        t = (y-start[:,1]) / (end[:,1]-start[:,1])
-        xs = np.sort(start[:,0] + (end[:,0]-start[:,0]) * t)
-        for x0, x1 in np.ceil(xs - .5).astype(int).reshape(-1,2):
-            mask[row, x0:x1] = code
-
-
 def box(points):
     return [*points.min(axis=0).round(3).tolist(), *np.ptp(points, axis=0).round(3).tolist()]
 
@@ -306,7 +298,7 @@ def label(scene, cam, die, outlines, face, mask, code):
     if top.min() < 0 or (top > [width,height]).any():
         return None
     edges = projected[np.array(sorted(outlines[face]))]
-    raster(mask, edges, code)
+    fill_glyph(mask, edges, code)
     return dict(dice_type="d6", value=face, style=die.name, mask_id=code,
                 die_xywh=box(projected), mark_xywh=box(edges.reshape(-1,2)),
                 top_corners=top.round(3).tolist())

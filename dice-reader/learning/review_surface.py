@@ -3,10 +3,10 @@ import argparse
 from pathlib import Path
 
 from PIL import Image, ImageDraw
-from capture_policy import DATA, validate_surface
+from capture_policy import DATA, validate_surface, REPO
 from locator_data import synthetic
-from review_captures import require
-from review_jobs import REPO, read_json, save_json
+from review_captures import require, read_json
+from review_jobs import save_json
 from trial_inputs import batch_receipt
 
 

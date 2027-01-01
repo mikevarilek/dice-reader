@@ -12,7 +12,8 @@ from PIL import Image, ImageDraw, ImageFont
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO/"dice-reader/learning"))
 from review_captures import TYPES, read_json, require
-from review_jobs import DATA, save_json
+from capture_policy import DATA
+from review_jobs import save_json
 
 FIELDS = ("finish", "gradients_and_decoration", "ink_and_font", "bevel", "geometry", "suggested_adjustments")
 
@@ -26,14 +27,14 @@ def _inside(root, name):
 def approved_views(root, group):
     # A cached index can outlive a decision or split change. Check its job IDs
     # against the active approvals, then take pixels from that original frame.
-    from capture_loop import resolve
+    from review_decisions import load_reviews
     parts = group.split("/")
     require(len(parts) == 4 and parts[0] == "approved" and parts[2] in TYPES,
             "Choose an approved set, die type and physical ID")
     _, set_id, typ, die_id = parts
     rows = read_json(root/"dice/index.json").get(group)
     require(rows, "This group has no active references. Refresh the die library.")
-    records, _ = resolve(root)
+    records, _ = load_reviews(root)
     views = []
     for row in rows:
         job, number = row["job"], row["position"]

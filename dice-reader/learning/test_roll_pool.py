@@ -3,9 +3,12 @@ import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from PIL import Image
-from review_jobs import save_json,read_json
+from review_jobs import save_json
+from review_captures import read_json
 from test_review_captures import sample
-from capture_loop import refresh,approve,export
+from capture_loop import refresh
+from prepare_captures import export_training_examples
+from review_decisions import approve
 from capture_policy import active_references,registry
 from roll_pool import prepare, process, selected
 import benchmarks
@@ -61,7 +64,7 @@ class Pool(unittest.TestCase):
         process(self.root)
         seal=benchmarks.seal(self.root,"comparison",self.runner)
         cache=self.root/"cache"
-        export(self.root,cache)
+        export_training_examples(self.root,cache)
         batch=benchmarks.load(self.root,seal,"comparison",self.runner,cache/"assisted.json")
         self.assertEqual(len(batch["frames"]),3)
         bad=batch["frames"][0]

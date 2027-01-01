@@ -4,8 +4,10 @@ from tempfile import TemporaryDirectory
 import unittest
 
 from PIL import Image, ImageDraw
-from capture_loop import approve,refresh
-from review_jobs import read_json,save_json
+from capture_loop import refresh
+from review_decisions import approve
+from review_captures import read_json
+from review_jobs import save_json
 from test_review_captures import sample
 
 

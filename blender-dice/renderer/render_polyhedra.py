@@ -19,6 +19,7 @@ if str(HERE) not in sys.path:
 import render_d6 as base
 import d6_profiles as calibration
 from d6_profiles import CALIBRATED_STYLES
+from mark_masks import scoring_mask, screen_hull
 from polyhedra import make_die
 
 SIDES = (4, 6, 8, 10, 12, 20)
@@ -476,22 +477,6 @@ def place(asset, value, x, y, yaw, radius=1.0):
     return center, rotation
 
 
-def screen_hull(points):
-    """Minimal convex silhouette of the rounded shell, in screen coordinates."""
-    def chain(rows):
-        out=[]
-        for x,y in rows:
-            while len(out)>1:
-                a,b=out[-2],out[-1]
-                if (b[0]-a[0])*(y-a[1])>(b[1]-a[1])*(x-a[0]):
-                    break
-                out.pop()
-            out.append((x,y))
-        return out[:-1]
-    pts=sorted(map(tuple,points.round(3).tolist()))
-    return chain(pts)+chain(reversed(pts))
-
-
 class Project:
     def __init__(self, scene, cam):
         self.w=scene.render.resolution_x
@@ -522,41 +507,6 @@ class Posed:
 def pose(asset, value, x, y, yaw, radius):
     center, rotation=place(asset, value, x, y, yaw, radius)
     return Posed(asset, value, radius, yaw, center, rotation)
-
-
-def spans(start, end):
-    """Indices and pixel centers covered by half-open screen intervals."""
-    start, end = (np.ceil(s - .5).astype(int) for s in (start, end))
-    sizes = end - start
-    line = np.repeat(np.arange(len(start)), sizes)
-    coord = np.arange(len(line)) + (end - sizes.cumsum())[line]
-    return line, coord
-
-
-def scoring_mask(shape, ink, rim, edges):
-    """Paint pixels visible from the camera before defocus and sampling.
-
-    Each wall projects to a convex quad. A ray can enter at the lip and hit
-    a wall before reaching the paint, especially on foreshortened d4 faces.
-    Remove every wall span independently to avoid cancelling overlapping walls.
-    """
-    visible = np.zeros(shape, dtype=np.uint8)
-    base.raster(visible, ink[edges], 1)
-    walls = np.concatenate((ink[edges], rim[edges[:, ::-1]]), axis=1)
-    wall, rows = spans(walls[:, :, 1].min(axis=1), walls[:, :, 1].max(axis=1))
-    a = walls[wall]
-    b = np.roll(a, -1, axis=1)
-    y = rows[:, None] + .5
-    crossed = (a[:, :, 1] > y) != (b[:, :, 1] > y)
-    dx = b[:, :, 0] - a[:, :, 0]
-    dy = b[:, :, 1] - a[:, :, 1]
-    t = np.divide(y - a[:, :, 1], dy, out=np.zeros_like(dy), where=crossed)
-    x = a[:, :, 0] + t * dx
-    left = np.min(x, axis=1, where=crossed, initial=np.inf)
-    right = np.max(x, axis=1, where=crossed, initial=-np.inf)
-    line, cols = spans(left, right)
-    visible[rows[line], cols] = 0
-    return visible != 0
 
 
 def label(posed, project, mask, code):

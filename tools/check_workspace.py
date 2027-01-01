@@ -1,5 +1,7 @@
 """Run source-only regression tests from a checkout, without a camera or model files."""
 import argparse
+import ast
+from graphlib import CycleError, TopologicalSorter
 from hashlib import sha256
 from pathlib import Path
 import re
@@ -13,6 +15,7 @@ TESTS = (
     "blender-dice/renderer/build_geometry_viewer.py",
     "blender-dice/validation/audit_geometry.py",
     "blender-dice/validation/test_polyhedra.py",
+    "blender-dice/validation/test_mark_masks.py",
     "blender-dice/validation/test_custom_rolls.py",
     "blender-dice/validation/test_photo_style.py",
     "dice-reader/evaluation/test_roll_gallery.py",
@@ -140,6 +143,35 @@ def check_surfaces():
     print(f"Verified {len(records)} tabletop maps.", flush=True)
 
 
+def check_imports():
+    """Include imports inside functions so delaying an import cannot hide a cycle."""
+    blender = ROOT / "blender-dice"
+    folders = (READER / "learning", READER / "evaluation", READER / "release",
+               blender / "renderer", blender / "galleries")
+    modules = {}
+    for folder in folders:
+        for path in folder.glob("*.py"):
+            if path.stem.startswith("test_"):
+                continue
+            if path.stem in modules:
+                raise SystemExit(f"Ambiguous module name in {path} and {modules[path.stem]}")
+            modules[path.stem] = path
+
+    graph = TopologicalSorter()
+    for name, path in modules.items():
+        imports = set()
+        for node in ast.walk(ast.parse(path.read_bytes(), filename=str(path))):
+            if isinstance(node, ast.ImportFrom):
+                imports.add(node.module)
+            elif isinstance(node, ast.Import):
+                imports.update(alias.name for alias in node.names)
+        graph.add(name, *sorted(imports.intersection(modules)))
+    try:
+        graph.prepare()
+    except CycleError as error:
+        raise SystemExit("Circular import: " + " -> ".join(error.args[1])) from None
+
+
 def check_recipes():
     # The recipes print commands without executing them unless --run is supplied.
     for name, options in (("run_baseline_pipeline", []), ("run_training", []),
@@ -164,6 +196,7 @@ if __name__ == "__main__":
         check_surfaces()
     if args.git:
         check_git()
+    check_imports()
     check_recipes()
     for test in TESTS:
         subprocess.run([sys.executable, "-B", test], cwd=ROOT, check=True)

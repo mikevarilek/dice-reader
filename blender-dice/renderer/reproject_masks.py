@@ -14,6 +14,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import render_polyhedra as capture
+from mark_masks import scoring_mask
 
 
 @lru_cache(maxsize=None)
@@ -48,7 +49,7 @@ def correct(row, stats):
             if delta > .002:
                 raise ValueError(f"Font or geometry mismatch for {row['file']}")
             rim = project(detail.ink + detail.normal * detail.depth)
-            visible = capture.scoring_mask(mask.shape, ink, rim, detail.edges)
+            visible = scoring_mask(mask.shape, ink, rim, detail.edges)
             if mask[visible].any():
                 raise ValueError(f"Mask overlap for {row['file']}")
             mask[visible] = die["mask_id"]

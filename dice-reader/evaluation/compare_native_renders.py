@@ -7,7 +7,8 @@ import re
 from statistics import median
 
 from evaluate_checkpoint import DATA, ROOT
-from evaluate_custom_rolls import verify_inputs, NEW, read
+from evaluate_custom_rolls import verify_inputs, NEW
+from build_roll_gallery import read
 from replay_releases import key, load, require, classify, run
 
 HEIGHTS = (720,1080,2160)

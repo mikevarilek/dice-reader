@@ -12,8 +12,10 @@ from test_capture_loop import Loop
 from test_review_captures import die, sample
 from capture_trial import paired_trials
 from compare_capture import compare, write_summary
-from capture_loop import approve
-from review_jobs import read_json, save_json
+from model_files import RUNNER
+from review_decisions import approve
+from review_captures import read_json
+from review_jobs import save_json
 
 
 def exercise(t, output=None, pairs=False, webcam_profiles=False,video=None,events=None,early_stop=False):
@@ -82,8 +84,7 @@ def exercise(t, output=None, pairs=False, webcam_profiles=False,video=None,event
     final_id,=benchmarks.first_views(t.data,"reserved")[0]
     benchmarks.accept(t.data,dict(verify="reserved",decisions=[
         dict(id=final_id,revision=None,labels=dict(set="copper",surface="felt",dice=[],no_die=[]))]))
-    import compare_capture
-    sealed=benchmarks.seal(t.data,"reserved",compare_capture.RUNNER)
+    sealed=benchmarks.seal(t.data,"reserved",RUNNER)
     for attempt in range(2):
         final=compare(t.data,t.root/"scratch/checkpoints/trials/fixture",
                       t.root/"scratch/cache/trials/fixture/assisted.json",t.root/f"reserved-{attempt}",
@@ -110,7 +111,7 @@ def exercise(t, output=None, pairs=False, webcam_profiles=False,video=None,event
                 subprocess.run([*cmd,replay_path,*options],check=True)
         import epoch_training
         from cohorts import current_training
-        with patch.object(epoch_training.replay,"INSTALLED",dest/"DiceReader"):
+        with patch.object(epoch_training,"INSTALLED",dest/"DiceReader"):
             starts,ancestors=epoch_training.starting_points(t.data,current_training(t.data))
             assert ancestors and all(starts[k].read_bytes()==(models/(k+".npz")).read_bytes()
                                      for k in ("locator","shape","token","guard"))
@@ -121,7 +122,7 @@ def exercise(t, output=None, pairs=False, webcam_profiles=False,video=None,event
         checker=sandbox/"checks"
         checker.mkdir(parents=True)
         shutil.copytree(build.APP,old)
-        shutil.copyfile(compare_capture.RUNNER,checker/"CaptureChecks.exe")
+        shutil.copyfile(RUNNER,checker/"CaptureChecks.exe")
         baseline=candidate.files(old)
         with patch.multiple(build,OUT=sandbox,APP=old,REPORT=checker):
             candidate.activate(dest)

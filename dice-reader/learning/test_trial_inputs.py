@@ -6,8 +6,9 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
-from capture_loop import resolve
-from review_jobs import read_json, save_json
+from review_decisions import load_reviews
+from review_captures import read_json
+from review_jobs import save_json
 from test_capture_intake import fixture
 from trial_inputs import batch_receipt, approved_frames, digest, matched_batches
 
@@ -19,7 +20,7 @@ class TrialInputs(unittest.TestCase):
         repo=Path(temp.name).resolve()
         self.root=repo/"local-data"
         record=fixture(self.root)["candidates"][0]
-        self.records,_=resolve(self.root)
+        self.records,_=load_reviews(self.root)
         self.job=record["selection"][0]["job"]
         self.batch=repo/"render-review/datasets/example"
         self.batch.mkdir(parents=True)

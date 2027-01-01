@@ -2,17 +2,19 @@
 from collections import Counter
 import json
 import unittest
-from pathlib import Path
 
 from PIL import Image
 
 import benchmarks
 import cohorts
 import test_capture_loop
-from capture_loop import approve, refresh, export
+from capture_loop import refresh
+from prepare_captures import export_training_examples
+from review_decisions import approve
 from epoch_sampler import schedule
 from epoch_training import score
-from review_jobs import read_json, save_json
+from review_captures import read_json
+from review_jobs import save_json
 from test_review_captures import sample,die
 
 
@@ -61,7 +63,7 @@ class Loop(unittest.TestCase):
         target=benchmarks.seal(self.root,"comparison",self.runner)
         self.assertEqual(read_json(target)["frames"][0]["truth"]["dice"][0]["value"],4)
         self.assertEqual(read_json(folder/"annotation.json")["dice"][0]["value"],3)
-        export(self.root,self.cache)
+        export_training_examples(self.root,self.cache)
         manifest=self.cache/"assisted.json"
         benchmarks.load(self.root,target,"comparison",self.runner,manifest)
         self.runner.write_bytes(b"changed")
@@ -76,7 +78,7 @@ class Loop(unittest.TestCase):
         target=benchmarks.seal(self.root,"comparison",self.runner)
         self.assertEqual(read_json(target)["frames"][0]["frame_id"],"first")
         self.capture("south","other","yellow")
-        export(self.root,self.cache)
+        export_training_examples(self.root,self.cache)
         self.assertEqual(cohorts.assignments(self.root)["comparison_sessions"],["map"])
         self.assertEqual(len(json.loads((self.cache/"assisted.json").read_text())),1)
         self.capture("bridge","jade","orange")
@@ -90,9 +92,9 @@ class Loop(unittest.TestCase):
         held,=refresh(self.root)
         self.assertEqual(held["status"],"held")
         with self.assertRaisesRegex(ValueError,"No approved"):
-            export(self.root,self.cache)
+            export_training_examples(self.root,self.cache)
         approve(self.root,[dict(id=held["id"],revision=held["revision"],labels=self.labels)])
-        export(self.root,self.cache)
+        export_training_examples(self.root,self.cache)
         self.assertTrue((self.cache/"photos").is_dir())
 
     def test_final_roll_count_and_version(self):
@@ -114,7 +116,7 @@ class Loop(unittest.TestCase):
     def test_surface_note_and_withdrawal(self):
         from capture_policy import validate_surface
         card,=refresh(self.root)
-        export(self.root,self.cache)
+        export_training_examples(self.root,self.cache)
         key=card["id"]
         profile=dict(job=key,revision=card["revision"],surface="oak")
         path=self.root/"review"/key/("background-"+card["revision"]+".json")

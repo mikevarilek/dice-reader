@@ -8,7 +8,8 @@ import sys
 
 from evaluate_checkpoint import DATA, ROOT
 from build_roll_gallery import build, read
-from replay_releases import dimensions, require, run
+from build_preview_gallery import dimensions
+from replay_releases import require, run
 
 sys.path.insert(0,str(ROOT.parent/"blender-dice"/"renderer"))
 from render_custom_rolls import SIZES, parse_dice

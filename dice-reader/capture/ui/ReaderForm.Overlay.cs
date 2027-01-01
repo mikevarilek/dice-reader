@@ -34,7 +34,7 @@ namespace Dice {
         }
 
         void PaintCapture(object sender,PaintEventArgs e) {
-            if(!compact) {PaintResults(sender,e);return;}
+            if(!simpleView) {PaintResults(sender,e);return;}
             if(current==null)return;
             float scale=Math.Min((float)canvas.Width/current.W,(float)canvas.Height/current.H);
             float ox=(canvas.Width-current.W*scale)/2,oy=(canvas.Height-current.H*scale)/2;

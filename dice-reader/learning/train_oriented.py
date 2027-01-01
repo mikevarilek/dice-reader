@@ -11,7 +11,8 @@ import time
 import numpy as np
 
 from poly_data import Dice, warp, get_pixels, shape_input
-from train_face import Model, ce
+from dice_network import Model
+from train_face import ce
 
 
 def source(path,role):

@@ -8,8 +8,11 @@ import unittest
 import numpy as np
 from PIL import Image
 
-from capture_loop import approve, export, refresh
-from review_jobs import import_legacy, read_json, save_json
+from capture_loop import refresh
+from prepare_captures import export_training_examples
+from review_decisions import approve
+from review_jobs import import_legacy, save_json
+from review_captures import read_json
 from prepare_captures import collect
 from review_labels import annotation
 from test_review_captures import sample, die, read
@@ -122,7 +125,7 @@ class Loop(unittest.TestCase):
         decision = read_json(self.data/"review"/row["id"]/"approved.json")
         self.assertEqual(decision["annotation"]["dice"][0]["view_angle_deg"],0)
         self.assertGreater(prediction["predictions"][0]["view_angle_deg"],10)
-        export(self.data,self.root/"packed")
+        export_training_examples(self.data,self.root/"packed")
         entry, = json.loads((self.root/"packed/assisted.json").read_text(encoding="utf8"))
         self.assertEqual(entry["camera_lens"],lens)
         self.assertEqual(entry["tray_xywh"],prediction["tray_xywh"])
@@ -159,7 +162,7 @@ class Loop(unittest.TestCase):
         save_json(job/"check.json",dict(data,agent="second"))
         self.assertEqual(refresh(self.data)[0]["stage"],"human")
         with self.assertRaisesRegex(ValueError,"No approved"):
-            export(self.data,self.root/"unapproved")
+            export_training_examples(self.data,self.root/"unapproved")
         approve(self.data,[data])
         approve(self.data,[data])
         self.assertEqual(refresh(self.data)[0]["status"],"approved")
@@ -167,14 +170,14 @@ class Loop(unittest.TestCase):
         stats = read_json(self.data/"review/agent-stats.json")
         self.assertEqual(stats["draft / first"]["approved_comparisons"],1)
         self.assertEqual(stats["check / second"]["rolls_with_differences"],0)
-        export(self.data,self.root/"out")
+        export_training_examples(self.data,self.root/"out")
         for kind,target in [("photos",[2,3]), ("no-die",[0,21])]:
             self.assertEqual(np.load(self.root/"out"/kind/"targets.npy")[0,:2].tolist(),target)
             for view in ("rgb","rgb-1080p","rgb-1440p"):
                 self.assertEqual(np.load(self.root/"out"/kind/(view+".npy")).shape,(1,320,320,3))
         self.assertTrue(json.loads((self.root/"out/assisted.json").read_text())[0]["assisted"])
         with self.assertRaises(FileExistsError):
-            export(self.data,self.root/"out")
+            export_training_examples(self.data,self.root/"out")
 
     def test_group_same_physical_die_and_filter_holdout(self):
         self.capture()
@@ -192,7 +195,7 @@ class Loop(unittest.TestCase):
         self.assertEqual(refresh(self.data),[])
         self.assertEqual(read_json(self.data/"dice/index.json"),{})
         with self.assertRaises(ValueError):
-            export(self.data,self.root/"held")
+            export_training_examples(self.data,self.root/"held")
 
     def test_session_reservation_and_changed_file_invalidate_task(self):
         self.capture()
@@ -239,7 +242,7 @@ class Loop(unittest.TestCase):
         a = annotation(p,dict(self.labels,dice=[d]),approved=True)
         self.assertEqual(a["dice"][0]["value"],10)
         approve(self.data,[dict(id=row["id"],labels=dict(self.labels,dice=[]))])
-        export(self.data,self.root/"negative")
+        export_training_examples(self.data,self.root/"negative")
         self.assertTrue((self.root/"negative/no-die/targets.npy").exists())
         self.assertFalse((self.root/"negative/photos").exists())
 

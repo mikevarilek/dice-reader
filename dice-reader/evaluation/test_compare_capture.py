@@ -9,11 +9,14 @@ from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import compare_capture as replay
+from model_files import MODELS
 import trial_changes
 import compare_webcams
-from review_jobs import save_json, read_json
+from review_jobs import save_json
+from review_captures import read_json
 from trial_split import plan
-from capture_loop import approve, resolve, export
+from prepare_captures import export_training_examples
+from review_decisions import approve, load_reviews
 from test_review_captures import sample, die, read
 
 
@@ -37,7 +40,7 @@ class CompareCapture(unittest.TestCase):
         self.configure()
 
     def test_comparison_requires_the_detector_and_records_its_hash(self):
-        for name in replay.MODELS:
+        for name in MODELS:
             (self.root/name).write_bytes(b"model")
         with self.assertRaises(FileNotFoundError):
             replay.model_hashes(self.root)
@@ -45,7 +48,7 @@ class CompareCapture(unittest.TestCase):
         path.write_bytes(b"detector")
         hashes = replay.model_hashes(self.root)
         self.assertEqual(hashes[path.name], replay.digest(path))
-        self.assertEqual(len(hashes), len(replay.MODELS)+1)
+        self.assertEqual(len(hashes), len(MODELS)+1)
 
     def configure(self):
         save_json(self.root/"splits.json",self.rules)
@@ -74,7 +77,7 @@ class CompareCapture(unittest.TestCase):
         return folder
 
     def approve_pool(self, names):
-        records, _ = resolve(self.root)
+        records, _ = load_reviews(self.root)
         labels = [dict(id=key, labels=dict(set=names[p["session"]],no_die=[],
             dice=[dict(type="d6", text="3", box=[8,8,30,30], mark=[14,14,10,12],die_id="mint")]))
             for key, (_,p,_,_,_) in records.items()]
@@ -88,13 +91,13 @@ class CompareCapture(unittest.TestCase):
             self.pooled(session,color,"second",200)
         self.approve_pool(dict(east="copper",west="silver"))
         links = {}
-        records,_ = resolve(self.root,links=links)
+        records,_ = load_reviews(self.root,links=links)
         train, held = plan(records,links,self.rules)
         self.assertEqual(len(train),1)
         self.assertEqual(held,plan(records,dict(reversed(list(links.items()))),self.rules)[1])
         self.assertEqual(plan(records,links,dict(self.rules,comparison_sessions=["a"],comparison_sets=["b"])),(records,None))
         cache = self.root/"cache"
-        export(self.root,cache,records=train)
+        export_training_examples(self.root,cache,records=train)
         held["policy_sha256"]=replay.digest(self.root/"splits.json")
         save_json(cache/"comparison.json",held)
         rows, _ = replay.select(self.root,cache/"assisted.json")
@@ -117,7 +120,7 @@ class CompareCapture(unittest.TestCase):
         self.pooled("extra","green")
         self.approve_pool(dict(east="copper",west="silver",extra="ruby"))
         links = {}
-        records,_ = resolve(self.root,links=links)
+        records,_ = load_reviews(self.root,links=links)
         with self.assertRaisesRegex(ValueError,"separate sessions"):
             plan(records,links,self.rules)
 
@@ -129,7 +132,7 @@ class CompareCapture(unittest.TestCase):
         self.pooled("old","green")
         self.approve_pool(dict(fresh="copper",old="jade"))
         links = {}
-        records,_ = resolve(self.root,links=links)
+        records,_ = load_reviews(self.root,links=links)
         _,held = plan(records,links,self.rules)
         self.assertEqual(held["comparison_sessions"],["old"])
         self.rules["training_sets"]=["jade"]

@@ -6,7 +6,8 @@ from math import isfinite
 from pathlib import Path
 import re
 
-from build_preview_gallery import dimensions, ROOT, RENDER
+from build_preview_gallery import dimensions, RENDER
+from replay_first_preview import ROOT
 from replay_releases import require
 
 SOURCE = ROOT.parent / "dice-image-set/real-images/d6"

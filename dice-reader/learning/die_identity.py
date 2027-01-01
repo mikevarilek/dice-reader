@@ -104,7 +104,7 @@ def _suggest(sample, known_set, references):
 
 
 def suggest_identities(root, cards):
-    """Use only current cards from capture_loop.resolve, which excludes holdouts.
+    """Use only current cards from load_reviews, which excludes holdouts.
 
     Ignore old crops, forecasts and other pending views. Suggestions align with
     original die order and never alter the labels a reviewer would approve.

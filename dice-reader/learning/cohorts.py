@@ -3,6 +3,7 @@ from hashlib import sha256
 
 from capture_policy import BAD_DATA, damaged, fingerprint, read, registry, identifiers, SAFE
 from review_jobs import save_json
+from review_decisions import load_reviews
 from review_captures import require
 from trial_split import plan
 
@@ -120,9 +121,8 @@ def commit(root, records, links, *, export_only=False,skip_corrupt=False):
 
 
 def current_training(root, skip_corrupt=False, *, export_only=False):
-    from capture_loop import resolve
     links={}
-    records,_=resolve(root,skip_corrupt,links=links)
+    records,_=load_reviews(root,skip_corrupt,links=links)
     from capture_policy import pool_mode
     if pool_mode(root):
         from roll_pool import organize,selected

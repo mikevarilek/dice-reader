@@ -8,9 +8,8 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[2]/"blender-dice/validati
 import batch_receipt
 
 from capture_intake import proof_history
-from capture_policy import fingerprint
+from capture_policy import fingerprint, REPO
 from review_captures import read_json, require
-from review_jobs import REPO
 
 
 def digest(path):

@@ -5,7 +5,10 @@ import csv
 import json
 from pathlib import Path
 
-from compare_capture import audit, digest, outcome, read_json, require
+from compare_capture import outcome
+import review_captures as audit
+from model_files import digest
+from review_captures import read_json, require
 
 
 def identity(row):

@@ -16,6 +16,7 @@ import render_distractors as obstacles
 import render_dataset as studio
 import dice_materials as materials
 import render_polyhedra as p
+from mark_masks import screen_hull
 
 
 POOLS={
@@ -50,7 +51,7 @@ def gap(a,b):
 
 
 def outline(d,project):
-    return np.asarray(p.screen_hull(project(d.world(d.asset.shell))))
+    return np.asarray(screen_hull(project(d.world(d.asset.shell))))
 
 
 def fits(hull,project):

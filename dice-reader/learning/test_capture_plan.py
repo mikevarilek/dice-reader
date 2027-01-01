@@ -7,14 +7,16 @@ import numpy as np
 from PIL import Image
 
 import test_capture_loop as fixture
-from capture_loop import approve, export, refresh
+from capture_loop import refresh
+from prepare_captures import export_training_examples
+from review_decisions import approve
 from capture_plan import failure_tags, plan, mark_warnings
 from capture_policy import validate_sources
 from epoch_training import run_epochs as run
 from poly_data import Dice
 from prepare_captures import collect
-from review_captures import check
-from review_jobs import read_json, save_json
+from review_captures import check, read_json
+from review_jobs import save_json
 from test_review_captures import die, read, sample
 
 
@@ -75,7 +77,7 @@ class Plan(unittest.TestCase):
         self.assertEqual(info["live_failures"]["wrong accepted"], 1)
         self.assertEqual(info["failures"]["correct"], 1)
         self.assertEqual(info["requests"][0]["priority"], 4)
-        export(self.data,self.root/"packed")
+        export_training_examples(self.data,self.root/"packed")
         row, = read_json(self.root/"packed/photos/priorities.json")["entries"]
         self.assertEqual(row["weight"],1)
         a = read_json(folder/"annotation.json")
@@ -107,7 +109,7 @@ class Plan(unittest.TestCase):
         self.assertIn("lookalike", (self.data/"plan.html").read_text(encoding="utf8"))
         with self.assertRaisesRegex(ValueError, "separate sessions"):
             run(self.data, self.root/"scratch", "trial")
-        export(self.data,self.root/"packed")
+        export_training_examples(self.data,self.root/"packed")
         for key in ("photos","no-die"):
             row, = read_json(self.root/"packed"/key/"priorities.json")["entries"]
             self.assertEqual(row["weight"],4)
@@ -207,7 +209,7 @@ class Plan(unittest.TestCase):
         cards = self.queue()
         approve(self.data,[dict(id=r["id"], labels=dict(self.labels,set="held" if i==1 else "jade"))
                            for i,r in enumerate(cards)])
-        export(self.data,self.root/"packed")
+        export_training_examples(self.data,self.root/"packed")
         path = self.root/"packed/photos"
         neg = Dice(path.parent/"no-die","negative",holdout="held")
         self.assertEqual(neg.eligible.tolist(), [0,2])

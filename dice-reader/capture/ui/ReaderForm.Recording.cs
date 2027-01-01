@@ -11,7 +11,7 @@ namespace Dice {
         RecordingFeed feed;
         bool finishing;
         readonly Timer recordingTimer=new Timer {Interval=250};
-        string Recordings => Path.Combine(captureRoot==null?Local:Path.GetDirectoryName(captureRoot),"recordings");
+        string Recordings => Path.Combine(DataRoot,"recordings");
 
         void OpenRecordings() {
             Directory.CreateDirectory(Recordings);
@@ -20,7 +20,7 @@ namespace Dice {
 
         void ToggleRecording() {
             if(recording!=null) {StopRecording();return;}
-            if(!compact || camera==null || cameraSize.IsEmpty || !automatic.Fresh(CaptureTime)) {
+            if(!simpleView || camera==null || cameraSize.IsEmpty || !automatic.Fresh(CaptureTime)) {
                 caption.Text="Start the camera and wait for video before recording.";
                 return;
             }

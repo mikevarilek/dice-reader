@@ -23,9 +23,10 @@ $capture = @('--background','--factory-startup','--python-exit-code','1','--pyth
 
 The first command produces a nearly overhead proof of every value, six mixed rolls and an empty reference. The second makes 360 randomly oriented crops, six rolls with one die of each type, and one empty reference. Check the process exit code and the final `settings.json` before training. A failed job can leave a partial batch.
 
-For a quick check without writing images, run the following in a new Blender process. It compares shifted crop and tray coordinates with Blender's camera helper, exercises 60 results and ten tray views, checks wall occlusion at pixel centers and compares scoring masks under three numbering layouts. The [independent audit](mesh-audit.md) goes further with ray tests on the final triangles and comparisons against rendered pixels.
+Run the first check with Python and NumPy to test silhouettes and the paint hidden by engraving walls. The second check opens Blender, compares crop and tray coordinates with Blender's camera projection and checks 60 results, ten tray views and three numbering layouts. The [independent audit](mesh-audit.md) goes further with ray tests on the final triangles and comparisons against rendered pixels.
 
 ```powershell
+python blender-dice/validation/test_mark_masks.py
 & $blender --background --factory-startup --python-exit-code 1 --python blender-dice/validation/check_blender_labels.py
 ```
 

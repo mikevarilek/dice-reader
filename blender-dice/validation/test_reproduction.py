@@ -11,7 +11,8 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT/"blender-dice/galleries"))
 import review_reproduction as review
-from capture_loop import approve, refresh
+from capture_loop import refresh
+from review_decisions import approve
 from review_jobs import read_json, save_json
 from test_review_captures import sample
 

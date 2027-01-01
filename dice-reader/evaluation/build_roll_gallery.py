@@ -18,7 +18,8 @@ from urllib.parse import quote
 
 from box_matching import match_boxes
 from evaluate_checkpoint import DATA, ROOT
-from replay_releases import classify, digest, dimensions, key, require
+from replay_releases import classify, digest, key, require
+from build_preview_gallery import dimensions
 
 RENDER = ROOT.parent / "render-review"
 TEMPLATE = Path(__file__).with_name("build_roll_gallery.html")

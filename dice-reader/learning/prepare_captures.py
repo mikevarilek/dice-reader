@@ -1,7 +1,7 @@
-"""Build optional real training patches from explicitly named, human-labeled camera sessions.
+"""Export training examples from reviewed photos.
 
-This tool never updates reader weights. Without --out it only audits eligibility.
-For the current roll pool use capture_loop.py export instead.
+Use capture_loop.py export for the roll pool. The standalone command checks
+older sessions and writes patches only when you supply --out.
 """
 import argparse
 from collections import Counter
@@ -13,19 +13,54 @@ from pathlib import Path
 from PIL import Image
 
 from pack_regions import store
+from capture_plan import failure_tags, patch_priorities
 from webcam_profiles import geometry
 from capture_policy import eligible, identifiers, DATA
-from review_jobs import policy, validate_input
-from review_captures import CAPTURE_ROOT, check, read_json, region
+from review_jobs import policy, validate_input, save_json
+from review_captures import CAPTURE_ROOT, check, read_json, require, overlaps_die
 
 
-def overlaps_die(box, dice):
-    x,y,u,v=region(box)
-    for d in dice:
-        i,j,k,l=region(d["die_xywh"])
-        if max(x,i)<min(u,k) and max(y,j)<min(v,l):
-            return True
-    return False
+def export_training_examples(root, out, skip_corrupt=False, *, records=None, allow_trays=False):
+    """Pack readable dice and confirmed empty boxes separately."""
+    if records is None:
+        from cohorts import current_training
+        records=current_training(root,skip_corrupt,export_only=True)
+    dice_frames, rejected_frames, provenance = [], [], []
+    images = set()
+    for key, (folder, prediction, _, job, decision) in records.items():
+        if not decision:
+            continue
+        annotation = decision["annotation"]
+        frame = folder/"frame.png"
+        digest = sha256(frame.read_bytes()).hexdigest()
+        require(digest not in images, "Same image approved for different rolls")
+        images.add(digest)
+        session = prediction["session"]
+        row = dict(file=frame, roll_id=session + "/" + prediction["roll_id"],
+                   frame_id=prediction["frame_id"], rig=session, sensor=geometry(prediction))
+        row["sets"]=sorted(identifiers(annotation))
+        if root.resolve()==DATA.resolve():
+            row["capture_sources"]=[dict(job=key,revision=sha256((job/"approved.json").read_bytes()).hexdigest())]
+        dice_tags, rejection_tags = failure_tags(prediction, annotation)
+        dice = [dict(d, style=d.get("set",annotation["set"]), failure=tag) for d, tag in zip(annotation["dice"], dice_tags)
+                if d["readable"] and not (d["dice_type"] == "d10" and d["text"] == "10")]
+        negatives = [dict(die_xywh=b["box_xywh"], style=annotation["set"], suggested=b["suggested"], failure=tag)
+                     for b, tag in zip(annotation["no_die_boxes"], rejection_tags)]
+        if dice:
+            dice_frames.append(dict(row, dice=dice))
+        if negatives:
+            rejected_frames.append(dict(row, dice=negatives))
+        metadata = {k:prediction[k] for k in ("sensor_wh","tray_xywh","camera_lens") if k in prediction}
+        provenance.append(dict(id=key, image_sha256=digest, **metadata, **annotation))
+    require(dice_frames or rejected_frames or (allow_trays and provenance), "No approved, eligible examples")
+    out.mkdir(parents=True, exist_ok=False)
+    if dice_frames:
+        write(out/"photos", dice_frames)
+        patch_priorities(out/"photos", dice_frames)
+    if rejected_frames:
+        write(out/"no-die", rejected_frames)
+        patch_priorities(out/"no-die", rejected_frames)
+    save_json(out/"assisted.json", provenance)
 
 
 def collect(root,sessions,held_sets,*,no_die=False,skip_corrupt=False):

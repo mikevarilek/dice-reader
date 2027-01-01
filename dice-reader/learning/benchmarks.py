@@ -1,4 +1,4 @@
-"""Verify first exposures blind, resolve disputes and seal immutable replay inventories."""
+"""Select validation rolls or verify and freeze a separate test set for replay."""
 import argparse
 from hashlib import sha256
 import json
@@ -6,11 +6,13 @@ from pathlib import Path
 import re
 import webbrowser
 
-from capture_policy import SAFE, INPUTS, fingerprint, identifiers, registry
+from capture_policy import SAFE, INPUTS, fingerprint, identifiers, registry, DATA
+from review_decisions import approved_annotation, load_reviews
+from roll_pool import selected
 from cohorts import current_training, assignments
-from review_jobs import DATA, read_json, save_json, validate_input
+from review_jobs import save_json, validate_input
 from review_labels import differences, original_labels, valid_name
-from review_captures import check, require
+from review_captures import check, require, read_json
 from webcam_profiles import geometry
 
 HERE=Path(__file__).resolve().parent
@@ -155,7 +157,6 @@ def prepare(root,role,expected=None,*,skip_corrupt=False):
 
 
 def truth(root,role,p,labels,policy=None):
-    from capture_loop import approved_annotation
     a=approved_annotation(p,None,labels)
     policy=policy or assignments(root)
     require(identifiers(a)<=set(policy[role+"_sets"]),"Unassigned physical set in verification")
@@ -212,11 +213,28 @@ def accept(root,payload):
         save_json(target,value)
 
 
+def validation_rolls(root,runner,skip_corrupt=False):
+    records,_=load_reviews(root,skip_corrupt)
+    rows=[]
+    for key,(folder,p,_,job,decision) in sorted(selected(root,records,"validation").items()):
+        a=decision["annotation"]
+        hashes={k:digest(folder/k) for k in INPUTS if (folder/k).is_file()}
+        stamp=digest(job/"approved.json")
+        rows.append(dict(session=p["session"],frame_id=p["frame_id"],roll_id=p["roll_id"],
+            time_ms=int(p["time"][6:-2]),set=a["set"],reference="reviewed",hashes=hashes,
+            truth=a,width=p["width"],height=p["height"],sensor=geometry(p),camera=p["camera"],
+            camera_fps=p.get("camera_fps"),format=p.get("format"),verified=stamp,verification_id=key,
+            approval=stamp,stage="dataset/validation"))
+    require(rows,"No accepted validation rolls. Process at least two different rolls.")
+    return dict(role="comparison",unit="roll",skip_corrupt=skip_corrupt,frames=rows,excluded=[],expected=len(rows),runner=digest(runner),
+        code={f.name:digest(f) for f in (HERE/"roll_pool.py", Path(__file__), HERE/"review_decisions.py",HERE/"review_captures.py",
+            HERE/"webcam_profiles.py",HERE.parent/"evaluation/compare_capture.py")})
+
+
 def inventory(root,role,runner,skip_corrupt=False):
     from capture_policy import pool_mode
     if role=="comparison" and pool_mode(root):
-        from roll_pool import validation
-        return validation(root,runner,skip_corrupt)
+        return validation_rolls(root,runner,skip_corrupt)
     views,excluded=first_views(root,role)
     if role=="reserved":
         require(read_json(root/"verification/reserved/expected.json")["count"]==len(views),"Final roll count changed")

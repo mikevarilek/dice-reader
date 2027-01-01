@@ -1,6 +1,6 @@
 # Working on the offline dice reader
 
-Read [README](README.md), the [d6 investigation](dice-reader/INVESTIGATION.md) and the relevant project's STATUS.md first. Follow the [writing guide](WRITING_GUIDE.md) for documentation, UI text and reports. Check current source and available artifacts before repeating older claims.
+Read [README](README.md), the [d6 investigation](dice-reader/INVESTIGATION.md) and the relevant project's STATUS.md first. Follow the [writing guide](WRITING_GUIDE.md) for names, documentation, UI text and reports. Use the same terms in code and on screen. Explain constraints and decisions that the names alone cannot convey. Check current source and available artifacts before repeating older claims.
 
 ## Work safely
 
@@ -11,6 +11,8 @@ Read [README](README.md), the [d6 investigation](dice-reader/INVESTIGATION.md) a
 - Remove Markdown and other documentation files when they no longer serve a purpose. Keep any still-needed instructions in the relevant existing guide, remove stale links and check the remaining links in the same change.
 
 ## Where changes belong
+
+Use the [code map](DEVELOPMENT.md#find-the-code-for-a-change) to find the module that owns a behavior.
 
 | Change | Location |
 |---|---|

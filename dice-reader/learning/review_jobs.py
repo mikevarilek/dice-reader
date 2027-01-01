@@ -9,9 +9,7 @@ from pathlib import Path
 from PIL import Image
 
 from review_captures import check, contains, read_json, require
-from capture_policy import BAD_DATA, damaged, DATA, INPUTS, eligible, fingerprint, rules
-
-REPO = DATA.parent
+from capture_policy import BAD_DATA, damaged, INPUTS, POOL_STAGES, eligible, fingerprint, rules
 
 
 def save_json(path, data):
@@ -53,8 +51,7 @@ def import_legacy(root, source,skip_corrupt=False):
     counts = Counter()
     for path in sorted(source.glob("*/*/prediction.json")):
         frame = path.parent
-        from roll_pool import STAGES
-        targets=[root/stage/frame.parent.name/frame.name for stage in ("captures",*STAGES)]
+        targets=[root/stage/frame.parent.name/frame.name for stage in ("captures", *POOL_STAGES)]
         existing=[target for target in targets if target.exists()]
         require(len(existing)<=1, f"Duplicate snapshot folders for {frame}")
         target=existing[0] if existing else targets[0]

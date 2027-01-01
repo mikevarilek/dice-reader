@@ -15,7 +15,8 @@ from tempfile import TemporaryDirectory
 from zipfile import ZipFile, ZIP_DEFLATED, ZIP_STORED
 
 from evaluate_checkpoint import DATA, ROOT, LAB
-from replay_releases import load, key, run, dimensions, classify, require, digest
+from replay_releases import load, key, run, classify, require, digest
+from build_preview_gallery import dimensions
 from compare_camera_angles import PACKAGE, ANGLES
 
 AFTER = LAB/"deployed/after"

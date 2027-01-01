@@ -1,4 +1,4 @@
-"""Route captured rolls, validate independent reviews and pack training examples."""
+"""Review new rolls, apply decisions and export training examples."""
 import argparse
 from collections import Counter, defaultdict
 from hashlib import sha256
@@ -10,73 +10,33 @@ import webbrowser
 
 from PIL import Image
 
-from capture_policy import BAD_DATA, damaged, identifiers, fingerprint, verify_evidence
-from capture_plan import failure_tags, patch_priorities, plan
+from capture_policy import fingerprint, DATA, REPO
+from capture_plan import plan
 from capture_intake import intake
 from die_identity import suggest_identities
-from prepare_captures import write
-from webcam_profiles import geometry
+from prepare_captures import export_training_examples
 from reference_gallery import gallery
 from review_captures import read_json, require, match
-from review_jobs import DATA, REPO, import_legacy, inventory, packet, policy, save_json
-from review_labels import agent_result, annotation, assess, differences, original_labels, valid_name
-
-
-def approved_annotation(p, original, labels):
-    if (original or {}).get("skipped_boxes"):
-        require(labels.get("reviewed_skips") is True, "Review every skipped box before approving")
-    result = annotation(p, labels, approved=True)
-    for name in ("surface","artwork"):
-        if labels.get(name):
-            require(valid_name(labels[name]), "Use a short surface or artwork ID")
-            result[name]=labels[name]
-    result["lighting"] = labels.get("lighting", (original or {}).get("lighting", ""))
-    require(isinstance(result["lighting"], str) and len(result["lighting"]) <= 128, "Invalid lighting")
-    if "view" in labels:
-        require(labels["view"] in ("unknown", "overhead", "oblique"), "Invalid camera angle")
-        result["view"] = labels["view"]
-    return result
-
-
-def resolve(root,skip_corrupt=False, *, links=None):
-    """Only active, non-reserved snapshots may receive a decision or be exported."""
-    inputs, counts = inventory(root,skip_corrupt,links=links if links is not None else {})
-    records = {}
-    for _, folder, p, a in inputs:
-        try:
-            job = packet(root, folder, p, a)
-            approved = job/"approved.json"
-            decision = read_json(approved) if approved.exists() else None
-            if decision is not None:
-                require(decision["id"] == job.name, "Approval refers to a different capture")
-                expected = approved_annotation(p, a, decision["labels"])
-                if decision.get("automatic"):
-                    expected["human_approved"]=False
-                require(expected == decision["annotation"],
-                        "Approved data changed. Inspect the original decision.")
-                verify_evidence(job,decision)
-            records[job.name] = folder, p, a, job, None if (job/"hold.json").exists() else decision
-        except BAD_DATA as exc:
-            damaged(folder,exc,skip_corrupt)
-            counts["corrupt"] += 1
-    return records, counts
+from review_decisions import approve, load_reviews
+from review_jobs import import_legacy, save_json
+from review_labels import agent_result, assess, differences, original_labels, valid_name
 
 
 def review_card(root, record):
-    folder, p, a, job, decision = record
-    human = original_labels(a)
+    folder, prediction, original, job, decision = record
+    human = original_labels(original)
     if decision:
         labels, reasons, notes, stage = decision["labels"], [], "Approved for development", "done"
     else:
-        labels, reasons, notes, stage = assess(job, p, human)
-        if (a or {}).get("skipped_boxes"):
+        labels, reasons, notes, stage = assess(job, prediction, human)
+        if (original or {}).get("skipped_boxes"):
             reasons.append("Finish the skipped boxes or confirm an empty tray")
     labels = dict(labels)
     if not decision:
         labels.pop("reviewed_skips", None)
-    if not labels.get("set") and p.get("set"):
-        labels["set"] = p["set"]
-    labels.setdefault("lighting", (a or {}).get("lighting", ""))
+    if not labels.get("set") and prediction.get("set"):
+        labels["set"] = prediction["set"]
+    labels.setdefault("lighting", (original or {}).get("lighting", ""))
     labels.setdefault("view", "unknown")
     status = "approved" if decision else "waiting" if stage == "draft" else "check" if reasons else "ready"
     if (job/"hold.json").exists():
@@ -85,20 +45,20 @@ def review_card(root, record):
             labels=read_json(job/"approved.json")["labels"]
     guesses = [dict(box=r["box"], type="d"+str(r["Sides"]) if r["Sides"] else "?",
                     text=str(r["Guess"]) if r["Guess"] else None, accepted=r["Accepted"])
-               for r in p.get("predictions") or []]
+               for r in prediction.get("predictions") or []]
     revision = sha256((job/"approved.json").read_bytes()).hexdigest() if (job/"approved.json").exists() else None
     if status=="held":
         revision=sha256((job/"hold.json").read_bytes()).hexdigest()
-    auto=bool(decision and decision.get("automatic"))
-    if auto:
+    automatic=bool(decision and decision.get("automatic"))
+    if automatic:
         notes="Accepted automatically after independent review. Use Revise approval to change it."
-    return dict(id=job.name, automatic=auto, destination=folder.parent.parent.name,
-                revision=revision, session=p["session"], roll=p["roll_id"], frame=p["frame_id"],
+    return dict(id=job.name, automatic=automatic, destination=folder.parent.parent.name,
+                revision=revision, session=prediction["session"], roll=prediction["roll_id"], frame=prediction["frame_id"],
                 image=(folder/"frame.png").relative_to(root).as_posix(),
                 preview=(job/"overview.jpg").relative_to(root).as_posix(),
-                width=p["width"], height=p["height"], status=status, reasons=reasons, stage=stage,
+                width=prediction["width"], height=prediction["height"], status=status, reasons=reasons, stage=stage,
                 predictions=guesses, human=human, labels=labels, notes=notes,
-                skipped_boxes=(a or {}).get("skipped_boxes", []))
+                skipped_boxes=(original or {}).get("skipped_boxes", []))
 
 
 def group_dice(root, cards):
@@ -149,9 +109,9 @@ def group_dice(root, cards):
 def review_stats(records):
     """Measure edits against explicit approvals, never against predictions."""
     stats = defaultdict(Counter)
-    for _, p, _, job, decision in records.values():
+    for _, prediction, _, job, decision in records.values():
         for stage in ("draft", "check"):
-            reply = agent_result(job, stage, p, [])
+            reply = agent_result(job, stage, prediction, [])
             if not reply or (decision and "evidence" in decision and stage not in decision["evidence"]):
                 continue
             counts = stats[stage+" / "+reply["agent"]]
@@ -189,7 +149,7 @@ def review_stats(records):
 def refresh(root,skip_corrupt=False):
     root.mkdir(exist_ok=True, parents=True)
     links = {}
-    records, counts = resolve(root,skip_corrupt,links=links)
+    records, counts = load_reviews(root,skip_corrupt,links=links)
     cards = [review_card(root, r) for r in records.values()]
     prior=defaultdict(list)
     for folder,(p,_,_,_) in links.items():
@@ -227,125 +187,6 @@ def refresh(root,skip_corrupt=False):
     return cards
 
 
-def approve(root, decisions,skip_corrupt=False,*,automatic=False):
-    """Validate every decision against current pixels and split before writing any of them."""
-    require(isinstance(decisions, list) and decisions, "Select at least one roll")
-    records, _ = resolve(root,skip_corrupt)
-    _, held = policy(root)
-    pending = {}
-    revisions = {}
-    for item in decisions:
-        key = item["id"]
-        require(key in records and key not in pending, "Duplicate, stale, unknown or reserved review ID")
-        _, p, a, job, existing = records[key]
-        held_path=job/"hold.json"
-        if held_path.exists():
-            require(item.get("revision")==sha256(held_path.read_bytes()).hexdigest(),"Stale hold decision")
-        if item.get("hold") is True:
-            require(not held_path.exists() and item.get("revision")==(
-                sha256((job/"approved.json").read_bytes()).hexdigest() if existing else None),"Stale hold")
-            pending[key]=dict(id=key,hold=True,revision=item.get("revision"))
-            continue
-        labels=item["labels"]
-        result = approved_annotation(p, a, labels)
-        if automatic:
-            from roll_pool import automatic_labels
-            require(automatic_labels(records[key])==labels,"Automatic decision no longer matches")
-            result["human_approved"]=False
-        require(not identifiers(labels) & held, "Reserved physical set")
-        if existing and existing["labels"] == labels and not existing.get("automatic"):
-            continue
-        current = None
-        if held_path.exists() and (job/"approved.json").exists():
-            current=sha256((job/"approved.json").read_bytes()).hexdigest()
-        elif existing:
-            current = sha256((job/"approved.json").read_bytes()).hexdigest()
-            require(item.get("revision")==current, "Review has changed. Refresh before revising it.")
-        revisions[key] = current
-        hashes={n:sha256((job/(n+".json")).read_bytes()).hexdigest()
-                for n in ("task","draft","check","resolution") if (job/(n+".json")).is_file()}
-        replies=[read_json(job/(n+".json")) for n in ("draft","check") if n in hashes]
-        runs=[r.get("run_id") for r in replies]
-        paired=len(runs)==2 and all(r["complete"] for r in replies) and all(isinstance(s,str) and s.strip() for s in runs) and runs[0]!=runs[1]
-        pending[key] = dict(id=key, labels=labels, annotation=result, evidence=hashes,automatic=automatic,
-                            review_route="paired" if paired else "manual with suggestions" if replies else "manual",
-                            reviewer_runs=runs, unresolved=assess(job,p,original_labels(a))[1],
-                            review_files=[n+".json" for n in hashes if n!="task"])
-    for key, data in pending.items():
-        dest = records[key][3]/"approved.json"
-        hold=dest.with_name("hold.json")
-        if data.get("hold"):
-            from uuid import uuid4
-            save_json(hold,dict(data,event=uuid4().hex))
-            continue
-        require(dest.exists()==bool(revisions[key]),"Approval changed during import")
-        if dest.exists():
-            old = dest.read_bytes()
-            revision = sha256(old).hexdigest()
-            require(revision==revisions[key],"Approval changed during import")
-            history = dest.parent/("approved-"+revision+".json")
-            if not history.exists():
-                with history.open("xb") as f:
-                    f.write(old)
-            require(history.read_bytes()==old,"Approval history mismatch")
-            data["previous"] = revision
-        archive=dest.parent/"evidence"
-        archive.mkdir(exist_ok=True)
-        for name,stamp in data["evidence"].items():
-            payload=(dest.parent/(name+".json")).read_bytes()
-            require(sha256(payload).hexdigest()==stamp,"Review evidence changed during import")
-            frozen=archive/(stamp+".json")
-            if not frozen.exists():
-                with frozen.open("xb") as file:
-                    file.write(payload)
-            require(frozen.read_bytes()==payload,"Damaged reviewer archive")
-        save_json(dest,data)
-        if hold.exists():
-            hold.rename(hold.with_name("hold-"+sha256(hold.read_bytes()).hexdigest()+".json"))
-    print("New approvals", len(pending))
-
-
-def export(root, out,skip_corrupt=False, *, records=None, allow_trays=False):
-    """Produce separate assisted classification and rejection inputs, never update installed models."""
-    if records is None:
-        from cohorts import current_training
-        records=current_training(root,skip_corrupt,export_only=True)
-    positive, negative, provenance = [], [], []
-    images = set()
-    for key, (folder, p, a, job, decision) in records.items():
-        if not decision:
-            continue
-        ann = decision["annotation"]
-        frame = folder/"frame.png"
-        digest = sha256(frame.read_bytes()).hexdigest()
-        require(digest not in images, "Same image approved for different rolls")
-        images.add(digest)
-        row = dict(file=frame, roll_id=p["session"]+"/"+p["roll_id"], frame_id=p["frame_id"], rig=p["session"], sensor=geometry(p))
-        row["sets"]=sorted(identifiers(ann))
-        if root.resolve()==DATA.resolve():
-            row["capture_sources"]=[dict(job=key,revision=sha256((job/"approved.json").read_bytes()).hexdigest())]
-        positives, rejects = failure_tags(p, ann)
-        dice = [dict(d, style=d.get("set",ann["set"]), failure=tag) for d, tag in zip(ann["dice"], positives)
-                if d["readable"] and not (d["dice_type"] == "d10" and d["text"] == "10")]
-        negatives = [dict(die_xywh=b["box_xywh"], style=ann["set"], suggested=b["suggested"], failure=tag)
-                     for b, tag in zip(ann["no_die_boxes"], rejects)]
-        if dice:
-            positive.append(dict(row, dice=dice))
-        if negatives:
-            negative.append(dict(row, dice=negatives))
-        metadata = {k:p[k] for k in ("sensor_wh","tray_xywh","camera_lens") if k in p}
-        provenance.append(dict(id=key, image_sha256=digest, **metadata, **ann))
-    require(positive or negative or (allow_trays and provenance), "No approved, eligible examples")
-    out.mkdir(parents=True, exist_ok=False)
-    if positive:
-        write(out/"photos", positive)
-        patch_priorities(out/"photos", positive)
-    if negative:
-        write(out/"no-die", negative)
-        patch_priorities(out/"no-die", negative)
-    save_json(out/"assisted.json", provenance)
-
-
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=["refresh", "import", "approve", "export","process"], nargs="?", default="refresh")
@@ -371,7 +212,7 @@ def main():
         approve(DATA,payload,args.skip_corrupt)
     elif args.action == "export":
         require(args.input and valid_name(str(args.input)), "Supply a new export name such as dice-v1")
-        export(DATA, REPO/"dice-reader/out/cache"/args.input,args.skip_corrupt)
+        export_training_examples(DATA, REPO/"dice-reader/out/cache"/args.input,args.skip_corrupt)
     else:
         require(args.input is None, "Unexpected refresh argument")
     if args.action in ("process","approve","import"):

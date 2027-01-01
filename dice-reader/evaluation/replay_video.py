@@ -232,7 +232,9 @@ def main():
     args = parser.parse_args()
     if args.compare_installed and (not args.events or args.locator):
         parser.error("Use reviewed events and the complete packaged reader for a paired replay")
-    from compare_capture import digest, model_hashes
+    import sys
+    sys.path.insert(0, str(OUT.parent / "learning"))
+    from model_files import digest, model_hashes
     baseline=args.output.with_suffix(".installed.jsonl")
     if args.compare_installed and baseline.exists():
         parser.error("Choose a new comparison path")

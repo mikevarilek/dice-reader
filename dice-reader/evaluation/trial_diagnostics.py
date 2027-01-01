@@ -5,12 +5,13 @@ import shutil
 
 import compare_capture as replay
 import trial_changes
-from review_jobs import read_json, save_json
-from review_captures import require
+from model_files import INSTALLED
+from review_jobs import save_json
+from review_captures import require, read_json
+from trial_lineage import verify_trial
 
 
 def prior_inputs(root,models,manifest,previous):
-    from epoch_training import verify_trial
     prior=read_json(previous)
     trial=previous.parent.name
     old=models.parent/trial
@@ -32,7 +33,7 @@ def diagnose(root,models,manifest,results,benchmark,report,previous=None):
             folder=Path(temp)
             for name in baseline["candidate"]:
                 changed=arm=="without-reference" or (name=="locator.onnx")==(arm=="detector")
-                shutil.copyfile((models if changed else replay.INSTALLED)/name,folder/name)
+                shutil.copyfile((models if changed else INSTALLED)/name,folder/name)
             result=replay.compare(root,folder,manifest,results/arm,benchmark=benchmark,
                                   without_reference=arm=="without-reference")
             require(result["provenance"]["installed"]==baseline["installed"] and
